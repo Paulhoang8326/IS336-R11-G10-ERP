@@ -5,6 +5,7 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { validateEnv } from './config/env';
+import { HealthController } from './health.controller';
 import { InvoicesModule } from './invoices/invoices.module';
 import { OdooModule } from './odoo/odoo.module';
 import { OrdersModule } from './orders/orders.module';
@@ -26,5 +27,6 @@ function webModule(): DynamicModule[] {
     CatalogModule,
     ...webModule(),
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}
