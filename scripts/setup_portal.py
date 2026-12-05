@@ -3,7 +3,8 @@
 
 portal/api (NestJS) đọc dữ liệu của khách bằng một user nội bộ riêng, không dùng admin. Script:
 - tạo (hoặc cập nhật quyền) user portal_api: Sales "All Documents", Inventory User, Invoicing
-  (Billing). Đủ để đọc đơn, phiếu xuất, lô, tuyến giao, hóa đơn, tải PDF, tạo báo giá nháp và activity;
+  (Billing). Đủ để đọc đơn, phiếu xuất, lô, tuyến giao, hóa đơn, tải PDF, tạo báo giá nháp và activity.
+  portal_api cần email (người gửi thông báo khi đơn gán cho NVKD): lấy email công ty hoặc --email;
 - đặt mật khẩu ngẫu nhiên cho portal_api, ghi vào portal/api/.env (file bị .gitignore, không commit);
 - portal/api/.env chưa có thì tạo từ portal/api/.env.example, sinh JWT_SECRET ngẫu nhiên.
 
@@ -28,6 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent
 ENV = ROOT / "portal" / "api" / ".env"
 ENV_EXAMPLE = ROOT / "portal" / "api" / ".env.example"
 LOGIN = "portal_api"
+# Odoo cần email người gửi khi đơn từ portal gán cho NVKD (thông báo, chatter). Địa chỉ .invalid không gửi đi đâu.
+EMAIL_MAC_DINH = "portal-api@example.invalid"
 NHOM = [
     "base.group_user",
     "sales_team.group_sale_salesman_all_leads",
@@ -63,6 +66,7 @@ def main():
     ap.add_argument("--url", default="http://localhost:8069")
     ap.add_argument("--db", default="pl_moc")
     ap.add_argument("--user", default="admin")
+    ap.add_argument("--email", help=f"email của portal_api (mặc định email công ty, không có thì {EMAIL_MAC_DINH})")
     args = ap.parse_args()
 
     pw = os.environ.get("ODOO_PASSWORD") or getpass.getpass(f"Mật khẩu Odoo của {args.user}: ")
@@ -90,8 +94,10 @@ def main():
     mat_khau = env.get("ODOO_PASSWORD") if env.get("ODOO_USER") == LOGIN and env.get("ODOO_PASSWORD") else None
     mat_khau = mat_khau or secrets.token_urlsafe(24)
 
-    u = od("res.users", "search_read", [("login", "=", LOGIN)], fields=["id"], context={"active_test": False})
-    vals = {"groups_id": [(4, g) for g in nhom_ids], "active": True, "password": mat_khau}
+    u = od("res.users", "search_read", [("login", "=", LOGIN)], fields=["id", "email"], context={"active_test": False})
+    email = args.email or (u and u[0]["email"]) or od("res.company", "search_read", [], fields=["email"], limit=1)[0]["email"] \
+        or EMAIL_MAC_DINH
+    vals = {"groups_id": [(4, g) for g in nhom_ids], "active": True, "password": mat_khau, "email": email}
     if u:
         od("res.users", "write", [u[0]["id"]], vals)
         print(f"Cập nhật user {LOGIN} (id {u[0]['id']})")
