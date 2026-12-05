@@ -36,6 +36,12 @@
 
                     <div id="thong_bao" role="status" aria-live="polite" aria-atomic="true" />
 
+                    <!-- Gõ mã là cách thay cho camera nên đặt ngay trên camera: không che danh sách, ngón cái với tới. -->
+                    <button id="nut_mo_go" class="nut_noi go_ma" aria-controls="go_tay" aria-expanded="false">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
+                        <span>Gõ mã</span>
+                    </button>
+
                     <div id="tom_tat">
                         <strong id="tieu_de" t-out="cong_ty" />
                         <small id="phu_de" />
@@ -51,7 +57,6 @@
                     <div id="noi_dung" />
                 </main>
 
-                <button id="nut_mo_go" class="nut_ban_nguyet" aria-controls="go_tay" aria-expanded="false">Gõ mã</button>
                 <footer id="go_tay" hidden="hidden">
                     <input id="o_ma" type="text" aria-label="Gõ mã vạch" placeholder="Mã vạch, mã phiếu, số lô" autocomplete="off"
                            autocapitalize="characters" spellcheck="false" enterkeyhint="go" />

@@ -225,6 +225,21 @@ body.nhay_loi #camera .khung path {
     font-weight: 500;
 }
 
+/* Nút gõ mã: viên kính ở góc dưới trái camera, đối xứng với thông tin phiếu bên phải. */
+.nut_noi.go_ma {
+    position: absolute;
+    left: var(--k3);
+    bottom: var(--k3);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--k2);
+    padding: 0 var(--k4) 0 var(--k3);
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 500;
+}
+
 /* Kết quả quét: viên kính tối dưới thanh nút. */
 #thong_bao {
     position: absolute;
@@ -282,7 +297,7 @@ body.nhay_loi #camera .khung path {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    max-width: 70%;
+    max-width: calc(100% - 150px);
     padding: 10px var(--k4);
     border-radius: 14px;
     background: var(--kinh_toi);
@@ -343,7 +358,7 @@ body.dang_gui #camera::after {
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--k6) + env(safe-area-inset-bottom));
     background: linear-gradient(180deg, #ffffff 0%, #f1f4f8 45%, #e4e9f1 100%);
 }
 
@@ -719,28 +734,11 @@ button.phu {
     font-weight: 600;
 }
 
-/* ------------------------------------------------------------------ đáy: nút bán nguyệt, ô gõ mã */
+/* ------------------------------------------------------------------ ô gõ mã: mở từ nút trên camera, nằm ở đáy */
 
-.nut_ban_nguyet {
-    position: fixed;
-    left: 50%;
-    bottom: 0;
-    z-index: 3;
-    width: 210px;
-    height: calc(84px + env(safe-area-inset-bottom));
-    padding-bottom: env(safe-area-inset-bottom);
-    transform: translateX(-50%);
-    border: 0;
-    border-radius: 105px 105px 0 0;
-    background: radial-gradient(120% 100% at 50% 0%, #3a3d45 0%, #15171c 55%);
-    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.18);
-    color: #fff;
-    font-size: 17px;
-    font-weight: 500;
-}
-
-.nut_ban_nguyet:active {
-    transform: translateX(-50%) scale(0.98);
+/* Khi ô gõ mã mở, chừa chỗ để dòng cuối danh sách không bị thanh nhập che. */
+body.dang_go #tam {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
 #go_tay {

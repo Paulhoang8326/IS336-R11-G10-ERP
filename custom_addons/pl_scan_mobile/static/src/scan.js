@@ -385,6 +385,7 @@
     // Ô gõ mã ẩn sau nút bán nguyệt ở đáy: camera đọc mã là chính, gõ tay chỉ khi cần.
     function moGo(mo) {
         $("go_tay").hidden = !mo;
+        document.body.classList.toggle("dang_go", mo);
         $("nut_mo_go").hidden = mo;
         $("nut_mo_go").setAttribute("aria-expanded", String(mo));
         if (mo) {
