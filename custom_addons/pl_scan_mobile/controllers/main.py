@@ -83,10 +83,9 @@ class LoiQuet(Exception):
 
 class HomeMayQuet(Home):
     def _login_redirect(self, uid, redirect=None):
-        # Tài khoản máy quét: đăng nhập xong vào thẳng trang quét, trừ khi đang mở một trang cụ thể khác.
-        if (not redirect or redirect in ("/odoo", "/web")) and request.env["res.users"].sudo().browse(uid).has_group(
-            NHOM
-        ):
+        # Tài khoản máy quét: đăng nhập xong luôn vào trang quét. Mở từ trang chủ thì redirect là "/odoo?db=..." nên
+        # không so khớp theo từng địa chỉ, chỉ giữ redirect đã trỏ vào /scan.
+        if not (redirect or "").startswith("/scan") and request.env["res.users"].sudo().browse(uid).has_group(NHOM):
             return "/scan"
         return super()._login_redirect(uid, redirect=redirect)
 
