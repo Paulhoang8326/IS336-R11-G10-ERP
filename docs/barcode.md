@@ -112,6 +112,8 @@ docker compose --profile phone stop caddy
 
 Module `pl_scan_mobile` thêm trang `/scan` cho máy quét dùng chung của kho: một iPhone, một tài khoản, ai cầm máy cũng quét được. Trang không tải giao diện Odoo; camera bật sẵn và đọc mã liên tục (thư viện ZXing có sẵn trong Odoo), quét đúng thì nháy xanh, kêu bíp, quét sai thì nháy đỏ, kêu trầm và báo lý do bằng tiếng Việt.
 
+Bố cục: nửa trên là camera tràn viền với khung quét mã vạch (chữ nhật ngang, góc mảnh, vạch ngắm đỏ, vùng ngoài phủ tối nhẹ), nút quay lại, *Thoát*, *Gõ mã* và ô thông tin phiếu nổi trên hình. Nửa dưới là tấm nền sáng cuộn riêng: câu nhắc bước tiếp theo, mã cần quét, thanh bước (ô → sản phẩm → lô → số lượng) và danh sách hàng chia dòng như bảng.
+
 Trang chỉ gom các bước lại cho điện thoại. Phía server vẫn gọi đúng các màn hình quét của `stock_barcodes` như app *Barcodes*, nên thứ tự quét và kiểm tra ô, sản phẩm, lô là cấu hình của `setup_barcode.py` (mục trên), lô còn đủ hạn là của `pl_fefo_pick`.
 
 | Mục | Làm gì |
@@ -121,7 +123,7 @@ Trang chỉ gom các bước lại cho điện thoại. Phía server vẫn gọi
 | Soạn hàng xuất | Trang nhắc ô, sản phẩm, lô FEFO đang giữ ("Cần: L251223"). Quét ô → sản phẩm → lô; lô khác báo *Sai lô*, không ghi gì. Lấy đủ mọi dòng thì phiếu tự hoàn tất |
 | Kiểm kê | Quét ô → sản phẩm (hoặc thùng) → lô → nhập số đếm. Ô giữ nguyên để đếm tiếp. Trang chỉ ghi số đếm; quản lý kho áp chênh lệch trên Odoo (*Inventory > Physical Inventory*, *Apply*) |
 
-Không quét được thì gõ mã vào ô dưới cùng. Chạm *Thoát* để đăng xuất.
+Camera không đọc được thì bấm *Gõ mã* ở góc dưới trái camera, thanh nhập mở ở đáy. Chạm *Thoát* để đăng xuất.
 
 ### Tài khoản máy quét
 
