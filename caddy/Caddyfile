@@ -1,0 +1,36 @@
+# HTTPS cho điện thoại trong cùng mạng Wi-Fi (docs/barcode.md, mục "Quét bằng iPhone").
+# Chỉ chạy khi bật profile phone: docker compose --profile phone up -d
+# PHONE_HOST lấy từ .env, là tên Bonjour của máy chạy Docker, ví dụ ten-may.local.
+{
+	# Không có cổng 80/443 công khai, chứng chỉ do CA nội bộ của Caddy cấp.
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+https://{$PHONE_HOST}:443 {
+	tls internal
+
+	# Điện thoại chỉ cần giao diện web. Chặn quản lý database (tạo, nhân bản, xóa, sao lưu)
+	# và API XML-RPC/JSON-RPC để máy khác trong mạng không gọi được qua cổng mở ra LAN.
+	# Riêng trang chọn database thì để mở, vì máy có nhiều database.
+	@blocked {
+		path /web/database /web/database/* /xmlrpc /xmlrpc/* /jsonrpc
+		not path /web/database/selector
+	}
+	respond @blocked "Not available from the phone address" 403
+
+	reverse_proxy odoo:8069
+}
+
+# Tải chứng chỉ gốc của CA nội bộ để cài lên iPhone. Chỉ phục vụ đúng một file này.
+http://{$PHONE_HOST}:80 {
+	handle /root.crt {
+		root * /data/caddy/pki/authorities/local
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		respond "Open /root.crt to install the certificate" 404
+	}
+}
