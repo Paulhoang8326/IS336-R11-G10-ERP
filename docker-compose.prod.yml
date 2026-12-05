@@ -1,0 +1,27 @@
+# Bổ sung cho server production, dùng kèm docker-compose.yml. Xem docs/deploy.md.
+# Trên server đặt trong .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+#   DOMAIN=erp.ten-mien-cua-nhom.vn
+# Odoo vẫn chỉ nghe ở 127.0.0.1:8069; Caddy mở 80/443 ra Internet và tự lấy chứng chỉ Let's Encrypt.
+
+services:
+  caddy:
+    profiles: !reset []
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    command: !override [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - type: bind
+        source: ./caddy/Caddyfile.prod
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: caddy_data
+        target: /data

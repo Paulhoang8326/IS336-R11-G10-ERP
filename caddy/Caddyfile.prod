@@ -1,0 +1,14 @@
+# HTTPS công khai cho server production (docker-compose.prod.yml, docs/deploy.md).
+# DOMAIN lấy từ .env; bản ghi DNS của DOMAIN phải trỏ về IP server và cổng 80/443 phải mở
+# để Caddy lấy chứng chỉ Let's Encrypt.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Chặn quản lý database và API XML-RPC/JSON-RPC từ Internet. Khi cần (seed, script
+	# kiểm tra), mở SSH tunnel tới 127.0.0.1:8069 trên server, xem docs/deploy.md.
+	@blocked path /web/database /web/database/* /xmlrpc /xmlrpc/* /jsonrpc
+	respond @blocked "Not available" 403
+
+	reverse_proxy odoo:8069
+}
