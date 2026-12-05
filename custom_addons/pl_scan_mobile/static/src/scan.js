@@ -1,0 +1,383 @@
+/* Trang quét kho cho điện thoại. Camera đọc mã liên tục (ZXing có sẵn trong Odoo), mỗi mã gửi về /scan/api/.
+ * Server quyết định đúng sai; trang này chỉ hiển thị và nhắc bước. */
+(function () {
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) =>
+        String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+
+    const TEN_LOAI = {nhap: "Nhận hàng", xuat: "Soạn hàng xuất"};
+    // trang: "nha" | "ds" | "phieu" | "kiem_ke"
+    const tt = {trang: "nha", loai: null, man_hinh: null, dang_gui: false, ma_cuoi: "", luc_cuoi: 0};
+
+    // ------------------------------------------------------------------ gọi server
+
+    async function goi(duong, params) {
+        const r = await fetch("/scan/api/" + duong, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({jsonrpc: "2.0", method: "call", params: params || {}, id: Date.now()}),
+        });
+        const d = await r.json().catch(() => null);
+        if (!d) {
+            throw new Error("Không kết nối được máy chủ (" + r.status + ")");
+        }
+        if (d.error) {
+            const ten = d.error.data && d.error.data.name;
+            if (ten && ten.indexOf("SessionExpired") >= 0) {
+                location.href = "/web/login?redirect=/scan";
+                return new Promise(() => {});
+            }
+            throw new Error((d.error.data && d.error.data.message) || d.error.message);
+        }
+        return d.result;
+    }
+
+    // ------------------------------------------------------------------ âm thanh, màu báo
+
+    let am = null;
+    function bip(dung) {
+        try {
+            am = am || new (window.AudioContext || window.webkitAudioContext)();
+            const o = am.createOscillator();
+            const g = am.createGain();
+            o.type = "square";
+            o.frequency.value = dung ? 1400 : 220;
+            g.gain.value = 0.08;
+            o.connect(g).connect(am.destination);
+            o.start();
+            o.stop(am.currentTime + (dung ? 0.09 : 0.45));
+        } catch (e) {
+            /* không có âm thanh thì thôi */
+        }
+    }
+    // iOS chỉ cho phát âm thanh sau một lần chạm.
+    document.addEventListener(
+        "touchstart",
+        () => {
+            try {
+                am = am || new (window.AudioContext || window.webkitAudioContext)();
+                am.resume();
+            } catch (e) {
+                /* bỏ qua */
+            }
+        },
+        {once: true}
+    );
+
+    function bao(loai, noi_dung) {
+        const el = $("thong_bao");
+        el.className = loai || "";
+        el.textContent = noi_dung || "";
+        if (loai === "ok" || loai === "loi") {
+            document.body.classList.remove("nhay_ok", "nhay_loi");
+            void document.body.offsetWidth;
+            document.body.classList.add(loai === "ok" ? "nhay_ok" : "nhay_loi");
+            bip(loai === "ok");
+            if (navigator.vibrate) {
+                navigator.vibrate(loai === "ok" ? 60 : [120, 80, 120]);
+            }
+        }
+    }
+
+    function nhac(cau, can) {
+        $("cau").textContent = cau || "";
+        $("can").innerHTML = can ? "Cần: <b>" + esc(can) + "</b>" : "";
+    }
+
+    function dau(tieu_de, phu_de, lui) {
+        $("tieu_de").textContent = tieu_de;
+        $("phu_de").textContent = phu_de || "";
+        $("nut_lui").hidden = !lui;
+    }
+
+    // ------------------------------------------------------------------ các trang
+
+    async function veNha() {
+        tt.trang = "nha";
+        tt.man_hinh = null;
+        const tq = await goi("tong_quan");
+        dau(tq.cong_ty, "Máy quét: " + tq.nguoi_dung, false);
+        nhac("Quét mã phiếu, hoặc chọn việc", "");
+        $("noi_dung").innerHTML =
+            '<div class="o_lon">' +
+            '<button data-di="nhap"><span class="so">' + tq.nhap + '</span><b>Nhận hàng</b><small>phiếu chờ nhận</small></button>' +
+            '<button data-di="xuat"><span class="so">' + tq.xuat + '</span><b>Soạn hàng xuất</b><small>phiếu chờ soạn</small></button>' +
+            '<button data-di="kiem_ke"><span class="so">⌗</span><b>Kiểm kê</b><small>đếm theo ô kệ</small></button>' +
+            "</div>";
+    }
+
+    async function veDs(loai) {
+        tt.trang = "ds";
+        tt.loai = loai;
+        tt.man_hinh = null;
+        const ds = await goi("danh_sach", {loai});
+        dau(TEN_LOAI[loai], ds.length + " phiếu đang chờ", true);
+        nhac("Quét mã phiếu, hoặc chọn phiếu", "");
+        $("noi_dung").innerHTML = ds.length
+            ? '<ul class="ds">' +
+              ds
+                  .map(
+                      (p) =>
+                          '<li><button data-phieu="' + p.id + '"><b>' + esc(p.ten) + "</b><span>" + esc(p.doi_tac) +
+                          "</span><small>" + esc(p.nguon) + " · " + esc(p.ngay) + " · " + p.so_sp + " sản phẩm</small></button></li>"
+                  )
+                  .join("") +
+              "</ul>"
+            : '<p class="trong">Không có phiếu nào đang chờ.</p>';
+    }
+
+    function chip(nhan, gia_tri) {
+        return gia_tri ? '<span class="chip"><small>' + nhan + "</small>" + esc(gia_tri) + "</span>" : "";
+    }
+
+    function oSoLuong(kq, nhan_nut) {
+        if (!kq.buoc.nhap_so_luong) {
+            return "";
+        }
+        const thung = (kq.dang_quet.thung || [])
+            .map((t) => '<button type="button" data-cong="' + t.sl + '">+ ' + esc(t.ten) + "</button>")
+            .join("");
+        return (
+            '<form id="f_so_luong" class="so_luong">' +
+            '<div class="hang"><input id="o_so_luong" type="number" inputmode="decimal" step="any" min="0" value="' +
+            esc(kq.goi_y_sl) + '" required/><span>' + esc(kq.dang_quet.dvt) + "</span>" +
+            '<button class="chinh">' + nhan_nut + "</button></div>" +
+            (thung ? '<div class="thung">' + thung + '<button type="button" data-cong="xoa">Xóa</button></div>' : "") +
+            "</form>"
+        );
+    }
+
+    function dangQuet(kq) {
+        const d = kq.dang_quet;
+        const o = kq.phieu && kq.phieu.loai === "nhap" ? d.o_dich : d.o;
+        const chips = chip("Ô", o) + chip("SP", d.sp) + chip("Lô", d.lo);
+        return chips ? '<div class="dang_quet">' + chips + '<button type="button" id="nut_lam_lai">Làm lại</button></div>' : "";
+    }
+
+    function vePhieu(kq) {
+        tt.trang = "phieu";
+        tt.man_hinh = kq.man_hinh;
+        const p = kq.phieu;
+        dau(p.ten, p.doi_tac + (p.nguon ? " · " + p.nguon : ""), true);
+        nhac(kq.buoc.cau, kq.buoc.can);
+        if (kq.thong_bao.noi_dung) {
+            bao(kq.thong_bao.loai, kq.thong_bao.noi_dung);
+        }
+        const dong = kq.dong
+            .map((d) => {
+                const du = d.da >= d.can;
+                const ct = d.chi_tiet
+                    .map((c) => '<li class="' + (c.xong ? "xong" : "") + '">' + esc(c.o) + (c.lo ? " · lô " + esc(c.lo) : "") + " · " + c.sl + "</li>")
+                    .join("");
+                return (
+                    '<li class="' + (du ? "du" : "") + '"><div class="dong_dau"><b>' + esc(d.sp) + "</b><span>" + d.da + " / " +
+                    d.can + " " + esc(d.dvt) + "</span></div>" + (ct ? "<ul>" + ct + "</ul>" : "") + "</li>"
+                );
+            })
+            .join("");
+        let hoi = "";
+        if (kq.hoi_bo_sung) {
+            hoi =
+                '<div class="hoi"><p>Phiếu chưa đủ hàng. Phần còn thiếu xử lý thế nào?</p>' +
+                '<button data-bo-sung="1" class="chinh">Tạo phiếu bổ sung</button>' +
+                '<button data-bo-sung="0">Không, bỏ phần thiếu</button></div>';
+        }
+        $("noi_dung").innerHTML =
+            hoi + dangQuet(kq) + oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy") + '<ul class="dong">' + dong + "</ul>" +
+            (kq.da_lay && !kq.hoi_bo_sung ? '<button id="nut_hoan_tat" class="hoan_tat">Hoàn tất phiếu</button>' : "");
+        focusSoLuong();
+    }
+
+    function veKiemKe(kq) {
+        tt.trang = "kiem_ke";
+        tt.man_hinh = kq.man_hinh;
+        dau("Kiểm kê", kq.da_dem.length + " dòng đã đếm, chờ duyệt", true);
+        nhac(kq.buoc.cau, kq.buoc.can);
+        if (kq.thong_bao.noi_dung) {
+            bao(kq.thong_bao.loai, kq.thong_bao.noi_dung);
+        }
+        const dem = kq.da_dem
+            .map((q) => '<li><div class="dong_dau"><b>' + esc(q.sp) + "</b><span>" + q.dem + " " + esc(q.dvt) + "</span></div><ul><li>" +
+                esc(q.o) + (q.lo ? " · lô " + esc(q.lo) : "") + "</li></ul></li>")
+            .join("");
+        $("noi_dung").innerHTML =
+            dangQuet(kq) + oSoLuong(kq, "Ghi") +
+            '<p class="ghi_chu">Chỉ ghi số đếm. Quản lý kho duyệt chênh lệch trên Odoo (Kiểm kê › Áp dụng).</p>' +
+            '<ul class="dong">' + dem + "</ul>";
+        focusSoLuong();
+    }
+
+    function focusSoLuong() {
+        const o = $("o_so_luong");
+        if (o) {
+            o.focus();
+            o.select();
+        }
+    }
+
+    function ve(kq) {
+        if (kq.loi) {
+            bao("loi", kq.loi);
+            return;
+        }
+        if (kq.xong) {
+            const loai = tt.loai || "nhap";
+            bao("ok", kq.xong + " đã hoàn tất" + (kq.bo_sung ? ", phần thiếu chuyển sang " + kq.bo_sung : ""));
+            return veDs(loai);
+        }
+        if (kq.man_hinh.loai === "kiem_ke") {
+            veKiemKe(kq);
+        } else {
+            tt.loai = kq.phieu.loai;
+            vePhieu(kq);
+        }
+    }
+
+    // ------------------------------------------------------------------ xử lý mã quét được
+
+    async function xuLyMa(ma) {
+        ma = (ma || "").trim();
+        if (!ma || tt.dang_gui) {
+            return;
+        }
+        const bay_gio = Date.now();
+        if (ma === tt.ma_cuoi && bay_gio - tt.luc_cuoi < 2500) {
+            return; // camera đọc lại cùng mã liên tục
+        }
+        tt.ma_cuoi = ma;
+        tt.luc_cuoi = bay_gio;
+        await lam(async () => {
+            if (tt.trang === "nha" || tt.trang === "ds") {
+                const kq = await goi("mo_phieu", {ma});
+                if (!kq.loi) {
+                    bao("ok", "Mở " + kq.phieu.ten);
+                }
+                ve(kq);
+            } else {
+                ve(await goi("quet", {man_hinh: tt.man_hinh, ma}));
+            }
+        });
+    }
+
+    async function lam(viec) {
+        tt.dang_gui = true;
+        document.body.classList.add("dang_gui");
+        try {
+            await viec();
+        } catch (e) {
+            bao("loi", e.message);
+        } finally {
+            tt.dang_gui = false;
+            document.body.classList.remove("dang_gui");
+        }
+    }
+
+    // ------------------------------------------------------------------ bấm, gõ
+
+    $("noi_dung").addEventListener("click", (ev) => {
+        const b = ev.target.closest("button");
+        if (!b) {
+            return;
+        }
+        if (b.dataset.di === "kiem_ke") {
+            lam(async () => ve(await goi("mo_kiem_ke")));
+        } else if (b.dataset.di) {
+            lam(() => veDs(b.dataset.di));
+        } else if (b.dataset.phieu) {
+            lam(async () => ve(await goi("mo_phieu", {picking_id: +b.dataset.phieu})));
+        } else if (b.id === "nut_lam_lai") {
+            lam(async () => {
+                bao("", "");
+                ve(await goi("lam_lai", {man_hinh: tt.man_hinh}));
+            });
+        } else if (b.id === "nut_hoan_tat") {
+            lam(async () => ve(await goi("hoan_tat", {man_hinh: tt.man_hinh})));
+        } else if (b.dataset.boSung) {
+            lam(async () => ve(await goi("hoan_tat", {man_hinh: tt.man_hinh, phieu_bo_sung: b.dataset.boSung === "1"})));
+        } else if (b.dataset.cong) {
+            const o = $("o_so_luong");
+            o.value = b.dataset.cong === "xoa" ? "" : (parseFloat(o.value) || 0) + parseFloat(b.dataset.cong);
+        }
+    });
+
+    $("noi_dung").addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const sl = $("o_so_luong").value;
+        lam(async () => ve(await goi("so_luong", {man_hinh: tt.man_hinh, so_luong: sl})));
+    });
+
+    $("nut_lui").addEventListener("click", () => {
+        bao("", "");
+        if (tt.trang === "phieu") {
+            lam(() => veDs(tt.loai));
+        } else {
+            lam(veNha);
+        }
+    });
+
+    function guiTay() {
+        const o = $("o_ma");
+        const ma = o.value;
+        o.value = "";
+        tt.ma_cuoi = "";
+        xuLyMa(ma);
+    }
+    $("nut_go").addEventListener("click", guiTay);
+    $("o_ma").addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+            ev.preventDefault();
+            guiTay();
+        }
+    });
+
+    document.querySelector("a.thoat").addEventListener("click", (ev) => {
+        if (!confirm("Đăng xuất máy quét?")) {
+            ev.preventDefault();
+        }
+    });
+
+    // ------------------------------------------------------------------ camera
+
+    let doc = null;
+    async function batCamera() {
+        const loi = $("camera_loi");
+        if (!window.ZXing || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            loi.hidden = false;
+            loi.textContent = window.isSecureContext
+                ? "Trình duyệt không mở được camera. Gõ mã ở ô dưới cùng."
+                : "Camera chỉ chạy khi mở bằng https://. Gõ mã ở ô dưới cùng.";
+            return;
+        }
+        try {
+            doc = doc || new ZXing.BrowserMultiFormatReader(undefined, 150);
+            await doc.decodeFromConstraints(
+                {audio: false, video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 720}}},
+                $("video"),
+                (kq) => {
+                    if (kq) {
+                        xuLyMa(kq.getText());
+                    }
+                }
+            );
+            loi.hidden = true;
+        } catch (e) {
+            loi.hidden = false;
+            loi.textContent =
+                e && e.name === "NotAllowedError"
+                    ? "Chưa cho phép dùng camera: Cài đặt › Safari › Camera › Cho phép, rồi mở lại."
+                    : "Không mở được camera (" + ((e && e.message) || e) + "). Gõ mã ở ô dưới cùng.";
+        }
+    }
+    function tatCamera() {
+        if (doc) {
+            doc.reset();
+        }
+    }
+    document.addEventListener("visibilitychange", () => (document.hidden ? tatCamera() : batCamera()));
+
+    lam(veNha);
+    batCamera();
+})();

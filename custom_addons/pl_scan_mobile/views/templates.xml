@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!-- Trang riêng, không tải giao diện Odoo: nhẹ, mở như một app khi thêm vào màn hình chính. -->
+    <template id="trang_quet" name="Trang quét kho">&lt;!DOCTYPE html&gt;
+        <html lang="vi">
+            <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+                <meta name="apple-mobile-web-app-capable" content="yes" />
+                <meta name="mobile-web-app-capable" content="yes" />
+                <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+                <meta name="apple-mobile-web-app-title" content="Quét kho" />
+                <meta name="theme-color" content="#0f172a" />
+                <title>Quét kho</title>
+                <link rel="manifest" href="/scan/manifest.webmanifest" />
+                <link rel="apple-touch-icon" href="/pl_scan_mobile/static/description/icon.png" />
+                <link rel="stylesheet" href="/pl_scan_mobile/static/src/scan.css" />
+            </head>
+            <body>
+                <header id="dau">
+                    <button id="nut_lui" class="lui" hidden="hidden" aria-label="Quay lại">‹</button>
+                    <div class="tieu_de">
+                        <strong id="tieu_de" t-out="cong_ty" />
+                        <small id="phu_de" />
+                    </div>
+                    <a class="thoat" href="/web/session/logout?redirect=/scan">Thoát</a>
+                </header>
+
+                <section id="camera">
+                    <video id="video" playsinline="playsinline" muted="muted" autoplay="autoplay" />
+                    <div class="khung" />
+                    <div id="camera_loi" hidden="hidden" />
+                </section>
+
+                <section id="nhac">
+                    <div id="cau" />
+                    <div id="can" />
+                    <div id="thong_bao" />
+                </section>
+
+                <main id="noi_dung" />
+
+                <footer id="go_tay">
+                    <input id="o_ma" type="text" placeholder="Gõ mã nếu camera không đọc được" autocomplete="off"
+                           autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
+                    <button id="nut_go">Gửi</button>
+                </footer>
+
+                <script src="/web/static/lib/zxing-library/zxing-library.js" />
+                <script src="/pl_scan_mobile/static/src/scan.js" />
+            </body>
+        </html>
+    </template>
+</odoo>

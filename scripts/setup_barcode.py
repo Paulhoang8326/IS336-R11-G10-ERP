@@ -11,14 +11,19 @@
      nguyên để đếm tiếp; Apply ghi chênh lệch.
    Bộ tùy chọn mặc định của module không cho quét ô kệ khi nhập và kiểm kê, không cho quét sản phẩm, lô khi
    xuất, không tạo lô mới khi nhập và không chặn lô sai (docs/barcode_check.md, mục 3b).
+3. Khi đã cài pl_scan_mobile: tạo tài khoản dùng chung của máy quét (may_quet_kho, nhóm "Máy quét kho"), đăng nhập
+   xong vào thẳng trang quét /scan (docs/barcode.md, mục "Trang quét trên điện thoại").
 
     python scripts/setup_barcode.py --db pl_moc
 
-Mật khẩu admin lấy từ ODOO_PASSWORD, không có thì hỏi.
+Mật khẩu admin lấy từ ODOO_PASSWORD, không có thì hỏi. Mật khẩu tài khoản máy quét lấy từ MAY_QUET_PASSWORD; không
+đặt thì tài khoản tạo ra chưa đăng nhập được, đặt biến rồi chạy lại (hoặc đặt mật khẩu trên Odoo).
 """
 
 import argparse
+import os
 import sys
+import xmlrpc.client
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -141,6 +146,42 @@ def sua_tuy_chon(od):
     return tao, sua
 
 
+MAY_QUET = "may_quet_kho"
+# Hoàn tất phiếu có phiếu bổ sung thì Odoo ghi tin nhắn vào phiếu, người ghi cần có email. Cùng tên miền với admin.
+EMAIL_MAY_QUET = "may_quet_kho@example.com"
+
+
+def tai_khoan_may_quet(od, url, db):
+    """Tài khoản dùng chung của máy quét: chỉ nhóm "Máy quét kho" (kéo theo quyền kho mức người dùng)."""
+    if not od.search_read("ir.module.module", [("name", "=", "pl_scan_mobile"), ("state", "=", "installed")], ["id"]):
+        return "chưa cài pl_scan_mobile, bỏ qua"
+    nhom = [res_id(od, "base.group_user"), res_id(od, "pl_scan_mobile.group_may_quet")]
+    mk = os.environ.get("MAY_QUET_PASSWORD")
+    co = od.search_read("res.users", [("login", "=", MAY_QUET), ("active", "in", [True, False])],
+                        ["active", "groups_id", "email"])
+    if not co:
+        gia_tri = {"name": "Máy quét kho", "login": MAY_QUET, "email": EMAIL_MAY_QUET, "groups_id": [(6, 0, nhom)]}
+        if mk:
+            gia_tri["password"] = mk
+        od("res.users", "create", gia_tri)
+        viec = "tạo mới"
+    else:
+        sua = {}
+        if not co[0]["active"]:
+            sua["active"] = True
+        if not co[0]["email"]:
+            sua["email"] = EMAIL_MAY_QUET
+        if not set(nhom) <= set(co[0]["groups_id"]):
+            sua["groups_id"] = [(4, g) for g in nhom]
+        # Mật khẩu chỉ ghi khi đăng nhập bằng mật khẩu đang đặt không được: chạy lại không đổi gì.
+        if mk and not xmlrpc.client.ServerProxy(f"{url}/xmlrpc/2/common").authenticate(db, MAY_QUET, mk, {}):
+            sua["password"] = mk
+        if sua:
+            od("res.users", "write", [co[0]["id"]], sua)
+        viec = ("sửa " + ", ".join(sorted(sua))) if sua else "không đổi"
+    return f"{MAY_QUET}: {viec}" + ("" if mk else "; chưa có MAY_QUET_PASSWORD nên chưa đặt mật khẩu")
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -154,6 +195,7 @@ def main():
     print("Tùy chọn quét")
     tao, sua = sua_tuy_chon(od)
     print(f"Gán nhóm: {gan}; tùy chọn tạo mới: {tao}, sửa: {sua}")
+    print(f"Tài khoản máy quét: {tai_khoan_may_quet(od, args.url.rstrip('/'), args.db)}")
 
 
 if __name__ == "__main__":

@@ -111,7 +111,7 @@ class Barcode:
         for lan in () if self.bo_cau_hinh else (1, 2):
             kq = subprocess.run(lenh, capture_output=True, text=True, encoding="utf-8", env=dict(os.environ))
             kiem(kq.returncode == 0, f"setup_barcode.py lỗi:\n{kq.stdout[-800:]}\n{kq.stderr[-800:]}")
-            cuoi = kq.stdout.strip().splitlines()[-1]
+            cuoi = next(d for d in reversed(kq.stdout.strip().splitlines()) if d.startswith("Gán nhóm"))
             print(f"  setup_barcode.py lần {lan}: {cuoi}")
         if self.bo_cau_hinh:
             print("  --skip-setup: không chạy setup_barcode.py, giữ tùy chọn mặc định của stock_barcodes")

@@ -46,7 +46,7 @@ from seed_import import Odoo, doc_csv, so  # noqa: E402
 
 MODULE = [
     "stock", "purchase_stock", "sale_stock", "sale_management", "product_expiry", "pl_base", "pl_fefo_pick",
-    "pl_delivery_route", "stock_barcodes", "pl_barcode_camera", "pl_product_barcode",
+    "pl_delivery_route", "stock_barcodes", "pl_barcode_camera", "pl_product_barcode", "pl_scan_mobile",
 ]
 # Dấu của database do script này dựng: chỉ database có dấu mới được xóa để dựng lại.
 DAU = "pl_rebuild.build_db"
