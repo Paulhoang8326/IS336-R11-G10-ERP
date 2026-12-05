@@ -10,43 +10,54 @@
                 <meta name="mobile-web-app-capable" content="yes" />
                 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
                 <meta name="apple-mobile-web-app-title" content="Quét kho" />
-                <meta name="theme-color" content="#0f172a" />
+                <meta name="theme-color" content="#000000" />
                 <title>Quét kho</title>
                 <link rel="manifest" href="/scan/manifest.webmanifest" />
                 <link rel="apple-touch-icon" href="/pl_scan_mobile/static/description/icon.png" />
                 <link rel="stylesheet" t-attf-href="/pl_scan_mobile/static/src/scan.css?v={{ phien_ban }}" />
             </head>
             <body>
-                <header id="dau">
-                    <button id="nut_lui" class="lui" hidden="hidden" aria-label="Quay lại">
-                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
-                    </button>
-                    <div class="tieu_de">
+                <!-- Nửa trên: camera tràn viền, nút và thông tin nổi trên hình. -->
+                <section id="camera" aria-label="Camera quét mã">
+                    <video id="video" playsinline="playsinline" muted="muted" autoplay="autoplay" />
+                    <!-- Khung quét: bốn góc trắng bo tròn, không phủ tối hình camera. -->
+                    <svg class="khung" viewBox="0 0 100 100" aria-hidden="true">
+                        <path d="M6 30V18A12 12 0 0 1 18 6h12M70 6h12a12 12 0 0 1 12 12v12M94 70v12a12 12 0 0 1-12 12H70M30 94H18A12 12 0 0 1 6 82V70" />
+                    </svg>
+                    <div id="camera_loi" hidden="hidden" />
+
+                    <header id="dau">
+                        <button id="nut_lui" class="nut_noi vuong" hidden="hidden" aria-label="Quay lại">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                        </button>
+                        <a class="nut_noi thoat" href="/web/session/logout?redirect=/scan">Thoát</a>
+                    </header>
+
+                    <div id="thong_bao" role="status" aria-live="polite" aria-atomic="true" />
+
+                    <div id="tom_tat">
                         <strong id="tieu_de" t-out="cong_ty" />
                         <small id="phu_de" />
                     </div>
-                    <a class="thoat" href="/web/session/logout?redirect=/scan">Thoát</a>
-                </header>
-
-                <section id="camera" aria-label="Camera quét mã">
-                    <video id="video" playsinline="playsinline" muted="muted" autoplay="autoplay" />
-                    <div class="khung" />
-                    <div id="camera_loi" hidden="hidden" />
-                    <!-- Kết quả quét nằm đè lên đáy khung camera: không đẩy nội dung bên dưới. -->
-                    <div id="thong_bao" role="status" aria-live="polite" aria-atomic="true" />
                 </section>
 
-                <section id="nhac">
-                    <h1 id="cau" />
-                    <div id="can" hidden="hidden" />
-                </section>
+                <!-- Nửa dưới: tấm nền sáng, cuộn riêng; camera luôn ở trên. -->
+                <main id="tam">
+                    <section id="nhac">
+                        <h1 id="cau" />
+                        <div id="can" hidden="hidden" />
+                    </section>
+                    <div id="noi_dung" />
+                </main>
 
-                <main id="noi_dung" />
-
-                <footer id="go_tay">
-                    <input id="o_ma" type="text" aria-label="Gõ mã vạch" placeholder="Gõ mã nếu camera không đọc được" autocomplete="off"
+                <button id="nut_mo_go" class="nut_ban_nguyet" aria-controls="go_tay" aria-expanded="false">Gõ mã</button>
+                <footer id="go_tay" hidden="hidden">
+                    <input id="o_ma" type="text" aria-label="Gõ mã vạch" placeholder="Mã vạch, mã phiếu, số lô" autocomplete="off"
                            autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
                     <button id="nut_go">Gửi</button>
+                    <button id="nut_dong_go" class="dong_go" aria-label="Đóng ô gõ mã">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
                 </footer>
 
                 <script src="/web/static/lib/zxing-library/zxing-library.js" />

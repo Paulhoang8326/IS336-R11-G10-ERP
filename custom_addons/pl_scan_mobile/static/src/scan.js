@@ -240,7 +240,7 @@
         }
         $("noi_dung").innerHTML =
             hoi + oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy") + thanhBuoc(kq, p.loai) +
-            '<h2 class="muc">Hàng trong phiếu</h2><ul class="dong">' + dong + "</ul>" +
+            '<h2 class="muc"><span>Hàng trong phiếu</span><span>Đã / Cần</span></h2><ul class="dong">' + dong + "</ul>" +
             (kq.da_lay && !kq.hoi_bo_sung ? '<button id="nut_hoan_tat" class="hoan_tat">Hoàn tất phiếu</button>' : "");
         focusSoLuong();
     }
@@ -260,7 +260,7 @@
         $("noi_dung").innerHTML =
             oSoLuong(kq, "Ghi") + thanhBuoc(kq, "kiem_ke") +
             '<p class="ghi_chu">Chỉ ghi số đếm. Quản lý kho duyệt chênh lệch trên Odoo (Physical Inventory › Apply).</p>' +
-            (dem ? '<h2 class="muc">Đã đếm</h2><ul class="dong">' + dem + "</ul>" : "");
+            (dem ? '<h2 class="muc"><span>Đã đếm</span><span>Số đếm</span></h2><ul class="dong">' + dem + "</ul>" : "");
         focusSoLuong();
     }
 
@@ -382,6 +382,17 @@
         xuLyMa(ma);
     }
     $("nut_go").addEventListener("click", guiTay);
+    // Ô gõ mã ẩn sau nút bán nguyệt ở đáy: camera đọc mã là chính, gõ tay chỉ khi cần.
+    function moGo(mo) {
+        $("go_tay").hidden = !mo;
+        $("nut_mo_go").hidden = mo;
+        $("nut_mo_go").setAttribute("aria-expanded", String(mo));
+        if (mo) {
+            $("o_ma").focus();
+        }
+    }
+    $("nut_mo_go").addEventListener("click", () => moGo(true));
+    $("nut_dong_go").addEventListener("click", () => moGo(false));
     $("o_ma").addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
             ev.preventDefault();

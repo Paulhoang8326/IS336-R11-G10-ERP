@@ -1,33 +1,27 @@
-/* Trang quét kho trên điện thoại, kiểu app iOS: lớp kính mờ (backdrop-filter) có chiều sâu, màu hệ thống iOS tối,
-   chữ hệ thống, nút phản hồi ngay khi chạm. Chữ trên nền đều >= 4.5:1. */
+/* Trang quét kho trên điện thoại. Nửa trên là camera tràn viền, các nút và thông tin nổi trên hình bằng kính tối;
+   khung quét là bốn góc trắng, không phủ tối. Nửa dưới là tấm nền sáng chia dòng như bảng, cuộn riêng. Đáy có
+   nút bán nguyệt màu đen mở ô gõ mã. Một màu nhấn là đen; xanh lá, đỏ chỉ để báo đúng, sai. Chữ đều >= 4.5:1. */
 :root {
-    color-scheme: dark;
-    /* Màu hệ thống iOS (chế độ tối). */
-    --xanh_duong: #0a84ff;
-    --xanh_la: #30d158;
-    --do: #ff453a;
-    --vang: #ffd60a;
-    --chu: #ffffff;
-    --chu_phu: rgba(235, 235, 245, 0.68);
-    --chu_mo: rgba(235, 235, 245, 0.5);
-    /* Vật liệu kính: lớp càng lớn càng dày (mờ hơn, bóng sâu hơn). */
-    --kinh: rgba(44, 44, 46, 0.55);
-    --kinh_day: rgba(28, 28, 30, 0.72);
-    --kinh_sang: rgba(255, 255, 255, 0.1);
-    --vien_kinh: rgba(255, 255, 255, 0.12);
-    --anh_kinh: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    --bong: 0 10px 30px rgba(0, 0, 0, 0.35);
-    --mo: blur(24px) saturate(180%);
-    /* Khoảng cách 4/8, bo góc, vùng chạm. */
+    color-scheme: light;
+    --chu: #1b1e25;
+    --chu_phu: #626a7a;
+    --duong_ke: #e1e5ec;
+    --nhan: #15171c;
+    --dung: #1f8a3c;
+    --dung_sang: #34c759;
+    --sai: #c8001a;
+    --sai_sang: #ff6b6b;
+    --kinh_toi: rgba(22, 24, 29, 0.55);
+    --mo: blur(18px) saturate(160%);
     --k1: 4px;
     --k2: 8px;
     --k3: 12px;
     --k4: 16px;
     --k5: 20px;
     --k6: 24px;
-    --bo: 18px;
+    --le: 20px;
     --cham: 44px;
-    --cao_dau: calc(58px + env(safe-area-inset-top));
+    --cao_camera: 46dvh;
     --nhanh: 100ms ease-out;
 }
 
@@ -36,29 +30,24 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-html {
-    background: #000;
-}
-
 html,
 body {
+    height: 100%;
     margin: 0;
+    background: #000;
     color: var(--chu);
-    font: 17px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-    letter-spacing: -0.01em;
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    letter-spacing: -0.005em;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
 }
 
-/* Nền có màu loang nhẹ để lớp kính có thứ để làm mờ, tạo chiều sâu. */
+/* Hai nửa: camera cố định ở trên, tấm dưới cuộn riêng. */
 body {
-    min-height: 100dvh;
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
-    background:
-        radial-gradient(120% 60% at 0% 0%, rgba(10, 132, 255, 0.22), transparent 60%),
-        radial-gradient(90% 50% at 100% 30%, rgba(94, 92, 230, 0.18), transparent 60%),
-        radial-gradient(100% 60% at 50% 100%, rgba(48, 209, 88, 0.08), transparent 60%), #000;
-    background-attachment: fixed;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
 }
 
 button,
@@ -74,20 +63,20 @@ button {
     transition: transform var(--nhanh), background-color var(--nhanh), opacity var(--nhanh);
 }
 
-/* Phản hồi ngay khi chạm xuống, không chờ nhả tay. */
+/* Phản hồi ngay khi chạm xuống. */
 button:active {
     transform: scale(0.97);
 }
 
 :focus-visible {
-    outline: 3px solid var(--xanh_duong);
+    outline: 3px solid #4c8dff;
     outline-offset: 2px;
 }
 
-body.dang_gui button,
+body.dang_gui #tam button,
 body.dang_gui #go_tay {
     pointer-events: none;
-    opacity: 0.55;
+    opacity: 0.5;
 }
 
 .icon {
@@ -109,113 +98,15 @@ body.dang_gui #go_tay {
     white-space: nowrap;
 }
 
-/* Thẻ kính dùng chung: nền trong mờ, viền sáng phía trên như ánh đèn bắt lên mặt kính, bóng đổ tạo độ nổi. */
-.o_lon button,
-.ds button,
-.buoc li,
-.dong > li,
-.so_luong,
-.hoi,
-#can {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)), var(--kinh);
-    border: 1px solid var(--vien_kinh);
-    box-shadow: var(--anh_kinh), var(--bong);
-    -webkit-backdrop-filter: var(--mo);
-    backdrop-filter: var(--mo);
-}
+/* ------------------------------------------------------------------ nửa trên: camera */
 
-/* ------------------------------------------------------------------ thanh tiêu đề: kính mờ, nội dung trượt bên dưới */
-
-#dau {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: var(--k2);
-    height: var(--cao_dau);
-    padding: calc(var(--k2) + env(safe-area-inset-top)) calc(var(--k3) + env(safe-area-inset-right)) var(--k2)
-        calc(var(--k3) + env(safe-area-inset-left));
-    background: var(--kinh_day);
-    -webkit-backdrop-filter: var(--mo);
-    backdrop-filter: var(--mo);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-#dau .tieu_de {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    line-height: 1.25;
-}
-
-#dau strong {
-    font-size: 17px;
-    font-weight: 600;
-}
-
-#dau strong,
-#dau small {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-#dau small {
-    color: var(--chu_phu);
-    font-size: 13px;
-    letter-spacing: 0;
-}
-
-#dau .lui {
-    display: grid;
-    place-items: center;
-    width: var(--cham);
-    height: var(--cham);
-    margin-left: calc(-1 * var(--k1));
-    border: 0;
-    border-radius: 50%;
-    background: var(--kinh_sang);
-    color: var(--xanh_duong);
-}
-
-#dau .thoat {
-    position: relative;
-    display: grid;
-    place-items: center;
-    height: 34px;
-    padding: 0 var(--k3);
-    border-radius: 999px;
-    background: var(--kinh_sang);
-    color: var(--xanh_duong);
-    font-size: 15px;
-    font-weight: 500;
-    text-decoration: none;
-}
-
-/* Vùng chạm 44px dù nút nhìn 34px. */
-#dau .thoat::after {
-    content: "";
-    position: absolute;
-    inset: -5px 0;
-}
-
-/* ------------------------------------------------------------------ camera */
-
-/* Camera dính dưới thanh tiêu đề: cuộn danh sách vẫn thấy camera và kết quả quét. */
 #camera {
-    position: sticky;
-    top: var(--cao_dau);
-    z-index: 2;
-    height: 30vh;
-    min-height: 180px;
-    max-height: 300px;
-    margin: var(--k3) var(--k3) 0;
-    border-radius: 22px;
-    background: #000;
+    position: relative;
+    flex: none;
+    height: var(--cao_camera);
+    min-height: 240px;
+    background: #2a2d33;
     overflow: hidden;
-    box-shadow: 0 0 0 1px var(--vien_kinh), var(--bong);
 }
 
 #camera video {
@@ -224,37 +115,29 @@ body.dang_gui #go_tay {
     object-fit: cover;
 }
 
-/* Khung quét trong suốt: bốn góc mảnh và một viền rất nhạt, không phủ tối hình camera. */
+/* Khung quét: bốn góc trắng dày bo tròn ở giữa, phần còn lại trong suốt. */
 #camera .khung {
-    --mau_khung: rgba(255, 255, 255, 0.9);
-    --dai: 26px;
-    --day: 3px;
     position: absolute;
-    inset: 22% 10%;
-    border-radius: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background:
-        linear-gradient(var(--mau_khung), var(--mau_khung)) top left / var(--dai) var(--day),
-        linear-gradient(var(--mau_khung), var(--mau_khung)) top left / var(--day) var(--dai),
-        linear-gradient(var(--mau_khung), var(--mau_khung)) top right / var(--dai) var(--day),
-        linear-gradient(var(--mau_khung), var(--mau_khung)) top right / var(--day) var(--dai),
-        linear-gradient(var(--mau_khung), var(--mau_khung)) bottom left / var(--dai) var(--day),
-        linear-gradient(var(--mau_khung), var(--mau_khung)) bottom left / var(--day) var(--dai),
-        linear-gradient(var(--mau_khung), var(--mau_khung)) bottom right / var(--dai) var(--day),
-        linear-gradient(var(--mau_khung), var(--mau_khung)) bottom right / var(--day) var(--dai);
-    background-repeat: no-repeat;
+    left: 50%;
+    top: 57%;
+    width: min(40vw, 160px);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    fill: none;
+    stroke: #fff;
+    stroke-width: 7;
+    stroke-linecap: round;
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
     pointer-events: none;
-    transition: border-color 0.15s;
+    transition: stroke 0.15s;
 }
 
 body.nhay_ok #camera .khung {
-    --mau_khung: var(--xanh_la);
-    border-color: rgba(48, 209, 88, 0.6);
+    stroke: var(--dung_sang);
 }
 
 body.nhay_loi #camera .khung {
-    --mau_khung: var(--do);
-    border-color: rgba(255, 69, 58, 0.6);
+    stroke: var(--sai_sang);
 }
 
 #camera_loi {
@@ -263,41 +146,83 @@ body.nhay_loi #camera .khung {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: var(--k6);
+    padding: 90px var(--k6) 70px;
     text-align: center;
-    background: rgba(28, 28, 30, 0.8);
-    -webkit-backdrop-filter: var(--mo);
-    backdrop-filter: var(--mo);
-    color: var(--vang);
+    background: #2a2d33;
+    color: #fff;
     font-size: 15px;
 }
 
-/* Kết quả quét: viên kính nổi ở đáy khung camera. */
+/* Thanh nút nổi trên camera, có đường kẻ mảnh bên dưới. */
+#dau {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--k2);
+    margin: 0 var(--k2);
+    padding: calc(var(--k3) + env(safe-area-inset-top)) var(--k3) var(--k3);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.nut_noi {
+    display: grid;
+    place-items: center;
+    height: var(--cham);
+    border: 0;
+    color: #fff;
+    background: var(--kinh_toi);
+    -webkit-backdrop-filter: var(--mo);
+    backdrop-filter: var(--mo);
+    text-decoration: none;
+}
+
+.nut_noi.vuong {
+    width: var(--cham);
+    border-radius: 12px;
+}
+
+.nut_noi.thoat {
+    margin-left: auto;
+    padding: 0 var(--k6);
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+/* Kết quả quét: viên kính tối dưới thanh nút. */
 #thong_bao {
     position: absolute;
-    left: var(--k2);
-    right: var(--k2);
-    bottom: var(--k2);
+    top: calc(76px + env(safe-area-inset-top));
+    left: 0;
+    right: 0;
+    z-index: 2;
     display: flex;
     align-items: center;
     gap: var(--k2);
-    padding: var(--k3) var(--k4);
-    border-radius: 16px;
+    width: fit-content;
+    max-width: calc(100% - 2 * var(--le));
+    margin: 0 auto;
+    padding: 10px var(--k4);
+    border-radius: 999px;
+    background: rgba(22, 24, 29, 0.72);
+    -webkit-backdrop-filter: var(--mo);
+    backdrop-filter: var(--mo);
+    color: #fff;
     font-size: 15px;
     font-weight: 600;
     line-height: 1.3;
-    background: rgba(28, 28, 30, 0.72);
-    border: 1px solid var(--vien_kinh);
-    box-shadow: var(--anh_kinh), 0 8px 24px rgba(0, 0, 0, 0.4);
-    -webkit-backdrop-filter: var(--mo);
-    backdrop-filter: var(--mo);
-    animation: hien 0.22s ease-out;
+    animation: hien 0.2s ease-out;
 }
 
 @keyframes hien {
     from {
         opacity: 0;
-        transform: translateY(6px) scale(0.98);
+        transform: translateY(-6px);
     }
 }
 
@@ -305,33 +230,69 @@ body.nhay_loi #camera .khung {
     display: none;
 }
 
-#thong_bao.ok {
-    color: #7ee2a0;
-    border-color: rgba(48, 209, 88, 0.45);
-}
-
 #thong_bao.ok .icon {
-    color: var(--xanh_la);
+    color: var(--dung_sang);
 }
 
 #thong_bao.loi {
-    color: #ff9f99;
-    border-color: rgba(255, 69, 58, 0.55);
-    font-size: 16px;
+    background: rgba(120, 10, 20, 0.78);
 }
 
 #thong_bao.loi .icon {
-    color: var(--do);
+    color: #ffb3b3;
+}
+
+/* Thông tin phiếu: viên kính tối ở góc dưới phải. */
+#tom_tat {
+    position: absolute;
+    right: var(--k3);
+    bottom: var(--k3);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 70%;
+    padding: 10px var(--k4);
+    border-radius: 14px;
+    background: var(--kinh_toi);
+    -webkit-backdrop-filter: var(--mo);
+    backdrop-filter: var(--mo);
+    color: #fff;
+    text-align: right;
+    line-height: 1.3;
+}
+
+#tom_tat strong {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+#tom_tat small {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+#tom_tat strong,
+#tom_tat small {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#tom_tat small:empty {
+    display: none;
 }
 
 body.dang_gui #camera::after {
     content: "";
     position: absolute;
-    top: var(--k3);
-    right: var(--k3);
-    width: 20px;
-    height: 20px;
-    border: 2.5px solid rgba(255, 255, 255, 0.3);
+    left: 50%;
+    top: 57%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border: 2.5px solid rgba(255, 255, 255, 0.35);
     border-top-color: #fff;
     border-radius: 50%;
     animation: quay 0.8s linear infinite;
@@ -343,61 +304,83 @@ body.dang_gui #camera::after {
     }
 }
 
-/* ------------------------------------------------------------------ câu nhắc */
+/* ------------------------------------------------------------------ nửa dưới: tấm nền sáng */
+
+#tam {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, #ffffff 0%, #f1f4f8 45%, #e4e9f1 100%);
+}
 
 #nhac {
-    padding: var(--k5) var(--k4) var(--k2);
+    padding: var(--k5) var(--le) var(--k2);
 }
 
 #cau {
     margin: 0;
-    font-size: 28px;
-    line-height: 1.12;
-    font-weight: 700;
-    letter-spacing: -0.022em;
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     text-wrap: balance;
 }
 
 #can {
     display: flex;
-    flex-direction: column;
-    margin-top: var(--k3);
-    padding: var(--k3) var(--k4);
-    border-radius: var(--bo);
-    border-color: rgba(10, 132, 255, 0.55);
-    background: linear-gradient(180deg, rgba(10, 132, 255, 0.22), rgba(10, 132, 255, 0.08)), var(--kinh);
+    align-items: baseline;
+    gap: var(--k2);
+    margin-top: var(--k1);
+    color: var(--chu_phu);
 }
 
 #can small {
-    color: #64b5ff;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 15px;
 }
 
 #can b {
-    font-size: 24px;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
+    color: var(--chu);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     overflow-wrap: anywhere;
 }
 
-/* ------------------------------------------------------------------ nội dung */
-
 #noi_dung {
-    padding: var(--k2) var(--k4) var(--k6);
+    padding: 0 var(--le) var(--k6);
 }
 
+/* Tiêu đề cột kiểu bảng. */
 .muc {
-    margin: var(--k6) var(--k1) var(--k2);
-    color: var(--chu_mo);
-    font-size: 13px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    display: flex;
+    justify-content: space-between;
+    margin: var(--k5) 0 0;
+    padding-bottom: var(--k2);
+    border-bottom: 1px solid var(--duong_ke);
+    color: var(--chu_phu);
+    font-size: 14px;
+    font-weight: 500;
 }
 
+.ghi_chu,
+.trong {
+    color: var(--chu_phu);
+    font-size: 14px;
+}
+
+.ghi_chu {
+    margin: var(--k3) 0 0;
+}
+
+.trong {
+    margin: var(--k6) 0;
+    text-align: center;
+}
+
+/* Danh sách chia dòng: không khung, chỉ đường kẻ mảnh giữa các dòng. */
 .o_lon,
 .ds,
 .dong,
@@ -407,46 +390,33 @@ body.dang_gui #camera::after {
     padding: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--k3);
 }
 
-.ds,
-.dong,
-.buoc ol {
-    gap: var(--k2);
+.o_lon {
+    margin-top: var(--k2);
 }
 
-/* Ba việc ở màn hình đầu */
 .o_lon button,
 .ds button {
     width: 100%;
     display: flex;
     align-items: center;
     gap: var(--k3);
-    min-height: 76px;
-    padding: var(--k4);
+    min-height: 68px;
+    padding: var(--k3) 0;
+    border: 0;
+    border-bottom: 1px solid var(--duong_ke);
+    background: transparent;
     text-align: left;
-    border-radius: var(--bo);
 }
 
 .o_lon .icon_o {
-    width: 46px;
-    height: 46px;
-    padding: 11px;
-    border-radius: 13px;
+    width: 40px;
+    height: 40px;
+    padding: 9px;
+    border-radius: 12px;
+    background: var(--nhan);
     color: #fff;
-    background: linear-gradient(180deg, #3ea0ff, #0a6fe0);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(10, 132, 255, 0.35);
-}
-
-.o_lon button[data-di="xuat"] .icon_o {
-    background: linear-gradient(180deg, #ffb340, #ff8a00);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(255, 149, 0, 0.3);
-}
-
-.o_lon button[data-di="kiem_ke"] .icon_o {
-    background: linear-gradient(180deg, #4ade80, #22a447);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(48, 209, 88, 0.3);
 }
 
 .chu {
@@ -456,137 +426,94 @@ body.dang_gui #camera::after {
     flex-direction: column;
 }
 
-.o_lon b {
-    font-size: 19px;
+.o_lon b,
+.ds b {
+    font-size: 16px;
     font-weight: 600;
-    letter-spacing: -0.015em;
 }
 
 .o_lon small,
-.ds small {
+.ds small,
+.ds .chu > span {
     color: var(--chu_phu);
     font-size: 14px;
-    letter-spacing: 0;
+}
+
+.ds .chu > span {
+    color: var(--chu);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .o_lon .dem {
-    min-width: 28px;
-    height: 28px;
+    min-width: 26px;
+    height: 26px;
     padding: 0 var(--k2);
     border-radius: 999px;
-    background: var(--do);
+    background: var(--nhan);
     color: #fff;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 28px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 26px;
     text-align: center;
 }
 
 .icon_sau {
     width: 18px;
     height: 18px;
-    color: var(--chu_mo);
+    color: #9aa1ae;
 }
 
-/* Danh sách phiếu */
-.ds b {
-    font-size: 17px;
-    font-weight: 600;
-}
-
-.ds .chu > span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.trong,
-.ghi_chu {
-    color: var(--chu_phu);
-}
-
-.trong {
-    margin: var(--k6) var(--k1);
-    text-align: center;
-}
-
-.ghi_chu {
-    margin: var(--k3) var(--k1) 0;
-    font-size: 14px;
-    letter-spacing: 0;
-}
-
-/* Thanh bước: ô → sản phẩm → lô → số lượng */
+/* Thanh bước: mỗi bước một dòng; bước đang chờ có dải nền nhạt. */
 .buoc {
-    margin-bottom: var(--k3);
+    margin-top: var(--k2);
 }
 
 .buoc li {
     display: flex;
     align-items: center;
     gap: var(--k3);
-    min-height: 54px;
-    padding: var(--k2) var(--k3);
-    border-radius: 14px;
+    min-height: 48px;
+    padding: var(--k2) 0;
+    border-bottom: 1px solid var(--duong_ke);
     color: var(--chu_phu);
-    box-shadow: var(--anh_kinh);
 }
 
 .buoc .so_buoc {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     flex: none;
-    border: 1.5px solid var(--chu_mo);
+    border: 1.5px solid #b8bfcb;
     border-radius: 50%;
+    font-size: 13px;
     font-weight: 600;
-    font-size: 14px;
 }
 
 .buoc .so_buoc .icon {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
+}
+
+.buoc .chu {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--k3);
 }
 
 .buoc .chu small {
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    flex: none;
+    width: 80px;
+    font-size: 14px;
 }
 
 .buoc .chu b {
-    font-weight: 600;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
-/* Bước đã xong thu gọn một dòng, bước đang chờ nổi rõ. */
-.buoc li.xong {
-    min-height: 44px;
-    padding-top: var(--k1);
-    padding-bottom: var(--k1);
-    color: var(--chu);
-}
-
-.buoc li.xong .chu {
-    flex-direction: row;
-    align-items: baseline;
-    gap: var(--k2);
-}
-
-.buoc li.xong .chu small {
-    flex: none;
-    color: var(--chu_mo);
-}
-
-.buoc li.xong .chu b {
-    display: block;
     flex: 1;
     min-width: 0;
+    color: var(--chu);
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -594,57 +521,59 @@ body.dang_gui #camera::after {
 
 .buoc li.xong .so_buoc {
     border: 0;
-    background: var(--xanh_la);
+    background: var(--dung_sang);
     color: #fff;
 }
 
 .buoc li.dang {
-    border-color: rgba(10, 132, 255, 0.6);
-    background: linear-gradient(180deg, rgba(10, 132, 255, 0.2), rgba(10, 132, 255, 0.06)), var(--kinh);
-    color: var(--chu);
+    margin: 0 calc(-1 * var(--k3));
+    padding-left: var(--k3);
+    padding-right: var(--k3);
+    border-radius: 12px;
+    border-bottom-color: transparent;
+    background: rgba(21, 23, 28, 0.06);
 }
 
 .buoc li.dang .so_buoc {
-    border-color: var(--xanh_duong);
-    color: var(--xanh_duong);
+    border-color: var(--nhan);
+    color: var(--nhan);
 }
 
-/* Nút: nút chính đặc có ánh bóng, nút phụ là kính. */
+.buoc li.dang .chu b {
+    color: var(--chu_phu);
+    font-weight: 400;
+}
+
+/* Nút */
 button.chinh {
-    min-height: 52px;
+    min-height: 48px;
     padding: 0 var(--k6);
     border: 0;
-    border-radius: 14px;
-    background: linear-gradient(180deg, #42dd6c, #24b34c);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px rgba(48, 209, 88, 0.3);
+    border-radius: 999px;
+    background: var(--nhan);
     color: #fff;
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 600;
 }
 
 button.phu {
     min-height: var(--cham);
     padding: 0 var(--k4);
-    border: 1px solid var(--vien_kinh);
-    border-radius: 12px;
-    background: var(--kinh_sang);
-    box-shadow: var(--anh_kinh);
-    color: var(--xanh_duong);
-    font-size: 16px;
+    border: 1px solid #cfd5df;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--chu);
+    font-size: 15px;
     font-weight: 500;
 }
 
 #nut_lam_lai {
-    width: 100%;
-    margin-top: var(--k2);
+    margin-top: var(--k3);
 }
 
 /* Ô nhập số lượng */
 .so_luong {
-    margin-bottom: var(--k3);
-    padding: var(--k4);
-    border-radius: var(--bo);
-    border-color: rgba(10, 132, 255, 0.45);
+    margin: var(--k3) 0 var(--k2);
 }
 
 .so_luong .hang {
@@ -658,11 +587,10 @@ button.phu {
     min-width: 0;
     height: 52px;
     padding: 0 var(--k4);
-    border: 1px solid var(--vien_kinh);
+    border: 1px solid #cfd5df;
     border-radius: 14px;
-    background: rgba(0, 0, 0, 0.35);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
-    font-size: 28px;
+    background: #fff;
+    font-size: 26px;
     font-weight: 600;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
@@ -670,7 +598,7 @@ button.phu {
 
 .so_luong .dvt {
     color: var(--chu_phu);
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .so_luong .thung {
@@ -680,10 +608,10 @@ button.phu {
     margin-top: var(--k3);
 }
 
-/* Hàng trong phiếu */
+/* Hàng trong phiếu: dòng kiểu bảng, số canh phải. */
 .dong > li {
-    padding: var(--k3) var(--k4);
-    border-radius: 16px;
+    padding: var(--k3) 0;
+    border-bottom: 1px solid var(--duong_ke);
 }
 
 .dong_dau {
@@ -694,21 +622,22 @@ button.phu {
 }
 
 .dong_dau b {
+    font-size: 15px;
     font-weight: 600;
-    font-size: 16px;
 }
 
 .dong_dau span {
     white-space: nowrap;
-    font-weight: 600;
+    color: var(--chu_phu);
+    font-size: 15px;
     font-variant-numeric: tabular-nums;
 }
 
 .tien_do {
-    height: 6px;
+    height: 4px;
     margin-top: var(--k2);
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--duong_ke);
     overflow: hidden;
 }
 
@@ -716,42 +645,42 @@ button.phu {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #3ea0ff, var(--xanh_duong));
+    background: var(--nhan);
 }
 
 .dong > li.du .tien_do i {
-    background: linear-gradient(90deg, #4ade80, var(--xanh_la));
+    background: var(--dung_sang);
 }
 
 .dong > li.du .dong_dau span {
-    color: #7ee2a0;
+    color: var(--dung);
+    font-weight: 600;
 }
 
 .dong ul {
-    margin: var(--k2) 0 0;
+    margin: var(--k1) 0 0;
     padding-left: var(--k4);
     color: var(--chu_phu);
-    font-size: 14px;
-    letter-spacing: 0;
+    font-size: 13px;
 }
 
 .dong ul li.xong {
-    color: #7ee2a0;
+    color: var(--dung);
 }
 
 .hoan_tat {
     width: 100%;
-    margin-top: var(--k4);
+    margin-top: var(--k5);
 }
 
 .hoi {
     display: grid;
     gap: var(--k2);
-    margin-bottom: var(--k3);
+    margin: var(--k3) 0;
     padding: var(--k4);
-    border-radius: var(--bo);
-    border-color: rgba(255, 214, 10, 0.5);
-    background: linear-gradient(180deg, rgba(255, 214, 10, 0.14), rgba(255, 214, 10, 0.04)), var(--kinh);
+    border-radius: 16px;
+    background: #fff7dc;
+    border: 1px solid #f0d98a;
 }
 
 .hoi p {
@@ -759,7 +688,29 @@ button.phu {
     font-weight: 600;
 }
 
-/* ------------------------------------------------------------------ thanh gõ mã: kính mờ ở đáy */
+/* ------------------------------------------------------------------ đáy: nút bán nguyệt, ô gõ mã */
+
+.nut_ban_nguyet {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    z-index: 3;
+    width: 210px;
+    height: calc(84px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    transform: translateX(-50%);
+    border: 0;
+    border-radius: 105px 105px 0 0;
+    background: radial-gradient(120% 100% at 50% 0%, #3a3d45 0%, #15171c 55%);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.18);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 500;
+}
+
+.nut_ban_nguyet:active {
+    transform: translateX(-50%) scale(0.98);
+}
 
 #go_tay {
     position: fixed;
@@ -771,10 +722,10 @@ button.phu {
     gap: var(--k2);
     padding: var(--k3) calc(var(--k3) + env(safe-area-inset-right)) calc(var(--k3) + env(safe-area-inset-bottom))
         calc(var(--k3) + env(safe-area-inset-left));
-    background: var(--kinh_day);
+    background: rgba(21, 23, 28, 0.92);
     -webkit-backdrop-filter: var(--mo);
     backdrop-filter: var(--mo);
-    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.06);
+    border-radius: 20px 20px 0 0;
 }
 
 #go_tay input {
@@ -783,34 +734,46 @@ button.phu {
     height: var(--cham);
     padding: 0 var(--k4);
     border: 0;
-    border-radius: 12px;
-    background: rgba(118, 118, 128, 0.24);
-    font-size: 17px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 16px;
 }
 
 #go_tay input::placeholder {
-    color: var(--chu_mo);
+    color: rgba(255, 255, 255, 0.7);
 }
 
-#go_tay button {
-    min-width: 64px;
+#go_tay #nut_go {
     height: var(--cham);
-    padding: 0 var(--k4);
+    padding: 0 var(--k5);
     border: 0;
-    border-radius: 12px;
-    background: var(--xanh_duong);
-    color: #fff;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--nhan);
     font-weight: 600;
+}
+
+#go_tay .dong_go {
+    display: grid;
+    place-items: center;
+    width: var(--cham);
+    height: var(--cham);
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
 }
 
 /* ------------------------------------------------------------------ màn hình ngang, giảm chuyển động, trong suốt, tương phản */
 
 @media (orientation: landscape) and (max-height: 500px) {
+    :root {
+        --cao_camera: 40dvh;
+    }
+
     #camera {
-        position: relative;
-        top: 0;
-        height: 46vh;
-        min-height: 140px;
+        min-height: 150px;
     }
 }
 
@@ -829,34 +792,21 @@ button.phu {
 
 @media (prefers-reduced-transparency: reduce) {
     :root {
-        --kinh: #1c1c1e;
-        --kinh_day: #1c1c1e;
+        --kinh_toi: rgba(22, 24, 29, 0.92);
     }
 
-    #dau,
-    #go_tay,
+    .nut_noi,
     #thong_bao,
-    #camera_loi,
-    .o_lon button,
-    .ds button,
-    .buoc li,
-    .dong > li,
-    .so_luong,
-    .hoi,
-    #can {
+    #tom_tat,
+    #go_tay {
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
-    }
-
-    #thong_bao {
-        background: #1c1c1e;
     }
 }
 
 @media (prefers-contrast: more) {
     :root {
-        --vien_kinh: rgba(255, 255, 255, 0.5);
-        --chu_phu: rgba(235, 235, 245, 0.85);
-        --chu_mo: rgba(235, 235, 245, 0.75);
+        --chu_phu: #3c4250;
+        --duong_ke: #a9b1bf;
     }
 }
