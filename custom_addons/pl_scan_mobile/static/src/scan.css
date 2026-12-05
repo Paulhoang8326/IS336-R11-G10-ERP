@@ -115,8 +115,24 @@ body.dang_gui #go_tay {
     object-fit: cover;
 }
 
-/* Khung quét mã vạch: chữ nhật ngang, góc và vạch ngắm mảnh, phần còn lại trong suốt. */
+/* Phủ tối nhẹ vùng ngoài khung quét: lỗ trong suốt đúng bằng khung, xung quanh mờ đi để mắt dồn vào khung. */
+#camera::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    top: 57%;
+    width: min(80vw, 320px);
+    aspect-ratio: 12 / 5;
+    transform: translate(-50%, -50%);
+    border-radius: 10px;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.32);
+    pointer-events: none;
+}
+
+/* Khung quét mã vạch: chữ nhật ngang, góc và vạch ngắm mảnh. */
 #camera .khung {
+    z-index: 1;
     position: absolute;
     left: 50%;
     top: 57%;
@@ -156,6 +172,7 @@ body.nhay_loi #camera .khung path {
 
 #camera_loi {
     position: absolute;
+    z-index: 1;
     inset: 0;
     display: flex;
     align-items: center;
