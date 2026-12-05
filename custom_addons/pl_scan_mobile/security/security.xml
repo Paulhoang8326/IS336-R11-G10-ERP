@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!-- Tài khoản của máy quét dùng chung: quyền kho mức người dùng, đăng nhập xong vào thẳng /scan. -->
+    <record id="group_may_quet" model="res.groups">
+        <field name="name">Máy quét kho</field>
+        <field name="category_id" ref="base.module_category_inventory_inventory" />
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]" />
+        <field name="comment">Đăng nhập xong vào thẳng trang quét /scan (nhận hàng, soạn hàng xuất, kiểm kê).</field>
+    </record>
+
+    <!-- Quyền kho chuẩn của Odoo cho người kho đọc và sửa đơn bán, đơn mua. Máy quét chỉ được đọc (phiếu kho trỏ
+         tới đơn): luật theo nhóm, chỉ áp cho tài khoản có nhóm Máy quét kho. Số lượng đã giao, đã nhận trên đơn là
+         trường tính, Odoo tự cập nhật khi hoàn tất phiếu, không qua quyền sửa này. -->
+    <record id="rule_may_quet_khong_sua_sale_order" model="ir.rule">
+        <field name="name">Máy quét kho: không sửa đơn bán</field>
+        <field name="model_id" ref="sale.model_sale_order" />
+        <field name="groups" eval="[(4, ref('group_may_quet'))]" />
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="perm_read" eval="False" />
+        <field name="perm_write" eval="True" />
+        <field name="perm_create" eval="True" />
+        <field name="perm_unlink" eval="True" />
+    </record>
+
+    <record id="rule_may_quet_khong_sua_sale_order_line" model="ir.rule">
+        <field name="name">Máy quét kho: không sửa dòng đơn bán</field>
+        <field name="model_id" ref="sale.model_sale_order_line" />
+        <field name="groups" eval="[(4, ref('group_may_quet'))]" />
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="perm_read" eval="False" />
+        <field name="perm_write" eval="True" />
+        <field name="perm_create" eval="True" />
+        <field name="perm_unlink" eval="True" />
+    </record>
+
+    <record id="rule_may_quet_khong_sua_purchase_order" model="ir.rule">
+        <field name="name">Máy quét kho: không sửa đơn mua</field>
+        <field name="model_id" ref="purchase.model_purchase_order" />
+        <field name="groups" eval="[(4, ref('group_may_quet'))]" />
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="perm_read" eval="False" />
+        <field name="perm_write" eval="True" />
+        <field name="perm_create" eval="True" />
+        <field name="perm_unlink" eval="True" />
+    </record>
+
+    <record id="rule_may_quet_khong_sua_purchase_order_line" model="ir.rule">
+        <field name="name">Máy quét kho: không sửa dòng đơn mua</field>
+        <field name="model_id" ref="purchase.model_purchase_order_line" />
+        <field name="groups" eval="[(4, ref('group_may_quet'))]" />
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="perm_read" eval="False" />
+        <field name="perm_write" eval="True" />
+        <field name="perm_create" eval="True" />
+        <field name="perm_unlink" eval="True" />
+    </record>
+</odoo>

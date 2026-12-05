@@ -5,7 +5,8 @@
    trước khi cài kế toán, rồi cài các module của nhóm.
 2. seed_import.py --orders lên database mới, phải ra 0 cảnh báo.
 3. setup_warehouse.py lên database mới.
-4. Gán Barcode option group cho các Operation Type của kho (docs/barcode.md).
+4. setup_barcode.py lên database mới: gán Barcode option group cho các Operation Type của kho và cấu hình
+   tùy chọn quét (docs/barcode.md).
 5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy.
 6. Rà soát database chính cũ (chỉ đọc): những gì có trong DB cũ mà không đến từ seed. Danh sách khác rỗng
    thì in ra và hỏi trước khi đi tiếp (trừ khi có --yes).
@@ -40,19 +41,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 
-from chung import DB_CHINH, URL, QuanLyDb, goi  # noqa: E402
+from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
 from seed_import import Odoo, doc_csv, so  # noqa: E402
 
 MODULE = [
     "stock", "purchase_stock", "sale_stock", "sale_management", "product_expiry", "pl_base", "pl_fefo_pick",
-    "pl_delivery_route", "stock_barcodes", "pl_barcode_camera", "pl_product_barcode",
+    "pl_delivery_route", "stock_barcodes", "pl_barcode_camera", "pl_product_barcode", "pl_scan_mobile",
 ]
-# Trường loại thao tác của kho > nhóm tùy chọn quét mã vạch (docs/barcode.md).
-NHOM_BARCODE = {
-    "in_type_id": "stock_barcodes.stock_barcodes_option_group_picking_in",
-    "out_type_id": "stock_barcodes.stock_barcodes_option_group_picking_out",
-    "int_type_id": "stock_barcodes.stock_barcodes_option_group_picking_internal",
-}
 # Dấu của database do script này dựng: chỉ database có dấu mới được xóa để dựng lại.
 DAU = "pl_rebuild.build_db"
 
@@ -164,26 +159,11 @@ def cau_hinh_kho(build):
     chay_script("setup_warehouse.py", build)
 
 
-def gan_barcode(od):
-    buoc(4, "Gán Barcode option group cho Operation Type")
-    kho = od.search_read("stock.warehouse", [], list(NHOM_BARCODE), order="id")
-    if len(kho) != 1:
-        dung(f"cần đúng 1 kho, đang có {len(kho)}")
-    doi = 0
-    for truong, xmlid in NHOM_BARCODE.items():
-        module, ten = xmlid.split(".")
-        nhom = od.search_read("ir.model.data", [("module", "=", module), ("name", "=", ten)], ["res_id"])
-        if not nhom:
-            dung(f"không có {xmlid}: chưa cài stock_barcodes")
-        loai_id = kho[0][truong][0]
-        loai = od("stock.picking.type", "read", [loai_id], fields=["name", "barcode_option_group_id"])[0]
-        hien = loai["barcode_option_group_id"]
-        if not hien or hien[0] != nhom[0]["res_id"]:
-            od("stock.picking.type", "write", [loai_id], {"barcode_option_group_id": nhom[0]["res_id"]})
-            doi += 1
-        sau = od("stock.picking.type", "read", [loai_id], fields=["barcode_option_group_id"])[0]
-        print(f"  {loai['name']}: {sau['barcode_option_group_id'][1]}")
-    print(f"  Cập nhật {doi}")
+def cau_hinh_barcode(build):
+    buoc(4, "Cấu hình quét mã vạch")
+    out = chay_script("setup_barcode.py", build)
+    if "tùy chọn tạo mới" not in out:
+        dung("setup_barcode.py không in kết quả cấu hình")
 
 
 # ---------------------------------------------------------------- Bước 5
@@ -507,7 +487,7 @@ def main():
     nap_seed(build)
     cau_hinh_kho(build)
     od = Odoo(url, build, "admin", mat_khau)  # quyền mới của admin sau setup_warehouse
-    gan_barcode(od)
+    cau_hinh_barcode(build)
     kiem_tra(od, seed)
 
     buoc(6, f"Rà soát {target} (chỉ đọc)")

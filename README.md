@@ -28,7 +28,8 @@ Khi `db` healthy và `odoo` running, truy cập http://localhost:8069/. Để xe
 
 ~~~text
 IS336-R11-G10-ERP/
-├── docker-compose.yml
+├── docker-compose.yml           # thêm service caddy (profile phone) để quét bằng điện thoại
+├── caddy/Caddyfile              # HTTPS trong mạng Wi-Fi cho điện thoại, xem docs/barcode.md
 ├── .env.example
 ├── .env                         # local, ignored
 ├── .gitmodules                  # khai báo 7 submodule OCA
@@ -40,7 +41,8 @@ IS336-R11-G10-ERP/
 │   ├── pl_barcode_camera/       # quét mã vạch bằng camera trong app Barcodes
 │   ├── pl_delivery_route/       # kế hoạch giao hàng: xếp phiếu xuất lên xe, sắp tuyến, Maps, lô phiếu, phiếu xếp hàng
 │   ├── pl_fefo_pick/            # giữ hàng cho đơn bán chỉ từ lô còn đủ hạn dùng tối thiểu của khách
-│   └── pl_product_barcode/      # nút Generate Barcode sinh EAN-13 nội bộ
+│   ├── pl_product_barcode/      # nút Generate Barcode sinh EAN-13 nội bộ
+│   └── pl_scan_mobile/          # trang quét /scan cho điện thoại: nhận hàng, soạn hàng, kiểm kê
 ├── oca/                         # submodule OCA nhánh 18.0, bind mount read-only
 │   ├── account-financial-reporting/
 │   ├── reporting-engine/
@@ -57,11 +59,14 @@ IS336-R11-G10-ERP/
 │   ├── gen_seed.py              # sinh bộ dữ liệu demo từ seed/danh_muc/
 │   ├── seed_import.py           # nạp bộ demo vào Odoo qua XML-RPC
 │   ├── setup_warehouse.py       # cấu hình kho, chạy sau seed_import.py
+│   ├── setup_barcode.py         # cấu hình quét mã vạch: ô → sản phẩm → lô, chặn quét nhầm lô; tài khoản máy quét
 │   ├── rebuild_main_db.py       # dựng lại pl_moc từ seed hiện tại, giữ bản cũ và backup
 │   ├── check_route.py           # chạy thử pl_delivery_route trên bản nhân bản của pl_moc
 │   ├── check_fefo.py            # chạy thử pl_fefo_pick trên bản nhân bản của pl_moc
 │   ├── check_o2c.py             # chạy thử Order-to-Cash từ mua hàng đến thu tiền trên bản nhân bản của pl_moc
 │   ├── check_p2p.py             # chạy thử Procure-to-Pay: nhận hàng, hóa đơn NCC, trả tiền, ngoại lệ, trên bản nhân bản của pl_moc
+│   ├── check_barcode.py         # chạy thử quét nhập, xuất FEFO, kiểm kê trên bản nhân bản của pl_moc
+│   ├── check_scan_mobile.py     # chạy thử trang quét /scan bằng tài khoản máy quét trên bản nhân bản của pl_moc
 │   └── seminar3/                # database và kịch bản kiểm tra cho seminar 03
 ├── seed/
 │   ├── danh_muc/                # danh mục sản phẩm, nhà cung cấp (đầu vào)
@@ -72,7 +77,8 @@ IS336-R11-G10-ERP/
 │   ├── setup.md
 │   ├── contributing.md
 │   ├── odoo_version.md
-│   ├── barcode.md
+│   ├── barcode.md               # quét mã vạch: cấu hình, quét bằng iPhone, kiểm tra
+│   ├── barcode_check.md         # Odoo Community quét được tới đâu, các phương án, kết quả giai đoạn 2
 │   ├── seed.md                  # cách nạp dữ liệu demo vào Odoo
 │   ├── seed_data.md             # bộ dữ liệu demo gồm gì, các file CSV
 │   ├── delivery_route.md        # lập kế hoạch giao hàng: cài, dùng, thuật toán

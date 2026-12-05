@@ -53,6 +53,36 @@ services:
         bind:
           create_host_path: false
 
+  # HTTPS cho điện thoại quét mã vạch (docs/barcode.md). Không chạy mặc định:
+  # docker compose --profile phone up -d
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0}
+    profiles: [phone]
+    # Không tự chạy lại khi Docker khởi động: chỉ mở Odoo ra mạng Wi-Fi khi chủ động bật.
+    restart: "no"
+    depends_on:
+      - odoo
+    environment:
+      PHONE_HOST: ${PHONE_HOST:-}
+    command:
+      - sh
+      - -c
+      - '[ -n "$$PHONE_HOST" ] || { echo "Set PHONE_HOST in .env, e.g. ten-may.local" >&2; exit 1; }; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile'
+    ports:
+      - "${PHONE_HTTPS_PORT:-8443}:443"
+      - "${PHONE_CERT_PORT:-8080}:80"
+    volumes:
+      - type: bind
+        source: ./caddy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: caddy_data
+        target: /data
+
 volumes:
   db_data:
   odoo_data:
+  caddy_data:
