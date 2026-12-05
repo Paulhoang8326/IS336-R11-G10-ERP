@@ -207,3 +207,26 @@ Giới hạn còn lại: khi xuất, quét nhầm ô hay nhầm sản phẩm ch�
 Đã kiểm từ máy Mac với `PHONE_HOST=ten-may.local`. Chứng chỉ gốc tải được ở `http://…:8080/root.crt` (`application/x-x509-ca-cert`), và chứng chỉ máy chủ có SAN `DNS:ten-may.local`. Gọi `https://…:8443` bằng IP Wi-Fi `<IP Wi-Fi của máy>`, xác thực bằng chứng chỉ gốc đó: đăng nhập `pl_moc` chuyển về `https://…/odoo` (nhờ `proxy_mode`), giao diện trả 200, websocket nâng cấp được (101). Trang chọn database trả 200. `/web/database/manager`, `/web/database/list`, `/web/database/drop`, `/xmlrpc/2/db` và `/jsonrpc` trả 403.
 
 **Chưa kiểm**: cài chứng chỉ lên iPhone thật và đọc mã bằng camera iPhone. Phần này cần người cầm máy làm theo [barcode.md](barcode.md#quét-bằng-iphone).
+
+## Trang quét trên điện thoại (`pl_scan_mobile`)
+
+Thêm sau giai đoạn 2, theo yêu cầu quét bằng iPhone mà không phải đăng nhập rồi bấm qua từng màn hình của app Barcodes. Mô tả và cách dùng ở [barcode.md](barcode.md#trang-quét-trên-điện-thoại).
+
+- Backup trước khi cài module và tạo tài khoản lên `pl_moc`: `backups/pl_moc_20261205_224219`.
+- Ghi vào `pl_moc`: cài `pl_scan_mobile`; `setup_barcode.py` tạo tài khoản `may_quet_kho` (mật khẩu trong `.env` local, biến `MAY_QUET_PASSWORD`). Không sửa tùy chọn quét nào (lần chạy báo `Gán nhóm: 0; tùy chọn tạo mới: 0, sửa: 0`).
+- Không sửa `pl_fefo_pick`, `pl_delivery_route`, không đụng `phanlam_seminar3`, `phanlam_seminar3_clean`.
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `check_scan_mobile.py` (mới) | **PASS** 4 bước: đăng nhập máy quét vào thẳng `/scan`, không sửa được đơn bán, đơn mua; nhận hàng thiếu tạo phiếu bổ sung; soạn hàng báo *Sai lô*, quét đúng lô tự hoàn tất; kiểm kê ghi số đếm, tồn chờ Apply |
+| `check_barcode`, `check_o2c`, `check_fefo`, `check_route`, `check_p2p` | **PASS** |
+| `rebuild_main_db.py --skip-swap --yes` | OK trong 37 giây: cài `pl_scan_mobile`, bước 4 tạo `may_quet_kho`; `pl_moc_new` đã xóa sau đó |
+| Mở `/scan` ở cỡ màn hình điện thoại (trình duyệt trên máy, gõ mã thay camera) | Đăng nhập vào thẳng trang quét; soạn hàng nhắc đúng lô, lô không có báo đỏ, lô đúng tự hoàn tất; nhận hàng hiện ô nhập số lượng, gợi ý đủ số còn lại |
+| Camera trên iPhone thật | Chưa kiểm |
+
+Phát hiện khi chạy thử:
+
+- Quyền kho chuẩn của Odoo (`stock.group_stock_user`) cho đọc **và sửa** đơn bán, đơn mua. Module thêm luật theo nhóm *Máy quét kho* chặn tạo, sửa, xóa đơn và dòng đơn; hoàn tất phiếu vẫn cập nhật số đã giao, đã nhận trên đơn.
+- Hoàn tất phiếu có phiếu bổ sung thì Odoo ghi tin nhắn vào phiếu, người ghi phải có email: tài khoản máy quét đặt email `may_quet_kho@example.com`, cùng kiểu với `admin@example.com`.
+- Quét nhầm lô khi xuất thì `stock_barcodes` xóa ô và sản phẩm đã quét, phải quét lại từ ô. Trang hiện lại câu nhắc từ đầu nên không bị lạc bước.
+- `pl_moc` chỉ có tiếng Anh nên đơn vị tính hiện `Units`.

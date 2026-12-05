@@ -108,7 +108,7 @@ Database chính `pl_moc` phải khớp đúng bộ seed đang có trong `seed/de
 
 Không chạy `seed_import.py` lên `pl_moc` cũ cho khớp: lô đã có thì script không nhập lại tồn, lô mới thì cộng thêm, nên tồn bị chồng.
 
-`scripts/rebuild_main_db.py` dựng database mới `pl_moc_new` từ đầu theo Bước 1–4 ở trên (cài thêm `sale_management`, `pl_fefo_pick`, `pl_delivery_route`, `stock_barcodes`, `pl_barcode_camera`, `pl_product_barcode`; chạy `setup_barcode.py` để gán *Barcode option group* và cấu hình tùy chọn quét như [barcode.md](barcode.md#cấu-hình-trong-database)), kiểm tra, rà soát `pl_moc` cũ, rồi mới đưa lên thay:
+`scripts/rebuild_main_db.py` dựng database mới `pl_moc_new` từ đầu theo Bước 1–4 ở trên (cài thêm `sale_management`, `pl_fefo_pick`, `pl_delivery_route`, `stock_barcodes`, `pl_barcode_camera`, `pl_product_barcode`, `pl_scan_mobile`; chạy `setup_barcode.py` để gán *Barcode option group* và cấu hình tùy chọn quét như [barcode.md](barcode.md#cấu-hình-trong-database)), kiểm tra, rà soát `pl_moc` cũ, rồi mới đưa lên thay:
 
 ~~~bash
 export ODOO_PASSWORD='<mật khẩu admin Odoo>'
@@ -131,7 +131,7 @@ Mật khẩu như [scripts/seminar3/README.md](../scripts/seminar3/README.md#t�
 | 1. Dựng | Tạo `pl_moc_new`: base, công ty ở Việt Nam và VND, rồi cài các module | Module cài không được |
 | 2. Seed | `seed_import.py --orders` | Có cảnh báo |
 | 3. Kho | `setup_warehouse.py` | Script lỗi |
-| 4. Barcode | `setup_barcode.py`: gán *Picking IN/OUT/Internal options* cho 3 loại thao tác, sửa tùy chọn quét của nhập, xuất, kiểm kê; chạy lại không đổi gì thêm | Thiếu `stock_barcodes` |
+| 4. Barcode | `setup_barcode.py`: gán *Picking IN/OUT/Internal options* cho 3 loại thao tác, sửa tùy chọn quét của nhập, xuất, kiểm kê; tạo tài khoản máy quét `may_quet_kho` (mật khẩu từ `MAY_QUET_PASSWORD`); chạy lại không đổi gì thêm | Thiếu `stock_barcodes` |
 | 5. Kiểm tra | 1 kho `PL`, 6 dãy, 240 ô; 150 sản phẩm *Invoicing Policy* = *Delivered quantities*; lô và tồn từng lô đúng ô, đúng số lượng trong `ton_kho.csv`; 300 khách đều có hạn dùng tối thiểu; 81 báo giá chưa xác nhận; 4 xe; Sales Settings *Invoice what is delivered* | Sai điều nào |
 | 6. Rà soát | Đọc `pl_moc` cũ (không ghi gì), in những gì không đến từ seed: module, user, đơn bán/mua, phiếu kho, hóa đơn, bút toán, kho, loại thao tác, vị trí, route, quy tắc, và Settings khác giữa hai database | Danh sách khác rỗng: in ra rồi hỏi |
 | 7. Thay | Backup `pl_moc` bằng `scripts/backup.sh` (Windows: `backup.ps1`) vào `backups/`, đổi tên `pl_moc` thành `pl_moc_old_<yyyymmdd_hhmm>`, đổi tên `pl_moc_new` thành `pl_moc` | Hỏi xác nhận, trả lời khác `y` |

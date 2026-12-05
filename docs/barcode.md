@@ -1,14 +1,15 @@
 # Quét mã vạch
 
-App **Barcodes** đến từ module OCA `stock_barcodes`. Nhóm có thêm hai module:
+App **Barcodes** đến từ module OCA `stock_barcodes`. Nhóm có thêm ba module:
 
 - `pl_product_barcode`: nút **Generate Barcode** trên form sản phẩm, sinh mã EAN-13 nội bộ.
 - `pl_barcode_camera`: quét bằng camera máy tính, giống luồng "Quét hoặc chạm" của bản Odoo Enterprise.
+- `pl_scan_mobile`: trang quét riêng cho điện thoại tại `/scan`, dùng chung một tài khoản máy quét (mục [Trang quét trên điện thoại](#trang-quét-trên-điện-thoại)).
 
 ## Cài module
 
 ~~~powershell
-docker compose run --rm odoo odoo -d <db> -i stock_barcodes,pl_barcode_camera,pl_product_barcode --stop-after-init
+docker compose run --rm odoo odoo -d <db> -i stock_barcodes,pl_barcode_camera,pl_product_barcode,pl_scan_mobile --stop-after-init
 docker compose restart odoo
 ~~~
 
@@ -92,7 +93,7 @@ Không dùng camera thì có thể quét bằng app điện thoại gửi mã sa
 docker compose --profile phone up -d caddy
 ~~~
 
-Trên iPhone mở `https://ten-may.local:8443`, chọn database, đăng nhập, vào app *Barcodes*, mở phiếu rồi bấm 📷. Lần đầu Safari hỏi quyền camera. Xong thì tắt:
+Trên iPhone mở `https://ten-may.local:8443/scan` (trang quét riêng, mục dưới), hoặc `https://ten-may.local:8443` để dùng app *Barcodes* của Odoo rồi bấm 📷. Lần đầu Safari hỏi quyền camera. Xong thì tắt:
 
 ~~~bash
 docker compose --profile phone stop caddy
@@ -106,6 +107,42 @@ docker compose --profile phone stop caddy
 - Wi-Fi ở trường thường chặn các máy nói chuyện với nhau. Khi đó bật *Điểm truy cập cá nhân* trên iPhone rồi cho máy tính bắt mạng đó.
 - Cổng đổi được bằng `PHONE_HTTPS_PORT`, `PHONE_CERT_PORT` trong `.env`.
 - Các script `scripts/*.py` vẫn gọi `http://localhost:8069`, không đi qua Caddy.
+
+## Trang quét trên điện thoại
+
+Module `pl_scan_mobile` thêm trang `/scan` cho máy quét dùng chung của kho: một iPhone, một tài khoản, ai cầm máy cũng quét được. Trang không tải giao diện Odoo; camera bật sẵn và đọc mã liên tục (thư viện ZXing có sẵn trong Odoo), quét đúng thì nháy xanh, kêu bíp, quét sai thì nháy đỏ, kêu trầm và báo lý do bằng tiếng Việt.
+
+Trang chỉ gom các bước lại cho điện thoại. Phía server vẫn gọi đúng các màn hình quét của `stock_barcodes` như app *Barcodes*, nên thứ tự quét và kiểm tra ô, sản phẩm, lô là cấu hình của `setup_barcode.py` (mục trên), lô còn đủ hạn là của `pl_fefo_pick`.
+
+| Mục | Làm gì |
+| --- | --- |
+| Màn hình đầu | 3 ô: **Nhận hàng**, **Soạn hàng xuất** (kèm số phiếu đang chờ), **Kiểm kê**. Quét mã in trên phiếu giấy (ví dụ `PL/OUT/00012`) là vào thẳng phiếu |
+| Nhận hàng | Quét ô kệ cất → sản phẩm → số lô (lô mới thì tạo) → nhập số lượng (có nút cộng 1 thùng). Nhận đủ thì phiếu tự hoàn tất. Thiếu thì bấm *Hoàn tất phiếu*, chọn tạo phiếu bổ sung cho phần còn thiếu hoặc bỏ |
+| Soạn hàng xuất | Trang nhắc ô, sản phẩm, lô FEFO đang giữ ("Cần: L251223"). Quét ô → sản phẩm → lô; lô khác báo *Sai lô*, không ghi gì. Lấy đủ mọi dòng thì phiếu tự hoàn tất |
+| Kiểm kê | Quét ô → sản phẩm (hoặc thùng) → lô → nhập số đếm. Ô giữ nguyên để đếm tiếp. Trang chỉ ghi số đếm; quản lý kho áp chênh lệch trên Odoo (*Inventory > Physical Inventory*, *Apply*) |
+
+Không quét được thì gõ mã vào ô dưới cùng. Chạm *Thoát* để đăng xuất.
+
+### Tài khoản máy quét
+
+`setup_barcode.py` tạo tài khoản `may_quet_kho` (tên *Máy quét kho*) khi đã cài `pl_scan_mobile`, và `rebuild_main_db.py` chạy script này ở bước 4 nên dựng lại database vẫn còn. Mật khẩu lấy từ biến môi trường `MAY_QUET_PASSWORD`, không ghi trong repo; không đặt biến thì tài khoản tạo ra chưa đăng nhập được. Chạy lại với mật khẩu khác thì script đặt lại mật khẩu.
+
+~~~bash
+export MAY_QUET_PASSWORD='<mật khẩu máy quét>'
+python3 scripts/setup_barcode.py --db pl_moc
+~~~
+
+- Tài khoản chỉ có nhóm **Máy quét kho** (kéo theo quyền kho mức người dùng). Đăng nhập xong vào thẳng `/scan`.
+- Quyền kho chuẩn của Odoo cho người kho đọc và sửa đơn bán, đơn mua. Nhóm *Máy quét kho* có luật chặn tạo, sửa, xóa đơn bán, đơn mua và dòng đơn; vẫn đọc được (phiếu kho trỏ tới đơn). Không vào được kế toán.
+- Phiên đăng nhập của Odoo hết hạn sau 7 ngày không dùng, khi đó đăng nhập lại.
+
+### Cài lên iPhone
+
+Cần HTTPS như mục [Quét bằng iPhone](#quét-bằng-iphone) (bật `caddy`, cài chứng chỉ một lần). Rồi:
+
+1. Safari mở `https://ten-may.local:8443/scan`, chọn database, đăng nhập `may_quet_kho`.
+2. Nút chia sẻ > *Thêm vào MH chính*. Biểu tượng *Quét kho* mở trang toàn màn hình như một app.
+3. Mở từ biểu tượng, đăng nhập một lần nữa (app trên màn hình chính giữ phiên riêng với Safari), cho phép camera.
 
 ## Kiểm thử
 
@@ -125,6 +162,22 @@ python3 scripts/check_barcode.py --skip-setup   # thử âm: giữ tùy chọn m
 | 3. Kiểm kê | Màn hình *Inventory*. Quét sản phẩm trước ô (từ chối), ô → sản phẩm → lô → số đếm thiếu 3, Confirm; quét lại, đếm thiếu 2, Confirm → Apply | Số đếm sau thay số trước; tồn lô bằng số đếm |
 
 Kết quả ngày 2026-12-05 xem [barcode_check.md](barcode_check.md#giai-đoạn-2-kết-quả).
+
+`scripts/check_scan_mobile.py` chạy thử trang `/scan` trên bản nhân bản `pl_scan_check`, đăng nhập bằng `may_quet_kho` (mật khẩu tự sinh trên bản nhân bản) và gọi đúng API mà trang gọi:
+
+~~~bash
+python3 scripts/check_scan_mobile.py
+python3 scripts/check_scan_mobile.py --keep   # giữ pl_scan_check để mở /scan xem
+~~~
+
+| Bước | Làm gì | Kiểm tra |
+| --- | --- | --- |
+| 0 | `setup_barcode.py` hai lần; đăng nhập form `/web/login` bằng `may_quet_kho` | Vào thẳng `/scan`; tài khoản không sửa được đơn bán, đơn mua, không vào kế toán |
+| 1. Nhận hàng | Đơn mua 2 thùng. Quét mã phiếu mở phiếu; sản phẩm trước ô bị từ chối; ô → sản phẩm → lô mới → 1 thùng; Hoàn tất, chọn tạo phiếu bổ sung | Phiếu done, lô mới 1 thùng ở ô vừa quét, phiếu bổ sung còn 1 thùng |
+| 2. Soạn hàng | Đơn bán 1 thùng. Trang nhắc ô và lô FEFO; sản phẩm trước ô bị từ chối; lô khác cùng ô báo *Sai lô*; lô không có bị từ chối; lô đúng | Quét nhầm không ghi gì; quét đúng lô thì phiếu tự hoàn tất; tồn lô giữ giảm 1 thùng, lô sai không đổi |
+| 3. Kiểm kê | Ô → sản phẩm → lô → số đếm thiếu 2 | Số đếm ghi vào quant, tồn chưa đổi (chờ Apply) |
+
+Ngày 2026-12-05 trên bản nhân bản của `pl_moc`: PASS cả 4 bước. Mở thử `/scan` trên trình duyệt ở cỡ màn hình điện thoại (gõ mã thay cho camera): đăng nhập vào thẳng trang quét, soạn hàng nhắc đúng lô, quét lô không có báo đỏ, quét đúng lô thì phiếu tự hoàn tất. Camera trên iPhone thật chưa kiểm.
 
 Lần kiểm trước, ngày 2026-10-16 trên `erp_smoke` (macOS, Odoo 18.0-20260926): cài `pl_barcode_camera` không lỗi. Hộp thoại mở được từ menu chính và từ màn hình quét của `WH/IN/00001`. Nhập mã sản phẩm qua ô *Enter a barcode...* làm số lượng của phiếu tăng từ 0/5 lên 1/5. Ở menu chính, một mã không gắn action nào báo "No action found". Phần đọc mã từ video chưa kiểm được trong lần này, vì trình duyệt dùng để test chặn camera.
 
