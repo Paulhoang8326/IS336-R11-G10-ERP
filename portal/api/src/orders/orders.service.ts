@@ -1,0 +1,366 @@
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { localToday, toOdooDatetime } from '../common/dates';
+import { Page, PaginationDto } from '../common/pagination.dto';
+import type { Env } from '../config/env';
+import { Many2one, OdooClient, m2oId, m2oName, odooDatetime } from '../odoo/odoo.client';
+import { commitmentDate } from './delivery-date';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { DeliveryInfo, OrderStatus, orderStatus, PickingFacts } from './order-status';
+
+interface SaleOrder {
+  id: number;
+  name: string;
+  state: string;
+  date_order: string;
+  commitment_date: string | false;
+  amount_untaxed: number;
+  amount_tax: number;
+  amount_total: number;
+  origin: string | false;
+  client_order_ref: string | false;
+  user_id: Many2one;
+}
+
+interface SaleLine {
+  id: number;
+  order_id: Many2one;
+  product_id: Many2one;
+  name: string;
+  product_uom_qty: number;
+  qty_delivered: number;
+  product_uom: Many2one;
+  price_unit: number;
+  price_subtotal: number;
+  price_total: number;
+}
+
+interface Picking {
+  id: number;
+  name: string;
+  state: string;
+  sale_id: Many2one;
+  scheduled_date: string | false;
+  date_done: string | false;
+  backorder_id: Many2one;
+  pl_trip_id: Many2one;
+  pl_stop_sequence: number;
+}
+
+interface Trip {
+  id: number;
+  vehicle_id: Many2one;
+  date: string | false;
+  stop_count: number;
+}
+
+interface MoveLine {
+  move_id: Many2one;
+  lot_id: Many2one;
+  quantity: number;
+  product_uom_id: Many2one;
+  expiration_date: string | false;
+  picking_id: Many2one;
+}
+
+export interface OrderSummary {
+  id: number;
+  name: string;
+  dateOrder: string | null;
+  commitmentDate: string | null;
+  amountTotal: number;
+  origin: string | null;
+  status: OrderStatus;
+}
+
+export interface LotInfo {
+  lot: string;
+  expirationDate: string | null;
+  quantity: number;
+  uom: string | null;
+  delivery: string | null;
+}
+
+export interface OrderDetail extends OrderSummary {
+  amountUntaxed: number;
+  amountTax: number;
+  salesperson: string | null;
+  lines: {
+    id: number;
+    productId: number | null;
+    product: string;
+    description: string;
+    quantity: number;
+    delivered: number;
+    uom: string | null;
+    priceUnit: number;
+    subtotal: number;
+    total: number;
+    lots: LotInfo[];
+  }[];
+  deliveries: { name: string; state: string; scheduledDate: string | null; dateDone: string | null }[];
+}
+
+const SO_FIELDS = [
+  'name',
+  'state',
+  'date_order',
+  'commitment_date',
+  'amount_untaxed',
+  'amount_tax',
+  'amount_total',
+  'origin',
+  'client_order_ref',
+  'user_id',
+];
+const PICKING_STATE: Record<string, string> = {
+  draft: 'Nháp',
+  waiting: 'Chờ hàng',
+  confirmed: 'Chờ hàng',
+  assigned: 'Đã giữ hàng',
+  done: 'Đã giao',
+  cancel: 'Đã hủy',
+};
+
+@Injectable()
+export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+  private refIds: Promise<{ saleOrderModel: number; todo: number | null }> | null = null;
+
+  constructor(
+    private readonly odoo: OdooClient,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
+
+  /** Domain gốc: mọi truy vấn đơn đều ép theo khách trong JWT. */
+  private ownDomain(partnerId: number): unknown[] {
+    return [['partner_id', 'child_of', partnerId]];
+  }
+
+  async list(partnerId: number, q: PaginationDto): Promise<Page<OrderSummary>> {
+    const domain = this.ownDomain(partnerId);
+    const [orders, total] = await Promise.all([
+      this.odoo.searchRead<SaleOrder>('sale.order', domain, SO_FIELDS, {
+        limit: q.limit,
+        offset: q.offset,
+        order: 'date_order desc, id desc',
+      }),
+      this.odoo.searchCount('sale.order', domain),
+    ]);
+    const facts = await this.facts(orders.map((o) => o.id));
+    return {
+      items: orders.map((o) => this.summary(o, facts)),
+      total,
+      page: q.page,
+      limit: q.limit,
+    };
+  }
+
+  async get(partnerId: number, id: number): Promise<OrderDetail> {
+    const [o] = await this.odoo.searchRead<SaleOrder>('sale.order', [['id', '=', id], ...this.ownDomain(partnerId)], SO_FIELDS, {
+      limit: 1,
+    });
+    if (!o) throw new NotFoundException('Không tìm thấy đơn hàng');
+    const facts = await this.facts([o.id]);
+    const lines = facts.lines.filter((l) => m2oId(l.order_id) === o.id);
+    const lots = await this.lots(lines.map((l) => l.id));
+    return {
+      ...this.summary(o, facts),
+      amountUntaxed: o.amount_untaxed,
+      amountTax: o.amount_tax,
+      salesperson: m2oName(o.user_id),
+      lines: lines.map((l) => ({
+        id: l.id,
+        productId: m2oId(l.product_id),
+        product: m2oName(l.product_id) ?? l.name,
+        description: l.name,
+        quantity: l.product_uom_qty,
+        delivered: l.qty_delivered,
+        uom: m2oName(l.product_uom),
+        priceUnit: l.price_unit,
+        subtotal: l.price_subtotal,
+        total: l.price_total,
+        lots: lots.get(l.id) ?? [],
+      })),
+      deliveries: facts.pickings
+        .filter((p) => m2oId(p.sale_id) === o.id)
+        .map((p) => ({
+          name: p.name,
+          state: PICKING_STATE[p.state] ?? p.state,
+          scheduledDate: odooDatetime(p.scheduled_date),
+          dateDone: odooDatetime(p.date_done),
+        })),
+    };
+  }
+
+  /**
+   * Đặt hàng: tạo sale.order ở trạng thái báo giá (draft), giá để Odoo tự tính theo bảng giá của khách.
+   * KHÔNG xác nhận đơn: NVKD duyệt trong Odoo (hạn mức nợ, FEFO, lập tuyến giữ nguyên luồng hiện có).
+   */
+  async create(partnerId: number, dto: CreateOrderDto): Promise<OrderDetail> {
+    const qty = new Map<number, number>();
+    for (const l of dto.lines) qty.set(l.productId, Math.round(((qty.get(l.productId) ?? 0) + l.quantity) * 1000) / 1000);
+    const ids = [...qty.keys()];
+    const products = await this.odoo.searchRead<{ id: number }>(
+      'product.product',
+      [['id', 'in', ids], ['sale_ok', '=', true]],
+      ['id'],
+    );
+    const ok = new Set(products.map((p) => p.id));
+    const sai = ids.filter((i) => !ok.has(i));
+    if (sai.length) throw new BadRequestException(`Sản phẩm không có hoặc không còn bán: ${sai.join(', ')}`);
+
+    const salesperson = await this.salesperson(partnerId);
+    const tz = this.config.get('ORDER_TIMEZONE', { infer: true });
+    const giao = commitmentDate(
+      new Date(),
+      this.config.get('ORDER_CUTOFF', { infer: true }),
+      tz,
+      this.config.get('DELIVERY_HOUR', { infer: true }),
+    );
+    const orderId = await this.odoo.create('sale.order', {
+      partner_id: partnerId,
+      origin: 'Portal',
+      user_id: salesperson ?? false,
+      commitment_date: toOdooDatetime(giao.utc),
+      order_line: ids.map((pid) => [0, 0, { product_id: pid, product_uom_qty: qty.get(pid) }]),
+    });
+
+    const note = dto.note?.trim();
+    if (note) {
+      await this.odoo
+        .executeKw('sale.order', 'message_post', [[orderId]], { body: `Ghi chú của khách (portal): ${note}` })
+        .catch((e: Error) => this.logger.warn(`Không ghi được ghi chú cho đơn ${orderId}: ${e.message}`));
+    }
+    if (salesperson) await this.activity(orderId, salesperson, note, tz);
+    return this.get(partnerId, orderId);
+  }
+
+  // ------------------------------------------------------------------ nội bộ
+
+  private async salesperson(partnerId: number): Promise<number | null> {
+    const [p] = await this.odoo.read<{ user_id: Many2one }>('res.partner', [partnerId], ['user_id']);
+    const own = p && m2oId(p.user_id);
+    if (own) return own;
+    const login = this.config.get('DEFAULT_SALESPERSON_LOGIN', { infer: true });
+    if (!login) return null;
+    const [u] = await this.odoo.searchRead<{ id: number }>('res.users', [['login', '=', login], ['share', '=', false]], ['id'], {
+      limit: 1,
+    });
+    if (!u) this.logger.warn(`DEFAULT_SALESPERSON_LOGIN=${login} không phải user nội bộ đang hoạt động`);
+    return u?.id ?? null;
+  }
+
+  /** Activity "Duyệt đơn từ portal" cho NVKD. Lỗi thì chỉ ghi log: đơn đã tạo xong. */
+  private async activity(orderId: number, userId: number, note: string | undefined, tz: string): Promise<void> {
+    try {
+      this.refIds ??= Promise.all([
+        this.odoo.searchRead<{ id: number }>('ir.model', [['model', '=', 'sale.order']], ['id'], { limit: 1 }),
+        this.odoo.xmlidToId('mail.mail_activity_data_todo'),
+      ]).then(([m, todo]) => ({ saleOrderModel: m[0].id, todo }));
+      const { saleOrderModel, todo } = await this.refIds;
+      await this.odoo.create('mail.activity', {
+        res_model_id: saleOrderModel,
+        res_id: orderId,
+        activity_type_id: todo ?? false,
+        summary: 'Duyệt đơn từ portal',
+        note: note ? `Ghi chú của khách: ${note}` : false,
+        user_id: userId,
+        date_deadline: localToday(new Date(), tz),
+      });
+    } catch (e) {
+      this.refIds = null;
+      this.logger.warn(`Không tạo được activity cho đơn ${orderId}: ${(e as Error).message}`);
+    }
+  }
+
+  private summary(o: SaleOrder, facts: Facts): OrderSummary {
+    const pickings: PickingFacts[] = facts.pickings
+      .filter((p) => m2oId(p.sale_id) === o.id)
+      .map((p) => ({ state: p.state, delivery: this.deliveryInfo(p, facts.trips) }));
+    const shortDelivered = facts.lines
+      .filter((l) => m2oId(l.order_id) === o.id)
+      .some((l) => l.qty_delivered + 1e-6 < l.product_uom_qty);
+    return {
+      id: o.id,
+      name: o.name,
+      dateOrder: odooDatetime(o.date_order),
+      commitmentDate: odooDatetime(o.commitment_date),
+      amountTotal: o.amount_total,
+      origin: o.origin || null,
+      status: orderStatus({ state: o.state, pickings, shortDelivered }),
+    };
+  }
+
+  private deliveryInfo(p: Picking, trips: Map<number, Trip>): DeliveryInfo | null {
+    const trip = trips.get(m2oId(p.pl_trip_id) ?? -1);
+    if (!trip) return null;
+    return {
+      vehicle: m2oName(trip.vehicle_id) ?? '',
+      stop: p.pl_stop_sequence,
+      stops: trip.stop_count,
+      date: trip.date || null,
+    };
+  }
+
+  /** Dòng hàng, phiếu xuất và chuyến của các đơn (đã thuộc khách, do caller lọc). */
+  private async facts(orderIds: number[]): Promise<Facts> {
+    if (!orderIds.length) return { lines: [], pickings: [], trips: new Map() };
+    const [lines, pickings] = await Promise.all([
+      this.odoo.searchRead<SaleLine>(
+        'sale.order.line',
+        [['order_id', 'in', orderIds], ['display_type', '=', false]],
+        ['order_id', 'product_id', 'name', 'product_uom_qty', 'qty_delivered', 'product_uom', 'price_unit', 'price_subtotal', 'price_total'],
+        { order: 'order_id, sequence, id' },
+      ),
+      this.odoo.searchRead<Picking>(
+        'stock.picking',
+        [['sale_id', 'in', orderIds], ['picking_type_code', '=', 'outgoing']],
+        ['name', 'state', 'sale_id', 'scheduled_date', 'date_done', 'backorder_id', 'pl_trip_id', 'pl_stop_sequence'],
+        { order: 'id' },
+      ),
+    ]);
+    const tripIds = [...new Set(pickings.map((p) => m2oId(p.pl_trip_id)).filter((x): x is number => !!x))];
+    const trips = await this.odoo.read<Trip>('pl.delivery.trip', tripIds, ['vehicle_id', 'date', 'stop_count']);
+    return { lines, pickings, trips: new Map(trips.map((t) => [t.id, t])) };
+  }
+
+  /** Lô và hạn dùng đã giao cho từng dòng đơn: stock.move.line đã done của các move thuộc dòng đó. */
+  private async lots(lineIds: number[]): Promise<Map<number, LotInfo[]>> {
+    const kq = new Map<number, LotInfo[]>();
+    if (!lineIds.length) return kq;
+    const moves = await this.odoo.searchRead<{ id: number; sale_line_id: Many2one }>(
+      'stock.move',
+      [['sale_line_id', 'in', lineIds], ['state', '!=', 'cancel']],
+      ['sale_line_id'],
+    );
+    const lineOfMove = new Map(moves.map((m) => [m.id, m2oId(m.sale_line_id)]));
+    if (!moves.length) return kq;
+    const mls = await this.odoo.searchRead<MoveLine>(
+      'stock.move.line',
+      [['move_id', 'in', moves.map((m) => m.id)], ['state', '=', 'done']],
+      ['move_id', 'lot_id', 'quantity', 'product_uom_id', 'expiration_date', 'picking_id'],
+      { order: 'id' },
+    );
+    for (const ml of mls) {
+      const lineId = lineOfMove.get(m2oId(ml.move_id) ?? -1);
+      if (!lineId) continue;
+      const list = kq.get(lineId) ?? [];
+      list.push({
+        lot: m2oName(ml.lot_id) ?? '',
+        expirationDate: odooDatetime(ml.expiration_date),
+        quantity: ml.quantity,
+        uom: m2oName(ml.product_uom_id),
+        delivery: m2oName(ml.picking_id),
+      });
+      kq.set(lineId, list);
+    }
+    return kq;
+  }
+}
+
+interface Facts {
+  lines: SaleLine[];
+  pickings: Picking[];
+  trips: Map<number, Trip>;
+}
