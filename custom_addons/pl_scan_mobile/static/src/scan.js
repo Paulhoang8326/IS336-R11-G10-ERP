@@ -341,7 +341,38 @@
 
     // ------------------------------------------------------------------ camera
 
+    // Tự đọc khung hình thay cho BrowserMultiFormatReader: thử HybridBinarizer (mặc định của ZXing) rồi
+    // GlobalHistogramBinarizer. Chạy thử với mã Code128 dài (mã phiếu, mã EAN-13 in thành Code128), Hybrid không
+    // đọc ra còn GlobalHistogram đọc được.
+    let luong = null;
+    let hen = null;
     let doc = null;
+    const khung = document.createElement("canvas");
+
+    function docKhung() {
+        const v = $("video");
+        if (v.readyState >= 2 && v.videoWidth) {
+            // Chỉ đọc dải giữa (vùng khung trắng): nhẹ hơn và ít đọc nhầm mã bên cạnh.
+            const w = v.videoWidth, h = v.videoHeight;
+            const cw = Math.round(w * 0.9), ch = Math.round(h * 0.6);
+            khung.width = cw;
+            khung.height = ch;
+            const g = khung.getContext("2d", {willReadFrequently: true});
+            g.drawImage(v, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, cw, ch);
+            const nguon = new ZXing.HTMLCanvasElementLuminanceSource(khung);
+            for (const B of [ZXing.HybridBinarizer, ZXing.GlobalHistogramBinarizer]) {
+                try {
+                    const kq = doc.decode(new ZXing.BinaryBitmap(new B(nguon)));
+                    xuLyMa(kq.getText());
+                    break;
+                } catch (e) {
+                    /* khung này không có mã */
+                }
+            }
+        }
+        hen = setTimeout(docKhung, 120);
+    }
+
     async function batCamera() {
         const loi = $("camera_loi");
         if (!window.ZXing || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -351,19 +382,30 @@
                 : "Camera chỉ chạy khi mở bằng https://. Gõ mã ở ô dưới cùng.";
             return;
         }
+        if (luong) {
+            return;
+        }
         try {
-            doc = doc || new ZXing.BrowserMultiFormatReader(undefined, 150);
-            await doc.decodeFromConstraints(
-                {audio: false, video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 720}}},
-                $("video"),
-                (kq) => {
-                    if (kq) {
-                        xuLyMa(kq.getText());
-                    }
-                }
-            );
+            if (!doc) {
+                const goi_y = new Map();
+                const F = ZXing.BarcodeFormat;
+                goi_y.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.CODE_128, F.EAN_13, F.EAN_8, F.CODE_39, F.UPC_A, F.QR_CODE]);
+                goi_y.set(ZXing.DecodeHintType.TRY_HARDER, true);
+                doc = new ZXing.MultiFormatReader();
+                doc.setHints(goi_y);
+            }
+            luong = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: {facingMode: "environment", width: {ideal: 1280}, height: {ideal: 720}},
+            });
+            const v = $("video");
+            v.srcObject = luong;
+            await v.play().catch(() => {});
             loi.hidden = true;
+            clearTimeout(hen);
+            docKhung();
         } catch (e) {
+            luong = null;
             loi.hidden = false;
             loi.textContent =
                 e && e.name === "NotAllowedError"
@@ -372,8 +414,10 @@
         }
     }
     function tatCamera() {
-        if (doc) {
-            doc.reset();
+        clearTimeout(hen);
+        if (luong) {
+            luong.getTracks().forEach((t) => t.stop());
+            luong = null;
         }
     }
     document.addEventListener("visibilitychange", () => (document.hidden ? tatCamera() : batCamera()));

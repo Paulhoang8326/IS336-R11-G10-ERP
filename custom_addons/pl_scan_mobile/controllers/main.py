@@ -7,6 +7,7 @@ luật nghiệp vụ nào, chỉ gom các bước lại cho màn hình điện t
 """
 
 import json
+import os
 import re
 
 from odoo import fields, http
@@ -19,6 +20,7 @@ from odoo.addons.web.controllers.home import Home
 W_PHIEU = "wiz.stock.barcodes.read.picking"
 W_KIEM_KE = "wiz.stock.barcodes.read.inventory"
 NHOM = "pl_scan_mobile.group_may_quet"
+THU_MUC_STATIC = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "src")
 # Loại phiếu trên trang > trường loại thao tác của kho.
 LOAI = {"nhap": "in_type_id", "xuat": "out_type_id"}
 
@@ -95,7 +97,9 @@ class ScanMobile(http.Controller):
 
     @http.route("/scan", type="http", auth="user")
     def trang(self, **kw):
-        return request.render("pl_scan_mobile.trang_quet", {"cong_ty": request.env.company.name})
+        # Odoo cho trình duyệt giữ file static cả tuần: thêm ?v=<giờ sửa file> để điện thoại tải bản mới khi sửa.
+        phien_ban = max(int(os.path.getmtime(os.path.join(THU_MUC_STATIC, f))) for f in ("scan.js", "scan.css"))
+        return request.render("pl_scan_mobile.trang_quet", {"cong_ty": request.env.company.name, "phien_ban": phien_ban})
 
     @http.route("/scan/manifest.webmanifest", type="http", auth="public")
     def manifest(self, **kw):
