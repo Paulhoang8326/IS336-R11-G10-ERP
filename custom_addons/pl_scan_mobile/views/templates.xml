@@ -5,7 +5,7 @@
         <html lang="vi">
             <head>
                 <meta charset="utf-8" />
-                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
                 <meta name="apple-mobile-web-app-capable" content="yes" />
                 <meta name="mobile-web-app-capable" content="yes" />
                 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -18,7 +18,9 @@
             </head>
             <body>
                 <header id="dau">
-                    <button id="nut_lui" class="lui" hidden="hidden" aria-label="Quay lại">‹</button>
+                    <button id="nut_lui" class="lui" hidden="hidden" aria-label="Quay lại">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                    </button>
                     <div class="tieu_de">
                         <strong id="tieu_de" t-out="cong_ty" />
                         <small id="phu_de" />
@@ -26,22 +28,23 @@
                     <a class="thoat" href="/web/session/logout?redirect=/scan">Thoát</a>
                 </header>
 
-                <section id="camera">
+                <section id="camera" aria-label="Camera quét mã">
                     <video id="video" playsinline="playsinline" muted="muted" autoplay="autoplay" />
                     <div class="khung" />
                     <div id="camera_loi" hidden="hidden" />
+                    <!-- Kết quả quét nằm đè lên đáy khung camera: không đẩy nội dung bên dưới. -->
+                    <div id="thong_bao" role="status" aria-live="polite" aria-atomic="true" />
                 </section>
 
                 <section id="nhac">
-                    <div id="cau" />
-                    <div id="can" />
-                    <div id="thong_bao" />
+                    <h1 id="cau" />
+                    <div id="can" hidden="hidden" />
                 </section>
 
                 <main id="noi_dung" />
 
                 <footer id="go_tay">
-                    <input id="o_ma" type="text" placeholder="Gõ mã nếu camera không đọc được" autocomplete="off"
+                    <input id="o_ma" type="text" aria-label="Gõ mã vạch" placeholder="Gõ mã nếu camera không đọc được" autocomplete="off"
                            autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
                     <button id="nut_go">Gửi</button>
                 </footer>

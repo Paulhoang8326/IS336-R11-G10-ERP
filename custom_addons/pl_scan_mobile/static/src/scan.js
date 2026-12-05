@@ -8,6 +8,24 @@
         String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
 
     const TEN_LOAI = {nhap: "Nhận hàng", xuat: "Soạn hàng xuất"};
+    // Icon vẽ bằng SVG nét 2px (cùng một kiểu viền), không dùng ký tự hay emoji. Đi kèm chữ nên ẩn với trình đọc.
+    const ICON = {
+        nhap: '<path d="M12 3v11m0 0-4-4m4 4 4-4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>',
+        xuat: '<path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>',
+        kiem_ke: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11l2 2 4-4M9 17h6"/>',
+        dung: '<path d="m5 12 5 5 9-10"/>',
+        sai: '<path d="M12 8v5m0 3.5v.01"/><circle cx="12" cy="12" r="9"/>',
+        mui_ten: '<path d="m9 6 6 6-6 6"/>',
+    };
+    const icon = (ten, lop) =>
+        '<svg class="icon ' + (lop || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[ten] + "</svg>";
+    // Các bước quét theo loại màn hình: [khóa trong dang_quet, tên bước]. "sl" là bước nhập số.
+    const BUOC = {
+        nhap: [["o_dich", "Ô cất"], ["sp", "Sản phẩm"], ["lo", "Số lô"], ["sl", "Số lượng"]],
+        xuat: [["o", "Ô lấy"], ["sp", "Sản phẩm"], ["lo", "Số lô"]],
+        kiem_ke: [["o", "Ô kệ"], ["sp", "Sản phẩm"], ["lo", "Số lô"], ["sl", "Số đếm"]],
+    };
     // trang: "nha" | "ds" | "phieu" | "kiem_ke"
     const tt = {trang: "nha", loai: null, man_hinh: null, dang_gui: false, ma_cuoi: "", luc_cuoi: 0};
 
@@ -67,14 +85,21 @@
         {once: true}
     );
 
+    let hen_bao = null;
     function bao(loai, noi_dung) {
         const el = $("thong_bao");
+        clearTimeout(hen_bao);
         el.className = loai || "";
-        el.textContent = noi_dung || "";
+        el.innerHTML = noi_dung ? (loai === "loi" ? icon("sai") : loai === "ok" ? icon("dung") : "") + "<span>" + esc(noi_dung) + "</span>" : "";
+        if (noi_dung) {
+            // Báo đúng tự ẩn nhanh; báo lỗi để lâu hơn cho kịp đọc, quét mã khác thì thay ngay.
+            hen_bao = setTimeout(() => bao("", ""), loai === "loi" ? 6000 : 2500);
+        }
         if (loai === "ok" || loai === "loi") {
             document.body.classList.remove("nhay_ok", "nhay_loi");
             void document.body.offsetWidth;
             document.body.classList.add(loai === "ok" ? "nhay_ok" : "nhay_loi");
+            setTimeout(() => document.body.classList.remove("nhay_ok", "nhay_loi"), loai === "ok" ? 700 : 1200);
             bip(loai === "ok");
             if (navigator.vibrate) {
                 navigator.vibrate(loai === "ok" ? 60 : [120, 80, 120]);
@@ -84,7 +109,8 @@
 
     function nhac(cau, can) {
         $("cau").textContent = cau || "";
-        $("can").innerHTML = can ? "Cần: <b>" + esc(can) + "</b>" : "";
+        $("can").innerHTML = can ? "<small>Cần quét</small><b>" + esc(can) + "</b>" : "";
+        $("can").hidden = !can;
     }
 
     function dau(tieu_de, phu_de, lui) {
@@ -103,10 +129,18 @@
         nhac("Quét mã phiếu, hoặc chọn việc", "");
         $("noi_dung").innerHTML =
             '<div class="o_lon">' +
-            '<button data-di="nhap"><span class="so">' + tq.nhap + '</span><b>Nhận hàng</b><small>phiếu chờ nhận</small></button>' +
-            '<button data-di="xuat"><span class="so">' + tq.xuat + '</span><b>Soạn hàng xuất</b><small>phiếu chờ soạn</small></button>' +
-            '<button data-di="kiem_ke"><span class="so">⌗</span><b>Kiểm kê</b><small>đếm theo ô kệ</small></button>' +
+            oLon("nhap", "Nhận hàng", tq.nhap + " phiếu chờ nhận", tq.nhap) +
+            oLon("xuat", "Soạn hàng xuất", tq.xuat + " phiếu chờ soạn", tq.xuat) +
+            oLon("kiem_ke", "Kiểm kê", "Đếm theo ô kệ", null) +
             "</div>";
+    }
+
+    function oLon(di, ten, mo_ta, so_phieu) {
+        return (
+            '<button data-di="' + di + '">' + icon(di, "icon_o") + "<span class=\"chu\"><b>" + ten + "</b><small>" + mo_ta +
+            "</small></span>" + (so_phieu ? '<span class="dem" aria-hidden="true">' + so_phieu + "</span>" : "") +
+            icon("mui_ten", "icon_sau") + "</button>"
+        );
     }
 
     async function veDs(loai) {
@@ -121,16 +155,38 @@
               ds
                   .map(
                       (p) =>
-                          '<li><button data-phieu="' + p.id + '"><b>' + esc(p.ten) + "</b><span>" + esc(p.doi_tac) +
-                          "</span><small>" + esc(p.nguon) + " · " + esc(p.ngay) + " · " + p.so_sp + " sản phẩm</small></button></li>"
+                          '<li><button data-phieu="' + p.id + '"><span class="chu"><b>' + esc(p.ten) + "</b><span>" + esc(p.doi_tac) +
+                          "</span><small>" + esc(p.nguon) + " · " + esc(p.ngay) + " · " + p.so_sp + " sản phẩm</small></span>" +
+                          icon("mui_ten", "icon_sau") + "</button></li>"
                   )
                   .join("") +
               "</ul>"
             : '<p class="trong">Không có phiếu nào đang chờ.</p>';
     }
 
-    function chip(nhan, gia_tri) {
-        return gia_tri ? '<span class="chip"><small>' + nhan + "</small>" + esc(gia_tri) + "</span>" : "";
+    function thanhBuoc(kq, loai) {
+        const d = kq.dang_quet;
+        let dang = -1;
+        const cac = BUOC[loai].map(([khoa, ten], i) => {
+            const gia_tri = khoa === "sl" ? "" : d[khoa];
+            let lop = gia_tri ? "xong" : "";
+            if (dang < 0 && !gia_tri && (khoa !== "sl" || kq.buoc.nhap_so_luong)) {
+                if (khoa === "sl" || !kq.buoc.nhap_so_luong) {
+                    dang = i;
+                    lop = "dang";
+                }
+            }
+            return (
+                '<li class="' + lop + '"' + (lop === "dang" ? ' aria-current="step"' : "") + '><span class="so_buoc">' +
+                (gia_tri ? icon("dung") : i + 1) + '</span><span class="chu"><small>' + ten + "</small><b>" +
+                esc(gia_tri || (lop === "dang" ? "Đang chờ" : "—")) + "</b></span></li>"
+            );
+        });
+        const co_gi = BUOC[loai].some(([khoa]) => khoa !== "sl" && d[khoa]);
+        return (
+            '<div class="buoc"><ol>' + cac.join("") + "</ol>" +
+            (co_gi ? '<button type="button" id="nut_lam_lai" class="phu">Quét lại từ đầu</button>' : "") + "</div>"
+        );
     }
 
     function oSoLuong(kq, nhan_nut) {
@@ -138,23 +194,17 @@
             return "";
         }
         const thung = (kq.dang_quet.thung || [])
-            .map((t) => '<button type="button" data-cong="' + t.sl + '">+ ' + esc(t.ten) + "</button>")
+            .map((t) => '<button type="button" class="phu" data-cong="' + t.sl + '">+ ' + esc(t.ten) + "</button>")
             .join("");
         return (
             '<form id="f_so_luong" class="so_luong">' +
+            '<label for="o_so_luong" class="an">' + esc(kq.buoc.cau) + "</label>" +
             '<div class="hang"><input id="o_so_luong" type="number" inputmode="decimal" step="any" min="0" value="' +
-            esc(kq.goi_y_sl) + '" required/><span>' + esc(kq.dang_quet.dvt) + "</span>" +
+            esc(kq.goi_y_sl) + '" required/><span class="dvt">' + esc(kq.dang_quet.dvt) + "</span>" +
             '<button class="chinh">' + nhan_nut + "</button></div>" +
-            (thung ? '<div class="thung">' + thung + '<button type="button" data-cong="xoa">Xóa</button></div>' : "") +
+            (thung ? '<div class="thung">' + thung + '<button type="button" class="phu" data-cong="xoa">Xóa số</button></div>' : "") +
             "</form>"
         );
-    }
-
-    function dangQuet(kq) {
-        const d = kq.dang_quet;
-        const o = kq.phieu && kq.phieu.loai === "nhap" ? d.o_dich : d.o;
-        const chips = chip("Ô", o) + chip("SP", d.sp) + chip("Lô", d.lo);
-        return chips ? '<div class="dang_quet">' + chips + '<button type="button" id="nut_lam_lai">Làm lại</button></div>' : "";
     }
 
     function vePhieu(kq) {
@@ -172,9 +222,12 @@
                 const ct = d.chi_tiet
                     .map((c) => '<li class="' + (c.xong ? "xong" : "") + '">' + esc(c.o) + (c.lo ? " · lô " + esc(c.lo) : "") + " · " + c.sl + "</li>")
                     .join("");
+                const phan_tram = d.can ? Math.min(100, Math.round((d.da / d.can) * 100)) : 0;
                 return (
                     '<li class="' + (du ? "du" : "") + '"><div class="dong_dau"><b>' + esc(d.sp) + "</b><span>" + d.da + " / " +
-                    d.can + " " + esc(d.dvt) + "</span></div>" + (ct ? "<ul>" + ct + "</ul>" : "") + "</li>"
+                    d.can + " " + esc(d.dvt) + '</span></div><div class="tien_do" role="progressbar" aria-valuemin="0" aria-valuemax="' +
+                    d.can + '" aria-valuenow="' + d.da + '"><i style="width:' + phan_tram + '%"></i></div>' +
+                    (ct ? "<ul>" + ct + "</ul>" : "") + "</li>"
                 );
             })
             .join("");
@@ -183,10 +236,11 @@
             hoi =
                 '<div class="hoi"><p>Phiếu chưa đủ hàng. Phần còn thiếu xử lý thế nào?</p>' +
                 '<button data-bo-sung="1" class="chinh">Tạo phiếu bổ sung</button>' +
-                '<button data-bo-sung="0">Không, bỏ phần thiếu</button></div>';
+                '<button data-bo-sung="0" class="phu">Không, bỏ phần thiếu</button></div>';
         }
         $("noi_dung").innerHTML =
-            hoi + dangQuet(kq) + oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy") + '<ul class="dong">' + dong + "</ul>" +
+            hoi + oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy") + thanhBuoc(kq, p.loai) +
+            '<h2 class="muc">Hàng trong phiếu</h2><ul class="dong">' + dong + "</ul>" +
             (kq.da_lay && !kq.hoi_bo_sung ? '<button id="nut_hoan_tat" class="hoan_tat">Hoàn tất phiếu</button>' : "");
         focusSoLuong();
     }
@@ -204,9 +258,9 @@
                 esc(q.o) + (q.lo ? " · lô " + esc(q.lo) : "") + "</li></ul></li>")
             .join("");
         $("noi_dung").innerHTML =
-            dangQuet(kq) + oSoLuong(kq, "Ghi") +
-            '<p class="ghi_chu">Chỉ ghi số đếm. Quản lý kho duyệt chênh lệch trên Odoo (Kiểm kê › Áp dụng).</p>' +
-            '<ul class="dong">' + dem + "</ul>";
+            oSoLuong(kq, "Ghi") + thanhBuoc(kq, "kiem_ke") +
+            '<p class="ghi_chu">Chỉ ghi số đếm. Quản lý kho duyệt chênh lệch trên Odoo (Physical Inventory › Apply).</p>' +
+            (dem ? '<h2 class="muc">Đã đếm</h2><ul class="dong">' + dem + "</ul>" : "");
         focusSoLuong();
     }
 
@@ -265,6 +319,7 @@
     async function lam(viec) {
         tt.dang_gui = true;
         document.body.classList.add("dang_gui");
+        document.body.setAttribute("aria-busy", "true");
         try {
             await viec();
         } catch (e) {
@@ -272,6 +327,7 @@
         } finally {
             tt.dang_gui = false;
             document.body.classList.remove("dang_gui");
+            document.body.removeAttribute("aria-busy");
         }
     }
 
