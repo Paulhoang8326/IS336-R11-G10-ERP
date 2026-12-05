@@ -20,9 +20,10 @@
                 <!-- Nửa trên: camera tràn viền, nút và thông tin nổi trên hình. -->
                 <section id="camera" aria-label="Camera quét mã">
                     <video id="video" playsinline="playsinline" muted="muted" autoplay="autoplay" />
-                    <!-- Khung quét: bốn góc trắng bo tròn, không phủ tối hình camera. -->
-                    <svg class="khung" viewBox="0 0 100 100" aria-hidden="true">
-                        <path d="M6 30V18A12 12 0 0 1 18 6h12M70 6h12a12 12 0 0 1 12 12v12M94 70v12a12 12 0 0 1-12 12H70M30 94H18A12 12 0 0 1 6 82V70" />
+                    <!-- Khung quét cho mã vạch: chữ nhật ngang, bốn góc mảnh và một vạch ngắm ở giữa, không phủ tối camera. -->
+                    <svg class="khung" viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true">
+                        <path class="goc" d="M2 24V10a8 8 0 0 1 8-8h22M208 2h22a8 8 0 0 1 8 8v14M238 76v14a8 8 0 0 1-8 8h-22M32 98H10a8 8 0 0 1-8-8V76" />
+                        <path class="vach" d="M22 50h196" />
                     </svg>
                     <div id="camera_loi" hidden="hidden" />
 

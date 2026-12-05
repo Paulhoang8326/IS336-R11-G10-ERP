@@ -115,28 +115,42 @@ body.dang_gui #go_tay {
     object-fit: cover;
 }
 
-/* Khung quét: bốn góc trắng dày bo tròn ở giữa, phần còn lại trong suốt. */
+/* Khung quét mã vạch: chữ nhật ngang, góc và vạch ngắm mảnh, phần còn lại trong suốt. */
 #camera .khung {
     position: absolute;
     left: 50%;
     top: 57%;
-    width: min(40vw, 160px);
-    aspect-ratio: 1;
+    width: min(80vw, 320px);
+    aspect-ratio: 12 / 5;
     transform: translate(-50%, -50%);
     fill: none;
-    stroke: #fff;
-    stroke-width: 7;
     stroke-linecap: round;
-    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+    overflow: visible;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
     pointer-events: none;
+}
+
+#camera .khung path {
+    vector-effect: non-scaling-stroke;
     transition: stroke 0.15s;
 }
 
-body.nhay_ok #camera .khung {
+#camera .khung .goc {
+    stroke: #fff;
+    stroke-width: 3;
+}
+
+/* Vạch ngắm: căn mã vạch theo vạch này. */
+#camera .khung .vach {
+    stroke: rgba(255, 69, 58, 0.85);
+    stroke-width: 1.5;
+}
+
+body.nhay_ok #camera .khung path {
     stroke: var(--dung_sang);
 }
 
-body.nhay_loi #camera .khung {
+body.nhay_loi #camera .khung path {
     stroke: var(--sai_sang);
 }
 
