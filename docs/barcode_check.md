@@ -222,7 +222,7 @@ Thêm sau giai đoạn 2, theo yêu cầu quét bằng iPhone mà không phải 
 | `check_barcode`, `check_o2c`, `check_fefo`, `check_route`, `check_p2p` | **PASS** |
 | `rebuild_main_db.py --skip-swap --yes` | OK trong 37 giây: cài `pl_scan_mobile`, bước 4 tạo `may_quet_kho`; `pl_moc_new` đã xóa sau đó |
 | Mở `/scan` ở cỡ màn hình điện thoại (trình duyệt trên máy, gõ mã thay camera) | Đăng nhập vào thẳng trang quét; soạn hàng nhắc đúng lô, lô không có báo đỏ, lô đúng tự hoàn tất; nhận hàng hiện ô nhập số lượng, gợi ý đủ số còn lại |
-| Camera trên iPhone thật | Chưa kiểm |
+| Camera trên iPhone thật | **Quét được** (nhóm thử ngày 2026-12-05 qua `caddy`, trên bản nhân bản `pl_scan_demo` có sẵn 2 phiếu nhận, 2 phiếu xuất) |
 
 Phát hiện khi chạy thử:
 
@@ -230,3 +230,7 @@ Phát hiện khi chạy thử:
 - Hoàn tất phiếu có phiếu bổ sung thì Odoo ghi tin nhắn vào phiếu, người ghi phải có email: tài khoản máy quét đặt email `may_quet_kho@example.com`, cùng kiểu với `admin@example.com`.
 - Quét nhầm lô khi xuất thì `stock_barcodes` xóa ô và sản phẩm đã quét, phải quét lại từ ô. Trang hiện lại câu nhắc từ đầu nên không bị lạc bước.
 - `pl_moc` chỉ có tiếng Anh nên đơn vị tính hiện `Units`.
+- Đăng nhập từ trang chủ mang theo `redirect=/odoo?db=pl_moc`, nên tài khoản máy quét bị đưa vào giao diện Odoo: sửa để tài khoản này luôn vào `/scan`.
+- Bộ đọc mặc định của ZXing (`HybridBinarizer`) không đọc được mã Code128 dài như mã phiếu: trang đọc thêm bằng `GlobalHistogramBinarizer`. Odoo cho trình duyệt giữ file static một tuần, nên trang gắn `?v=<giờ sửa file>` vào JS, CSS.
+- Mở thẳng `/scan` khi phiên chưa chọn database thì Odoo báo 404 (trang của module chỉ có khi đã biết database): đăng nhập qua trang có `db`, ví dụ `/web/login?db=pl_moc&redirect=/scan`.
+- Backup trước khi cập nhật module lần hai trên `pl_moc`: `backups/pl_moc_20261205_231145`.

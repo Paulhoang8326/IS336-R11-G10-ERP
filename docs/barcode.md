@@ -140,7 +140,7 @@ python3 scripts/setup_barcode.py --db pl_moc
 
 Cần HTTPS như mục [Quét bằng iPhone](#quét-bằng-iphone) (bật `caddy`, cài chứng chỉ một lần). Rồi:
 
-1. Safari mở `https://ten-may.local:8443/scan`, chọn database, đăng nhập `may_quet_kho`.
+1. Safari mở `https://ten-may.local:8443`, chọn database, đăng nhập `may_quet_kho`: Odoo chuyển thẳng tới `/scan`. Mở thẳng `/scan` khi chưa chọn database thì Odoo báo 404.
 2. Nút chia sẻ > *Thêm vào MH chính*. Biểu tượng *Quét kho* mở trang toàn màn hình như một app.
 3. Mở từ biểu tượng, đăng nhập một lần nữa (app trên màn hình chính giữ phiên riêng với Safari), cho phép camera.
 
@@ -177,7 +177,7 @@ python3 scripts/check_scan_mobile.py --keep   # giữ pl_scan_check để mở /
 | 2. Soạn hàng | Đơn bán 1 thùng. Trang nhắc ô và lô FEFO; sản phẩm trước ô bị từ chối; lô khác cùng ô báo *Sai lô*; lô không có bị từ chối; lô đúng | Quét nhầm không ghi gì; quét đúng lô thì phiếu tự hoàn tất; tồn lô giữ giảm 1 thùng, lô sai không đổi |
 | 3. Kiểm kê | Ô → sản phẩm → lô → số đếm thiếu 2 | Số đếm ghi vào quant, tồn chưa đổi (chờ Apply) |
 
-Ngày 2026-12-05 trên bản nhân bản của `pl_moc`: PASS cả 4 bước. Mở thử `/scan` trên trình duyệt ở cỡ màn hình điện thoại (gõ mã thay cho camera): đăng nhập vào thẳng trang quét, soạn hàng nhắc đúng lô, quét lô không có báo đỏ, quét đúng lô thì phiếu tự hoàn tất. Camera trên iPhone thật chưa kiểm.
+Ngày 2026-12-05 trên bản nhân bản của `pl_moc`: PASS cả 4 bước. Mở thử `/scan` trên trình duyệt ở cỡ màn hình điện thoại (gõ mã thay cho camera): đăng nhập vào thẳng trang quét, soạn hàng nhắc đúng lô, quét lô không có báo đỏ, quét đúng lô thì phiếu tự hoàn tất. Cùng ngày, quét bằng camera iPhone thật trên bản nhân bản `pl_scan_demo` (qua `caddy`): quét được.
 
 Lần kiểm trước, ngày 2026-10-16 trên `erp_smoke` (macOS, Odoo 18.0-20260926): cài `pl_barcode_camera` không lỗi. Hộp thoại mở được từ menu chính và từ màn hình quét của `WH/IN/00001`. Nhập mã sản phẩm qua ô *Enter a barcode...* làm số lượng của phiếu tăng từ 0/5 lên 1/5. Ở menu chính, một mã không gắn action nào báo "No action found". Phần đọc mã từ video chưa kiểm được trong lần này, vì trình duyệt dùng để test chặn camera.
 
