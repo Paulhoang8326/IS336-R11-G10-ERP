@@ -125,7 +125,6 @@ const PICKING_STATE: Record<string, string> = {
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
-  private refIds: Promise<{ saleOrderModel: number; todo: number | null }> | null = null;
 
   constructor(
     private readonly odoo: OdooClient,
@@ -251,25 +250,20 @@ export class OrdersService {
     return u?.id ?? null;
   }
 
-  /** Activity "Duyệt đơn từ portal" cho NVKD. Lỗi thì chỉ ghi log: đơn đã tạo xong. */
+  /**
+   * Activity "Duyệt đơn từ portal" cho NVKD, qua sale.order.activity_schedule: hàm này tự tra loại activity và model
+   * bằng quyền hệ thống (user kỹ thuật không đọc được ir.model / ir.model.data). Lỗi thì chỉ ghi log: đơn đã tạo xong.
+   */
   private async activity(orderId: number, userId: number, note: string | undefined, tz: string): Promise<void> {
     try {
-      this.refIds ??= Promise.all([
-        this.odoo.searchRead<{ id: number }>('ir.model', [['model', '=', 'sale.order']], ['id'], { limit: 1 }),
-        this.odoo.xmlidToId('mail.mail_activity_data_todo'),
-      ]).then(([m, todo]) => ({ saleOrderModel: m[0].id, todo }));
-      const { saleOrderModel, todo } = await this.refIds;
-      await this.odoo.create('mail.activity', {
-        res_model_id: saleOrderModel,
-        res_id: orderId,
-        activity_type_id: todo ?? false,
+      await this.odoo.executeKw('sale.order', 'activity_schedule', [[orderId]], {
+        act_type_xmlid: 'mail.mail_activity_data_todo',
         summary: 'Duyệt đơn từ portal',
-        note: note ? `Ghi chú của khách: ${note}` : false,
+        note: note ? `Ghi chú của khách: ${note}` : '',
         user_id: userId,
         date_deadline: localToday(new Date(), tz),
       });
     } catch (e) {
-      this.refIds = null;
       this.logger.warn(`Không tạo được activity cho đơn ${orderId}: ${(e as Error).message}`);
     }
   }
