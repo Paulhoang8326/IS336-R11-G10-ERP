@@ -1,0 +1,73 @@
+# Deploy lên VPS qua SSH sau khi CI trên main xanh, hoặc chạy tay từ tab Actions.
+# Tắt cho tới khi đặt repository variable DEPLOY_ENABLED=true. Xem docs/deploy.md.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Không bao giờ chạy hai lần deploy cùng lúc, và không hủy lần đang chạy dở.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_URL }}
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+    steps:
+      - name: Check settings
+        run: |
+          set -euo pipefail
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Bad commit SHA"; exit 1; }
+          [[ $DEPLOY_PATH =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "::error::Set DEPLOY_PATH to an absolute path"; exit 1; }
+          [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_USER" ] || { echo "::error::Set DEPLOY_HOST and DEPLOY_USER secrets"; exit 1; }
+
+      # Known hosts lấy từ secret (ssh-keyscan chạy một lần trên máy tin cậy), không quét lúc deploy.
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy ${{ env.SHA }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$DEPLOY_PATH" "$SHA" <<'EOF'
+          set -euo pipefail
+          cd "$1"
+          git fetch --prune origin
+          git checkout --detach "$2"
+          scripts/deploy.sh
+          EOF
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

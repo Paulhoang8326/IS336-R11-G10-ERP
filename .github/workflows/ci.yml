@@ -1,0 +1,119 @@
+# Kiểm tra mọi PR và mọi lần push lên main. Xem docs/deploy.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Syntax, manifests, unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # Odoo 18 image chạy Python 3.12.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Compile Python
+        run: python -m compileall -q custom_addons scripts
+
+      - name: Check module manifests
+        run: python scripts/ci/check_manifests.py
+
+      - name: Unit tests (pure Python, no Odoo)
+        run: |
+          set -euo pipefail
+          found=0
+          for dir in custom_addons/*/tests; do
+            [ -d "$dir" ] || continue
+            found=1
+            echo "::group::$dir"
+            python -m unittest discover -s "$dir" -v
+            echo "::endgroup::"
+          done
+          [ "$found" = 1 ] || echo "No tests found"
+
+      - name: Validate Compose files
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci/" .env
+          docker compose config --quiet
+          COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml DOMAIN=erp.example.test \
+            docker compose config --quiet
+
+  odoo-install:
+    name: Install modules on Odoo 18
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Prepare local config
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
+          cp config/odoo.example.conf config/odoo.conf
+          sed -i "s/^admin_passwd = .*/admin_passwd = $(openssl rand -hex 16)/" config/odoo.conf
+
+      - name: Start PostgreSQL
+        run: |
+          docker compose pull --quiet db odoo
+          docker compose up -d --wait db
+
+      # Cài toàn bộ module nhóm vào database trống. Odoo không phải lúc nào cũng
+      # trả mã lỗi khi cài hỏng, nên đọc thêm log tìm ERROR/CRITICAL.
+      - name: Install custom modules
+        run: |
+          set -euo pipefail
+          modules=$(python3 scripts/ci/list_modules.py)
+          echo "Installing: $modules"
+          docker compose run --rm --no-deps -T odoo \
+            odoo -c /etc/odoo/odoo.conf -d ci_test -i "$modules" \
+            --without-demo=all --stop-after-init --log-level=info 2>&1 | tee install.log
+          if grep -E " (ERROR|CRITICAL) " install.log; then
+            echo "::error::Odoo logged errors while installing modules"
+            exit 1
+          fi
+
+      # Chạy update lần hai: đúng bước deploy sẽ làm trên server.
+      - name: Update custom modules
+        run: |
+          set -euo pipefail
+          modules=$(python3 scripts/ci/list_modules.py)
+          docker compose run --rm --no-deps -T odoo \
+            odoo -c /etc/odoo/odoo.conf -d ci_test -u "$modules" \
+            --stop-after-init --log-level=info 2>&1 | tee update.log
+          if grep -E " (ERROR|CRITICAL) " update.log; then
+            echo "::error::Odoo logged errors while updating modules"
+            exit 1
+          fi
+
+      - name: Upload Odoo logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: odoo-logs
+          path: "*.log"
+          if-no-files-found: ignore
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v

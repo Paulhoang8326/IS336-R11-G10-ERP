@@ -28,8 +28,11 @@ Khi `db` healthy và `odoo` running, truy cập http://localhost:8069/. Để xe
 
 ~~~text
 IS336-R11-G10-ERP/
+├── .github/workflows/           # CI cho mọi PR, deploy lên VPS khi main xanh, xem docs/deploy.md
 ├── docker-compose.yml           # thêm service caddy (profile phone) để quét bằng điện thoại
+├── docker-compose.prod.yml      # bổ sung cho server production: Caddy HTTPS công khai
 ├── caddy/Caddyfile              # HTTPS trong mạng Wi-Fi cho điện thoại, xem docs/barcode.md
+├── caddy/Caddyfile.prod         # HTTPS Let's Encrypt cho server production
 ├── .env.example
 ├── .env                         # local, ignored
 ├── .gitmodules                  # khai báo 7 submodule OCA
@@ -52,6 +55,8 @@ IS336-R11-G10-ERP/
 │   ├── stock-logistics-workflow/
 │   └── web/
 ├── scripts/
+│   ├── deploy.sh                # deploy trên server: backup, update module, kiểm tra health
+│   ├── ci/                      # kiểm tra manifest, liệt kê module cho CI và deploy
 │   ├── backup.sh                # backup/restore database kèm filestore
 │   ├── backup.ps1
 │   ├── restore.sh
@@ -74,6 +79,7 @@ IS336-R11-G10-ERP/
 ├── backups/                     # tạo khi chạy backup, ignored
 ├── docs/
 │   ├── docker_setup.md
+│   ├── deploy.md                # CI/CD: GitHub Actions, chuẩn bị VPS, deploy và khôi phục
 │   ├── setup.md
 │   ├── contributing.md
 │   ├── odoo_version.md
@@ -88,4 +94,4 @@ IS336-R11-G10-ERP/
 └── README.md
 ~~~
 
-Compose chỉ bind HTTP vào `127.0.0.1:8069` và dùng hai named volumes cho PostgreSQL và dữ liệu Odoo. `docker compose down` giữ volumes; không dùng `down -v` khi cần giữ dữ liệu. **Database tạo bằng Odoo 19 không mở được bằng Odoo 18, vì Odoo không hạ cấp database.** Ai đã tạo database thử bằng 19 thì xóa đi; nếu có dữ liệu cần giữ thì báo nhóm trước. Phát triển module Odoo 18 trong `custom_addons/`, không sửa Odoo core hay code trong `oca/`. Sao lưu database kèm filestore bằng `scripts/backup.sh <db>`, khôi phục bằng `scripts/restore.sh <thư mục backup> <db đích>`; trên Windows dùng bản `.ps1` cùng tham số. Xem [hướng dẫn Docker](docs/docker_setup.md), [quy tắc cộng tác](docs/contributing.md), [phiên bản image và OCA](docs/odoo_version.md), [quét mã vạch](docs/barcode.md), [nạp dữ liệu demo](docs/seed.md), [bộ dữ liệu demo](docs/seed_data.md), [lập kế hoạch giao hàng](docs/delivery_route.md), [giữ hàng theo hạn dùng tối thiểu](docs/fefo_pick.md), [kiểm tra Order-to-Cash](docs/o2c_check.md) và [kiểm tra Procure-to-Pay](docs/p2p_check.md).
+Compose chỉ bind HTTP vào `127.0.0.1:8069` và dùng hai named volumes cho PostgreSQL và dữ liệu Odoo. `docker compose down` giữ volumes; không dùng `down -v` khi cần giữ dữ liệu. **Database tạo bằng Odoo 19 không mở được bằng Odoo 18, vì Odoo không hạ cấp database.** Ai đã tạo database thử bằng 19 thì xóa đi; nếu có dữ liệu cần giữ thì báo nhóm trước. Phát triển module Odoo 18 trong `custom_addons/`, không sửa Odoo core hay code trong `oca/`. Sao lưu database kèm filestore bằng `scripts/backup.sh <db>`, khôi phục bằng `scripts/restore.sh <thư mục backup> <db đích>`; trên Windows dùng bản `.ps1` cùng tham số. Xem [hướng dẫn Docker](docs/docker_setup.md), [quy tắc cộng tác](docs/contributing.md), [phiên bản image và OCA](docs/odoo_version.md), [quét mã vạch](docs/barcode.md), [nạp dữ liệu demo](docs/seed.md), [bộ dữ liệu demo](docs/seed_data.md), [lập kế hoạch giao hàng](docs/delivery_route.md), [giữ hàng theo hạn dùng tối thiểu](docs/fefo_pick.md), [kiểm tra Order-to-Cash](docs/o2c_check.md) và [kiểm tra Procure-to-Pay](docs/p2p_check.md). CI/CD và deploy lên VPS: [deploy.md](docs/deploy.md).
