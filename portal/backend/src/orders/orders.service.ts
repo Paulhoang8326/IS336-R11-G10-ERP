@@ -4,7 +4,7 @@ import { localToday, toOdooDatetime } from '../common/dates';
 import { Page, PaginationDto } from '../common/pagination.dto';
 import type { Env } from '../config/env';
 import { Many2one, OdooClient, m2oId, m2oName, odooDatetime } from '../odoo/odoo.client';
-import { commitmentDate } from './delivery-date';
+import { commitmentDate, deliveryWindow } from './delivery-date';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { DeliveryInfo, OrderStatus, orderStatus, PickingFacts } from './order-status';
 
@@ -196,6 +196,16 @@ export class OrdersService {
    * Đặt hàng: tạo sale.order ở trạng thái báo giá (draft), giá để Odoo tự tính theo bảng giá của khách.
    * KHÔNG xác nhận đơn: NVKD duyệt trong Odoo (hạn mức nợ, FEFO, lập tuyến giữ nguyên luồng hiện có).
    */
+  /** Giờ chốt kế tiếp và ngày giao nếu đặt ngay bây giờ (cùng quy tắc với create). */
+  deliveryWindow(now = new Date()) {
+    return deliveryWindow(
+      now,
+      this.config.get('ORDER_CUTOFF', { infer: true }),
+      this.config.get('ORDER_TIMEZONE', { infer: true }),
+      this.config.get('DELIVERY_HOUR', { infer: true }),
+    );
+  }
+
   async create(partnerId: number, dto: CreateOrderDto): Promise<OrderDetail> {
     const qty = new Map<number, number>();
     for (const l of dto.lines) qty.set(l.productId, Math.round(((qty.get(l.productId) ?? 0) + l.quantity) * 1000) / 1000);

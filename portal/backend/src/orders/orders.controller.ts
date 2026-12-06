@@ -13,6 +13,12 @@ export class OrdersController {
     return this.orders.list(partnerId, q);
   }
 
+  /** Giờ chốt đơn và ngày giao của đơn đặt bây giờ. Khai báo trước ':id'. */
+  @Get('delivery-window')
+  window() {
+    return this.orders.deliveryWindow();
+  }
+
   @Get(':id')
   get(@CurrentPartner() partnerId: number, @Param('id', ParseIntPipe) id: number): Promise<OrderDetail> {
     return this.orders.get(partnerId, id);

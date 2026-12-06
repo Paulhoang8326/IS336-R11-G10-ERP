@@ -56,3 +56,6 @@ $RECYCLE.BIN/
 *.swo
 ~$*
 .DS_Store
+
+# Ảnh chụp và báo cáo của công cụ kiểm tra giao diện (design-taste)
+.taste-skill/
