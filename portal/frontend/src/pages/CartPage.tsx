@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api';
 import { unitPrice, useCart } from '../cart-context';
-import { Empty, ErrorBox } from '../components/ui';
-import { fmtMoney, fmtNumber } from '../format';
+import { Stepper } from '../components/Stepper';
+import { CutoffClock, Empty, ErrorBlock, Money } from '../components/ui';
+import { useDeliveryWindow } from '../delivery-window';
+import { fmtUom, fmtWeekday } from '../format';
 import type { OrderDetail } from '../types';
 
 export function CartPage() {
@@ -12,6 +14,7 @@ export function CartPage() {
   const qc = useQueryClient();
   const nav = useNavigate();
   const [note, setNote] = useState('');
+  const { window: w, now } = useDeliveryWindow();
 
   const submit = useMutation({
     mutationFn: () =>
@@ -27,71 +30,109 @@ export function CartPage() {
     },
   });
 
-  if (!cart.count) {
-    return (
-      <section>
-        <h1>Giỏ hàng</h1>
-        <Empty>
-          Giỏ hàng trống. <Link to="/catalog">Chọn sản phẩm</Link>
-        </Empty>
-      </section>
-    );
-  }
-
-  const total = cart.lines.reduce((s, l) => s + unitPrice(l.product, l.quantity) * l.quantity, 0);
+  const rows = cart.lines.map((l) => {
+    const price = unitPrice(l.product, l.quantity);
+    return { ...l, price, amount: price * l.quantity };
+  });
+  const total = rows.reduce((s, r) => s + r.amount, 0);
 
   return (
-    <section>
-      <h1>Giỏ hàng</h1>
-      <ul className="list">
-        {cart.lines.map((l) => (
-          <li key={l.product.id} className="card line">
-            <div className="line-name">{l.product.name}</div>
-            <div className="add">
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="1"
-                defaultValue={l.quantity}
-                onBlur={(e) => {
-                  const n = Number(e.target.value.replace(',', '.'));
-                  if (Number.isFinite(n)) cart.set(l.product, n);
-                }}
-                aria-label={`Số lượng ${l.product.name}`}
-              />
-              <span className="muted">
-                × {fmtMoney(unitPrice(l.product, l.quantity))}/{l.product.uom ?? 'đv'}
-              </span>
-              <button className="btn ghost small" onClick={() => cart.remove(l.product.id)}>
-                Xóa
-              </button>
-            </div>
-            <div className="row-amount">{fmtMoney(unitPrice(l.product, l.quantity) * l.quantity)}</div>
-          </li>
-        ))}
-      </ul>
-
-      <div className="card totals">
-        <div className="grand">
-          <span>Tạm tính (chưa thuế)</span>
-          <span>{fmtMoney(total)}</span>
+    <div className="page">
+      <header className="title-row">
+        <div>
+          <h1>Giỏ hàng</h1>
+          <p className="subline">
+            {cart.count
+              ? `${cart.count} mặt hàng${w ? `, giao ${fmtWeekday(w.deliveryDate)} nếu gửi ${w.beforeCutoff ? `trước ${w.cutoff} hôm nay` : 'bây giờ'}` : ''}.`
+              : 'Chưa có mặt hàng nào.'}
+          </p>
         </div>
-        <p className="muted small">
-          Giá tạm tính theo bảng giá hiện hành. {fmtNumber(cart.count)} mặt hàng. Giá và ngày giao chính thức do nhân
-          viên kinh doanh xác nhận khi duyệt đơn.
-        </p>
+      </header>
+
+      <div className="split">
+        <section className="panel" aria-labelledby="cart-lines-h">
+          <div className="panel-head">
+            <h2 id="cart-lines-h">Mặt hàng</h2>
+            <Link to="/catalog" className="link">
+              Thêm hàng
+            </Link>
+          </div>
+          {!cart.count ? (
+            <Empty>
+              Giỏ hàng trống. <Link to="/catalog">Chọn sản phẩm</Link>
+            </Empty>
+          ) : (
+            <table className="table stack cart-table">
+              <thead>
+                <tr>
+                  <th>Sản phẩm</th>
+                  <th className="qty-col">Số lượng</th>
+                  <th className="num">Thành tiền</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.product.id}>
+                    <td className="c-top">
+                      <span className="ident-plain">{r.product.name}</span>
+                      <span className="sub">
+                        <Money value={r.price} />/{fmtUom(r.product.uom)}
+                        {r.product.code ? <span className="code"> · {r.product.code}</span> : null}
+                      </span>
+                      <button type="button" className="btn text remove" onClick={() => cart.remove(r.product.id)}>
+                        Bỏ khỏi giỏ
+                      </button>
+                    </td>
+                    <td className="qty-col c-left2">
+                      <Stepper value={r.quantity} label={r.product.name} onChange={(n) => cart.set(r.product, n)} />
+                    </td>
+                    <td className="num c-right2">
+                      <Money value={r.amount} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <aside className="rail">
+          <section className="panel" aria-labelledby="send-h">
+            <div className="panel-head">
+              <h2 id="send-h">Gửi đơn</h2>
+            </div>
+            <dl className="kv">
+              <div className="kv-total">
+                <dt>Tạm tính, chưa thuế</dt>
+                <dd>
+                  <Money value={total} strong />
+                </dd>
+              </div>
+            </dl>
+            <p className="muted small">Giá tạm tính theo bảng giá hiện hành. Giá chính thức do nhân viên kinh doanh xác nhận khi duyệt.</p>
+            <CutoffClock window={w} now={now} compact />
+            <label className="field">
+              <span>Ghi chú cho đơn</span>
+              <textarea
+                maxLength={1000}
+                rows={3}
+                value={note}
+                placeholder="Ví dụ: giao trước 9 giờ, gọi bếp trưởng khi tới"
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            {submit.isError && <ErrorBlock error={submit.error} />}
+            <button
+              type="button"
+              className="btn primary block"
+              onClick={() => submit.mutate()}
+              disabled={submit.isPending || !cart.count}
+            >
+              {submit.isPending ? 'Đang gửi…' : 'Gửi đơn hàng'}
+            </button>
+          </section>
+        </aside>
       </div>
-
-      <label className="note">
-        Ghi chú cho đơn (không bắt buộc)
-        <textarea maxLength={1000} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
-
-      {submit.isError && <ErrorBox error={submit.error} />}
-      <button className="btn primary block" onClick={() => submit.mutate()} disabled={submit.isPending}>
-        {submit.isPending ? 'Đang gửi…' : 'Gửi đơn hàng'}
-      </button>
-    </section>
+    </div>
   );
 }

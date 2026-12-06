@@ -99,3 +99,11 @@ export interface Product {
   listPrice: number;
   tiers: { minQuantity: number; price: number }[];
 }
+
+export interface DeliveryWindow {
+  cutoff: string;
+  timezone: string;
+  beforeCutoff: boolean;
+  deliveryDate: string;
+  cutoffAt: string;
+}

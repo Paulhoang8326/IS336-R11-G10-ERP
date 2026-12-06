@@ -17,9 +17,12 @@ export function CartProvider({ customerId, children }: { customerId: number; chi
   }, [key, lines]);
 
   const set = useCallback((product: Product, quantity: number) => {
+    // Giữ nguyên vị trí dòng khi đổi số lượng; dòng mới thêm vào cuối; 0 là bỏ.
     setLines((cur) => {
-      const rest = cur.filter((l) => l.product.id !== product.id);
-      return quantity > 0 ? [...rest, { product, quantity }] : rest;
+      if (quantity <= 0) return cur.filter((l) => l.product.id !== product.id);
+      const i = cur.findIndex((l) => l.product.id === product.id);
+      if (i < 0) return [...cur, { product, quantity }];
+      return cur.map((l, j) => (j === i ? { product, quantity } : l));
     });
   }, []);
   const remove = useCallback((id: number) => setLines((cur) => cur.filter((l) => l.product.id !== id)), []);

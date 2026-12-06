@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { CartProvider } from './cart';
 import { Layout } from './components/Layout';
-import { ErrorBox, Spinner } from './components/ui';
+import { ErrorBlock, FullPageLoading } from './components/ui';
 import { CartPage } from './pages/CartPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { DebtPage } from './pages/DebtPage';
@@ -14,8 +14,12 @@ export default function App() {
   const me = useMe();
   const loc = useLocation();
 
-  if (me.isPending) return <Spinner full />;
-  if (me.isError) return <ErrorBox error={me.error} retry={() => void me.refetch()} />;
+  if (me.isPending) return <FullPageLoading />;
+  if (me.isError) return (
+      <div className="login">
+        <ErrorBlock error={me.error} retry={() => void me.refetch()} />
+      </div>
+    );
 
   if (!me.data) {
     return (
