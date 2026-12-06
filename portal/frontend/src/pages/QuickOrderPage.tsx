@@ -4,7 +4,7 @@ import { api, qs } from '../api';
 import { unitPrice, useCart } from '../cart-context';
 import { CartBar, CartRail } from '../components/CartRail';
 import { Stepper } from '../components/Stepper';
-import { Empty, ErrorBlock, Icon, Money, ProductThumb, Skeleton, StatusPill } from '../components/ui';
+import { Empty, ErrorBlock, Icon, Money, ProductThumb, Skeleton, StatusPill, StockNote } from '../components/ui';
 import { useDeliveryWindow } from '../delivery-window';
 import { fmtDate, fmtNumber, fmtUom, fmtWeekday } from '../format';
 import { useReorder } from '../reorder';
@@ -171,6 +171,7 @@ function FrequentCard({ f }: { f: FrequentProduct }) {
         <span className="muted small">
           Lần trước {fmtNumber(f.lastQuantity)} {fmtUom(p.uom)} · {f.orders} đơn
         </span>
+        <StockNote product={p} want={inCart} />
       </div>
       <Stepper
         value={inCart}

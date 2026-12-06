@@ -8,7 +8,7 @@ import { Icon, Mark } from './ui';
 
 /**
  * Khung: máy tính có sidebar 240px trên nền trang (không viền), nội dung chạy hết phần còn lại với lề 32px.
- * Dưới 960px sidebar gập thành thanh trên 52px (dấu, tên khách, đăng xuất) và thanh tab dưới 4 mục.
+ * Dưới 960px sidebar gập thành thanh trên 52px (dấu, tên khách, nút Tài khoản) và thanh tab dưới 5 mục.
  */
 export function Layout({ me }: { me: Me }) {
   const qc = useQueryClient();
@@ -66,9 +66,10 @@ export function Layout({ me }: { me: Me }) {
               {me.salesperson}
             </p>
           )}
-          <p className="muted ellipsis" title={me.login}>
-            {me.login}
-          </p>
+          <NavLink to="/account" className="account-link" title={me.login}>
+            <Icon name="user" size={16} />
+            <span className="ellipsis">{me.contactName || me.login}</span>
+          </NavLink>
           <button type="button" className="btn text" onClick={() => logout.mutate()} disabled={logout.isPending}>
             <Icon name="logout" size={16} />
             Đăng xuất
@@ -82,9 +83,9 @@ export function Layout({ me }: { me: Me }) {
           <strong className="ellipsis">{me.customer.name}</strong>
           <span>{me.customer.ref ?? 'Phan Lâm'}</span>
         </div>
-        <button type="button" className="btn text" onClick={() => logout.mutate()} disabled={logout.isPending}>
-          Đăng xuất
-        </button>
+        <NavLink to="/account" className="btn text icon-btn" aria-label="Tài khoản">
+          <Icon name="user" size={20} />
+        </NavLink>
       </header>
 
       <main className="canvas">

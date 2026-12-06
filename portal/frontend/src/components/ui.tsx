@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../api';
-import { fmtAmount, fmtDuration, fmtWeekday } from '../format';
+import { fmtAmount, fmtDuration, fmtNumber, fmtUom, fmtWeekday } from '../format';
 import { STEPS, stepOf } from '../status';
 import type { DeliveryWindow, OrderStatus, OrderStatusCode, Product } from '../types';
 
@@ -62,6 +62,18 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   quick: <path d="M11 2.5 4.5 11h5l-1 6.5L15.5 9h-5z" />,
+  user: (
+    <>
+      <circle cx="10" cy="7" r="3.2" />
+      <path d="M3.8 16.5a6.4 6.4 0 0 1 12.4 0" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M12.5 4.5 15.5 7.5 7.5 15.5H4.5V12.5z" />
+      <path d="M11 6l3 3" />
+    </>
+  ),
   repeat: (
     <>
       <path d="M4 9.5a6 6 0 0 1 10.5-4l1.5 1.5" />
@@ -96,6 +108,24 @@ export function ProductThumb({ product, size = 48 }: { product: Product; size?: 
   return (
     <span className="thumb thumb-empty" style={{ ...style, background: tint, fontSize: Math.round(size * 0.32) }} aria-hidden="true">
       {initials(product.name)}
+    </span>
+  );
+}
+
+/**
+ * Tình trạng tồn: chỉ nói khi còn ít hoặc hết; còn nhiều thì không chiếm chỗ. want: số lượng khách đang chọn, để báo
+ * khi vượt số còn trong kho.
+ */
+export function StockNote({ product, want = 0 }: { product: Product; want?: number }) {
+  const s = product.stock;
+  if (!s || s.status === 'in') return null;
+  if (s.status === 'out') return <span className="stock out">Hết hàng, NVKD sẽ báo ngày có lại</span>;
+  const q = s.quantity ?? 0;
+  const unit = fmtUom(product.uom);
+  if (want > q) return <span className="stock out">Kho chỉ còn {fmtNumber(q)} {unit}, phần thiếu NVKD sẽ báo lại</span>;
+  return (
+    <span className="stock low">
+      Còn ít: {fmtNumber(q)} {unit}
     </span>
   );
 }

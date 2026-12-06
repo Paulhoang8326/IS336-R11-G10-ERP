@@ -1202,6 +1202,98 @@ h2 {
 }
 
 /* ---------- Máy tính bảng và điện thoại ---------- */
+/* ---------- Tồn kho, sửa đơn, tài khoản ---------- */
+.stock {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.stock.low {
+  color: var(--warning);
+}
+.stock.out {
+  color: var(--negative);
+}
+.notice.editing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-ink);
+}
+.notice.editing .btn.text {
+  flex: none;
+  color: inherit;
+  font-weight: 600;
+}
+.object-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+.object-side .object-actions .btn {
+  margin-top: 0;
+}
+.btn.text.danger {
+  color: var(--negative);
+}
+.page.narrow {
+  max-width: 640px;
+}
+.kv.kv-form > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+}
+.kv.kv-form dd {
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.page.narrow > .panel + .btn {
+  margin-top: var(--gap);
+}
+.stack-form {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.stack-form .btn.primary {
+  justify-self: start;
+}
+.form-error {
+  margin: 0;
+  color: var(--negative);
+  font-weight: 500;
+}
+.account-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.account-link:hover span {
+  text-decoration: underline;
+}
+.account-link.active {
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+.topbar .icon-btn {
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+.topbar .icon-btn.active {
+  color: var(--brand);
+}
+
 @media (max-width: 1180px) {
   .split {
     grid-template-columns: minmax(0, 1fr) 280px;
@@ -1389,6 +1481,26 @@ h2 {
   }
   .object-side .btn {
     width: 100%;
+  }
+  .object-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .object-actions .btn.text {
+    min-height: 44px;
+    justify-content: center;
+  }
+  .notice.editing {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .stack-form .btn.primary {
+    justify-self: stretch;
+  }
+  .kv.kv-form > div {
+    grid-template-columns: 1fr;
+    gap: 0;
   }
   .hide-sm {
     display: none;

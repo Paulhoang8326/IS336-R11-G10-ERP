@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { CartProvider } from './cart';
 import { Layout } from './components/Layout';
 import { ErrorBlock, FullPageLoading } from './components/ui';
+import { AccountPage } from './pages/AccountPage';
 import { CartPage } from './pages/CartPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { DebtPage } from './pages/DebtPage';
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/debt" element={<DebtPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/cart" element={<CartPage />} />
+          <Route path="/account" element={<AccountPage me={me.data} />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

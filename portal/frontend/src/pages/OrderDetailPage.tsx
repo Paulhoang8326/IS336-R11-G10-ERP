@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api';
 import { ErrorBlock, Icon, Money, Skeleton, StatusPill } from '../components/ui';
-import { useReorder } from '../reorder';
+import { useCancelOrder, useEditOrder, useReorder } from '../reorder';
 import { fmtDate, fmtDateTime, fmtDay, fmtNumber, fmtUom, monthsLeft, splitCode } from '../format';
 import { STEPS, stepOf } from '../status';
 import type { OrderDetail } from '../types';
@@ -44,7 +44,7 @@ function deliveredOn(o: OrderDetail): string {
 
 export function OrderDetailPage() {
   const { id } = useParams();
-  const justPlaced = (useLocation().state as { justPlaced?: boolean } | null)?.justPlaced;
+  const st = useLocation().state as { justPlaced?: boolean; justEdited?: boolean } | null;
   const q = useQuery({
     queryKey: ['order', id],
     queryFn: () => api.get<OrderDetail>(`/orders/${encodeURIComponent(id ?? '')}`),
@@ -67,22 +67,35 @@ export function OrderDetailPage() {
           <ErrorBlock error={q.error} retry={() => void q.refetch()} />
         </>
       ) : (
-        <Detail o={q.data} justPlaced={!!justPlaced} />
+        <Detail o={q.data} justPlaced={!!st?.justPlaced} justEdited={!!st?.justEdited} />
       )}
     </div>
   );
 }
 
-function Detail({ o, justPlaced }: { o: OrderDetail; justPlaced: boolean }) {
+function Detail({ o, justPlaced, justEdited }: { o: OrderDetail; justPlaced: boolean; justEdited: boolean }) {
   const at = stepOf(o.status.code);
   const shortLines = o.lines.filter((l) => l.delivered > 0 && l.delivered < l.quantity).length;
   const reorder = useReorder();
+  const editOrder = useEditOrder();
+  const cancel = useCancelOrder();
+  const busy = reorder.isPending || editOrder.isPending || cancel.isPending;
 
   return (
     <>
-      {justPlaced && (
+      {justPlaced && o.editable && (
         <p className="notice" role="status">
-          Đã gửi đơn {o.name} cho nhân viên kinh doanh.
+          Đã gửi đơn {o.name} cho nhân viên kinh doanh. Trước khi được duyệt, bạn vẫn sửa hoặc hủy được đơn.
+        </p>
+      )}
+      {justEdited && o.status.code === 'pending' && (
+        <p className="notice" role="status">
+          Đã lưu thay đổi của đơn {o.name}. Nhân viên kinh doanh sẽ duyệt theo nội dung mới.
+        </p>
+      )}
+      {cancel.isSuccess && cancel.data && (
+        <p className="notice" role="status">
+          Đã hủy đơn {o.name}.
         </p>
       )}
 
@@ -100,19 +113,29 @@ function Detail({ o, justPlaced }: { o: OrderDetail; justPlaced: boolean }) {
         <div className="object-side">
           <span className="muted">{o.status.code === 'delivered' || o.status.code === 'partially_delivered' ? 'Đã giao' : 'Giao dự kiến'}</span>
           <strong>{deliveredOn(o)}</strong>
-          <button
-            type="button"
-            className="btn secondary"
-            disabled={reorder.isPending}
-            onClick={() => reorder.mutate({ id: o.id, name: o.name })}
-          >
-            <Icon name="repeat" size={16} />
-            {reorder.isPending ? 'Đang thêm…' : 'Đặt lại đơn này'}
-          </button>
+          {o.editable ? (
+            <div className="object-actions">
+              <button type="button" className="btn secondary" disabled={busy} onClick={() => editOrder.mutate({ id: o.id, name: o.name })}>
+                <Icon name="edit" size={16} />
+                {editOrder.isPending ? 'Đang mở…' : 'Sửa đơn'}
+              </button>
+              <button type="button" className="btn text danger" disabled={busy} onClick={() => cancel.mutate({ id: o.id, name: o.name })}>
+                {cancel.isPending ? 'Đang hủy…' : 'Hủy đơn'}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn secondary" disabled={busy} onClick={() => reorder.mutate({ id: o.id, name: o.name })}>
+              <Icon name="repeat" size={16} />
+              {reorder.isPending ? 'Đang thêm…' : 'Đặt lại đơn này'}
+            </button>
+          )}
         </div>
       </header>
 
-      {reorder.isError && <ErrorBlock error={reorder.error} />}
+      {o.status.code === 'pending' && !o.editable && (
+        <p className="muted small">Đơn này nhân viên kinh doanh đang xử lý. Cần sửa hoặc hủy thì gọi {o.salesperson ?? 'nhân viên kinh doanh'}.</p>
+      )}
+      {[reorder, editOrder, cancel].map((m, i) => m.isError && <ErrorBlock key={i} error={m.error} />)}
 
       <section className="panel track-panel" aria-labelledby="track-h">
         <h2 id="track-h" className="sr-only">

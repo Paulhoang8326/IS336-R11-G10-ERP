@@ -6,14 +6,24 @@ export interface CartLine {
   quantity: number;
 }
 
+/** Đơn đang sửa: giỏ chứa hàng của đơn này, gửi giỏ là lưu thay đổi vào đơn thay vì tạo đơn mới. */
+export interface EditingOrder {
+  id: number;
+  name: string;
+}
+
 export interface Cart {
   lines: CartLine[];
+  editing: EditingOrder | null;
   count: number;
   set: (product: Product, quantity: number) => void;
   /** Bỏ nhiều mặt hàng một lần (đặt lại đơn, thêm hàng hay mua): số lượng mới thay số đang có. */
   setMany: (items: { product: Product; quantity: number }[]) => void;
   remove: (productId: number) => void;
+  /** Bỏ hết hàng và thoát chế độ sửa đơn. */
   clear: () => void;
+  /** Thay cả giỏ bằng hàng của một đơn đang chờ duyệt để sửa. */
+  startEdit: (order: EditingOrder, items: { product: Product; quantity: number }[]) => void;
 }
 
 export const CartContext = createContext<Cart | null>(null);

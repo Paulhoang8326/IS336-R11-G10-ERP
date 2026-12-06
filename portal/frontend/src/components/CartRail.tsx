@@ -13,7 +13,7 @@ export function CartRail() {
     <aside className="rail sticky">
       <section className="panel" aria-labelledby="cart-h">
         <div className="panel-head">
-          <h2 id="cart-h">Giỏ hàng</h2>
+          <h2 id="cart-h">{cart.editing ? `Sửa đơn ${cart.editing.name}` : 'Giỏ hàng'}</h2>
           <span className="muted num">{cart.count} mặt hàng</span>
         </div>
         {cart.count ? (
@@ -36,10 +36,10 @@ export function CartRail() {
             </dd>
           </div>
         </dl>
-        <CutoffClock window={w} now={now} compact />
-        {cart.count > 0 && (
+        {!cart.editing && <CutoffClock window={w} now={now} compact />}
+        {(cart.count > 0 || cart.editing) && (
           <Link className="btn primary block" to="/cart">
-            Xem giỏ và gửi đơn
+            {cart.editing ? 'Xem lại và lưu đơn' : 'Xem giỏ và gửi đơn'}
           </Link>
         )}
       </section>
@@ -51,13 +51,14 @@ export function CartRail() {
 export function CartBar() {
   const cart = useCart();
   const total = useCartTotal();
-  if (!cart.count) return null;
+  if (!cart.count && !cart.editing) return null;
   return (
     <Link className="cartbar" to="/cart">
       <span>
+        {cart.editing ? `Sửa ${cart.editing.name} · ` : ''}
         {cart.count} mặt hàng · <Money value={total} strong />
       </span>
-      <span className="cartbar-go">Xem giỏ</span>
+      <span className="cartbar-go">{cart.editing ? 'Lưu đơn' : 'Xem giỏ'}</span>
     </Link>
   );
 }

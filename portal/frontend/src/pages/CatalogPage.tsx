@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { api, qs } from '../api';
 import { unitPrice, useCart } from '../cart-context';
 import { CartBar, CartRail } from '../components/CartRail';
-import { Empty, ErrorBlock, Icon, Money, Pager, ProductThumb, Skeleton } from '../components/ui';
+import { Empty, ErrorBlock, Icon, Money, Pager, ProductThumb, Skeleton, StockNote } from '../components/ui';
 import { Stepper } from '../components/Stepper';
 import { fmtNumber, fmtUom } from '../format';
 import type { Category, Page, Product } from '../types';
@@ -144,6 +144,7 @@ function ProductRow({ product: p }: { product: Product }) {
               {p.category?.name}
               {p.code && <span className="code"> · {p.code}</span>}
             </span>
+            <StockNote product={p} want={inCart} />
           </span>
         </span>
       </td>

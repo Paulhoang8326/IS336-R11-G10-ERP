@@ -47,6 +47,8 @@ export interface LotInfo {
 }
 
 export interface OrderDetail extends OrderSummary {
+  /** Còn sửa hoặc hủy được: đơn đặt từ portal, NVKD chưa xử lý. */
+  editable: boolean;
   amountUntaxed: number;
   amountTax: number;
   salesperson: string | null;
@@ -100,6 +102,8 @@ export interface Product {
   category: { id: number; name: string } | null;
   /** Đường dẫn ảnh, null nếu Odoo chưa có ảnh. */
   image: string | null;
+  /** null: không quản lý tồn. quantity chỉ có khi còn ít hoặc hết. Giỏ cũ trong sessionStorage có thể thiếu trường này. */
+  stock?: { status: 'in' | 'low' | 'out'; quantity: number | null } | null;
   tiers: { minQuantity: number; price: number }[];
 }
 
