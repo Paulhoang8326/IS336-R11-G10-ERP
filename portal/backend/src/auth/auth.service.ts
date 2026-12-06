@@ -1,7 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Many2one, OdooClient, m2oId, m2oName } from '../odoo/odoo.client';
 import { JwtPayload, PortalSession } from './session';
+import { SessionCheck } from './session-check';
 
 interface OdooUser {
   id: number;
@@ -37,6 +38,7 @@ export class AuthService {
   constructor(
     private readonly odoo: OdooClient,
     private readonly jwt: JwtService,
+    private readonly sessions: SessionCheck,
   ) {}
 
   /** Xác thực bằng chính user portal của khách (common.authenticate), chỉ nhận user portal (share). */
@@ -49,8 +51,22 @@ export class AuthService {
     const [partner] = await this.odoo.read<OdooPartner>('res.partner', [user.partner_id[0]], ['commercial_partner_id']);
     const cp = partner && m2oId(partner.commercial_partner_id);
     if (!cp) throw new UnauthorizedException(SAI);
-    const payload: JwtPayload = { sub: uid, cp };
+    const payload: JwtPayload = { sub: uid, cp, at: Date.now() };
     return { token: await this.jwt.signAsync(payload), me: await this.me({ uid, partnerId: cp }) };
+  }
+
+  /**
+   * Đổi mật khẩu của user đang đăng nhập. Xong thì mọi phiên khác của user này bị từ chối, phiên hiện tại nhận
+   * token mới.
+   */
+  async changePassword(session: PortalSession, current: string, next: string): Promise<string> {
+    if (current === next) throw new BadRequestException('Mật khẩu mới phải khác mật khẩu hiện tại');
+    const ok = await this.odoo.changePasswordAs(session.uid, current, next);
+    if (!ok) throw new BadRequestException('Mật khẩu hiện tại không đúng');
+    const now = Date.now();
+    this.sessions.revokeEarlierSessions(session.uid, now);
+    const payload: JwtPayload = { sub: session.uid, cp: session.partnerId, at: now };
+    return this.jwt.signAsync(payload);
   }
 
   async me(session: PortalSession): Promise<Me> {

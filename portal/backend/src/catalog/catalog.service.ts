@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Page } from '../common/pagination.dto';
+import type { Env } from '../config/env';
 import { Many2one, OdooClient, m2oId, m2oName } from '../odoo/odoo.client';
 import { ListProductsDto } from './dto/list-products.dto';
 
@@ -11,6 +13,9 @@ interface Product {
   uom_id: Many2one;
   product_tmpl_id: Many2one;
   categ_id: Many2one;
+  /** Tồn có thể bán: tồn kho trừ hàng đã giữ cho đơn khác, mọi kho nội bộ. */
+  free_qty: number;
+  is_storable: boolean;
   /** Chỉ dùng để biết có ảnh hay không; không trả ra client. */
   image_128?: string | false;
 }
@@ -41,6 +46,11 @@ export interface CatalogProduct {
   category: { id: number; name: string } | null;
   /** Đường dẫn ảnh của portal (ảnh lấy từ Odoo qua backend), null nếu Odoo chưa có ảnh. */
   image: string | null;
+  /**
+   * Tình trạng hàng, null với sản phẩm không quản lý tồn. Số lượng chỉ trả khi còn ít hoặc hết (quantity), còn nhiều
+   * thì chỉ báo "còn hàng".
+   */
+  stock: { status: 'in' | 'low' | 'out'; quantity: number | null } | null;
   /** Giá sỉ theo bảng giá của khách (dòng giá cố định), từ số lượng tối thiểu. Giá cuối cùng do Odoo tính. */
   tiers: { minQuantity: number; price: number }[];
 }
@@ -59,7 +69,7 @@ export interface FrequentProduct {
   lastOrdered: string;
 }
 
-const PRODUCT_FIELDS = ['name', 'default_code', 'lst_price', 'uom_id', 'product_tmpl_id', 'categ_id', 'image_128'];
+const PRODUCT_FIELDS = ['name', 'default_code', 'lst_price', 'uom_id', 'product_tmpl_id', 'categ_id', 'free_qty', 'is_storable', 'image_128'];
 const SELLABLE: unknown[] = [['sale_ok', '=', true]];
 /** Hàng hay mua: xét các dòng đơn trong 180 ngày gần nhất. */
 const FREQUENT_DAYS = 180;
@@ -71,7 +81,14 @@ function categoryName(full: string): string {
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly odoo: OdooClient) {}
+  private readonly lowQty: number;
+
+  constructor(
+    private readonly odoo: OdooClient,
+    config: ConfigService<Env, true>,
+  ) {
+    this.lowQty = config.get('STOCK_LOW_QTY', { infer: true });
+  }
 
   async list(partnerId: number, q: ListProductsDto): Promise<Page<CatalogProduct>> {
     const domain: unknown[] = [...SELLABLE];
@@ -165,6 +182,7 @@ export class CatalogService {
       listPrice: p.lst_price,
       category: p.categ_id ? { id: m2oId(p.categ_id)!, name: categoryName(m2oName(p.categ_id)!) } : null,
       image: p.image_128 ? `/api/products/${p.id}/image` : null,
+      stock: stockOf(p, this.lowQty),
       tiers: tiers.get(p.id) ?? [],
     }));
   }
@@ -205,6 +223,14 @@ export class CatalogService {
     }
     return kq;
   }
+}
+
+export function stockOf(p: Pick<Product, 'free_qty' | 'is_storable'>, lowQty: number): CatalogProduct['stock'] {
+  if (!p.is_storable) return null;
+  const q = Math.max(0, p.free_qty);
+  if (q <= 0) return { status: 'out', quantity: 0 };
+  if (q <= lowQty) return { status: 'low', quantity: q };
+  return { status: 'in', quantity: null };
 }
 
 /** Loại ảnh theo vài byte đầu (Odoo lưu ảnh base64 không kèm mimetype). */

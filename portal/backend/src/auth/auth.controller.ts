@@ -5,6 +5,7 @@ import type { CookieOptions, Response } from 'express';
 import type { Env } from '../config/env';
 import { AuthService, Me } from './auth.service';
 import { CurrentSession } from './current-partner.decorator';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { Public } from './public.decorator';
 import { PortalSession, SESSION_COOKIE } from './session';
@@ -42,6 +43,19 @@ export class AuthController {
   logout(@Res({ passthrough: true }) res: Response): void {
     const { maxAge: _maxAge, ...opts } = this.cookie;
     res.clearCookie(SESSION_COOKIE, opts);
+  }
+
+  /** Cùng giới hạn số lần như đăng nhập, vì endpoint này cũng thử được mật khẩu. */
+  @UseGuards(ThrottlerGuard)
+  @Post('password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentSession() session: PortalSession,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const token = await this.auth.changePassword(session, dto.currentPassword, dto.newPassword);
+    res.cookie(SESSION_COOKIE, token, this.cookie);
   }
 
   @Get('me')

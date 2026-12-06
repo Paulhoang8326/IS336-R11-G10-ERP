@@ -7,6 +7,7 @@ import type { Env } from '../config/env';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { SessionCheck } from './session-check';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { AuthService } from './auth.service';
         verifyOptions: { algorithms: ['HS256'] },
       }),
     }),
-    // Chỉ áp cho route gắn @UseGuards(ThrottlerGuard): POST /api/auth/login.
+    // Chỉ áp cho route gắn @UseGuards(ThrottlerGuard): đăng nhập và đổi mật khẩu.
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
@@ -29,11 +30,11 @@ import { AuthService } from './auth.service';
             limit: config.get('LOGIN_RATE_LIMIT', { infer: true }),
           },
         ],
-        errorMessage: 'Đăng nhập sai quá nhiều lần, vui lòng thử lại sau ít phút',
+        errorMessage: 'Thử quá nhiều lần, vui lòng đợi ít phút rồi thử lại',
       }),
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [AuthService, SessionCheck, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AuthModule {}

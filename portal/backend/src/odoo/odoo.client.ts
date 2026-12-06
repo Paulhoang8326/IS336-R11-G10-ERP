@@ -75,6 +75,20 @@ export class OdooClient {
     return this.call<number | false>('common', 'authenticate', [this.db, login, password, {}]);
   }
 
+  /**
+   * Đổi mật khẩu bằng chính user portal: res.users.change_password chạy dưới quyền user đó, Odoo tự kiểm mật khẩu cũ.
+   * Sai mật khẩu cũ: false (Odoo trả AccessDenied). User kỹ thuật không cần quyền gì thêm.
+   */
+  async changePasswordAs(uid: number, current: string, next: string): Promise<boolean> {
+    try {
+      await this.call('object', 'execute_kw', [this.db, uid, current, 'res.users', 'change_password', [current, next], {}]);
+      return true;
+    } catch (e) {
+      if (e instanceof OdooRpcError && e.odooName.endsWith('AccessDenied')) return false;
+      throw e;
+    }
+  }
+
   private techUid(): Promise<number> {
     if (!this.uid) {
       this.uid = this.authenticate(this.user, this.password).then((uid) => {

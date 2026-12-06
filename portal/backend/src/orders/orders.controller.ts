@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { CurrentPartner } from '../auth/current-partner.decorator';
 import { Page, PaginationDto } from '../common/pagination.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -28,6 +28,18 @@ export class OrdersController {
   @Get(':id/reorder')
   reorder(@CurrentPartner() partnerId: number, @Param('id', ParseIntPipe) id: number) {
     return this.orders.reorder(partnerId, id);
+  }
+
+  /** Sửa đơn còn chờ duyệt (đơn đặt từ portal, NVKD chưa xử lý): thay toàn bộ dòng hàng. */
+  @Put(':id')
+  update(@CurrentPartner() partnerId: number, @Param('id', ParseIntPipe) id: number, @Body() dto: CreateOrderDto): Promise<OrderDetail> {
+    return this.orders.update(partnerId, id, dto);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(@CurrentPartner() partnerId: number, @Param('id', ParseIntPipe) id: number): Promise<OrderDetail> {
+    return this.orders.cancel(partnerId, id);
   }
 
   @Post()
