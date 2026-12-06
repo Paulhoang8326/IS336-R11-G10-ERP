@@ -96,8 +96,12 @@ httpOnly, SameSite=Lax). Chưa đăng nhập: 401. Id thuộc khách khác: 404.
 | GET | `/api/orders?page=&limit=` | Đơn của khách, kèm trạng thái |
 | GET | `/api/orders/:id` | Chi tiết: dòng hàng, lô và hạn dùng đã giao, phiếu giao, trạng thái và chuyến giao |
 | POST | `/api/orders` | `{lines: [{productId, quantity}], note?}`: tạo báo giá chờ NVKD duyệt |
+| GET | `/api/orders/:id/reorder` | Dòng hàng của một đơn cũ để bỏ lại vào giỏ (giá hiện hành; hàng không còn bán thì bỏ qua) |
 | GET | `/api/orders/delivery-window` | Giờ chốt kế tiếp và ngày giao nếu đặt ngay bây giờ (cùng quy tắc khi tạo đơn) |
-| GET | `/api/products?q=&page=&limit=` | Sản phẩm bán được, kèm bậc giá sỉ theo bảng giá của khách |
+| GET | `/api/products?q=&category=&page=&limit=` | Sản phẩm bán được, kèm danh mục, ảnh và bậc giá sỉ theo bảng giá của khách |
+| GET | `/api/products/categories` | Danh mục có hàng đang bán, kèm số sản phẩm |
+| GET | `/api/products/frequent` | Hàng khách hay đặt trong 180 ngày: số đơn, số lượng và ngày đặt gần nhất |
+| GET | `/api/products/:id/image` | Ảnh 256px của sản phẩm đang bán (404 nếu Odoo chưa có ảnh) |
 | GET | `/api/invoices?status=all\|unpaid&page=&limit=` | Hóa đơn và phiếu trả hàng đã post |
 | GET | `/api/debt-summary` | Tổng nợ, nợ quá hạn, số hóa đơn chưa trả, số ngày quá hạn lâu nhất |
 | GET | `/api/invoices/:id/pdf` | PDF hóa đơn |

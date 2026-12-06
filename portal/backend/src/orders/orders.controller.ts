@@ -24,6 +24,12 @@ export class OrdersController {
     return this.orders.get(partnerId, id);
   }
 
+  /** Dòng hàng của một đơn cũ (của chính khách) để bỏ lại vào giỏ; hàng không còn bán thì bỏ qua. */
+  @Get(':id/reorder')
+  reorder(@CurrentPartner() partnerId: number, @Param('id', ParseIntPipe) id: number) {
+    return this.orders.reorder(partnerId, id);
+  }
+
   @Post()
   create(@CurrentPartner() partnerId: number, @Body() dto: CreateOrderDto): Promise<OrderDetail> {
     return this.orders.create(partnerId, dto);

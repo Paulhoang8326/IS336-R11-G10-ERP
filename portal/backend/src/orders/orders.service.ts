@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { ConfigService } from '@nestjs/config';
 import { localToday, toOdooDatetime } from '../common/dates';
 import { Page, PaginationDto } from '../common/pagination.dto';
+import { CatalogProduct, CatalogService } from '../catalog/catalog.service';
 import type { Env } from '../config/env';
 import { Many2one, OdooClient, m2oId, m2oName, odooDatetime } from '../odoo/odoo.client';
 import { commitmentDate, deliveryWindow } from './delivery-date';
@@ -129,6 +130,7 @@ export class OrdersService {
   constructor(
     private readonly odoo: OdooClient,
     private readonly config: ConfigService<Env, true>,
+    private readonly catalog: CatalogService,
   ) {}
 
   /** Domain gốc: mọi truy vấn đơn đều ép theo khách trong JWT. */
@@ -192,10 +194,18 @@ export class OrdersService {
     };
   }
 
-  /**
-   * Đặt hàng: tạo sale.order ở trạng thái báo giá (draft), giá để Odoo tự tính theo bảng giá của khách.
-   * KHÔNG xác nhận đơn: NVKD duyệt trong Odoo (hạn mức nợ, FEFO, lập tuyến giữ nguyên luồng hiện có).
-   */
+  /** Đặt lại: số lượng theo đơn cũ, sản phẩm lấy lại từ catalog (giá hiện hành, chỉ hàng còn bán). */
+  async reorder(partnerId: number, id: number): Promise<{ items: { product: CatalogProduct; quantity: number }[]; skipped: number }> {
+    const o = await this.get(partnerId, id);
+    const qty = new Map<number, number>();
+    for (const l of o.lines) if (l.productId) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
+    const products = await this.catalog.byIds(partnerId, [...qty.keys()]);
+    return {
+      items: products.map((p) => ({ product: p, quantity: qty.get(p.id)! })),
+      skipped: qty.size - products.length,
+    };
+  }
+
   /** Giờ chốt kế tiếp và ngày giao nếu đặt ngay bây giờ (cùng quy tắc với create). */
   deliveryWindow(now = new Date()) {
     return deliveryWindow(
@@ -206,6 +216,10 @@ export class OrdersService {
     );
   }
 
+  /**
+   * Đặt hàng: tạo sale.order ở trạng thái báo giá (draft), giá để Odoo tự tính theo bảng giá của khách.
+   * KHÔNG xác nhận đơn: NVKD duyệt trong Odoo (hạn mức nợ, FEFO, lập tuyến giữ nguyên luồng hiện có).
+   */
   async create(partnerId: number, dto: CreateOrderDto): Promise<OrderDetail> {
     const qty = new Map<number, number>();
     for (const l of dto.lines) qty.set(l.productId, Math.round(((qty.get(l.productId) ?? 0) + l.quantity) * 1000) / 1000);
