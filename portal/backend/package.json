@@ -1,5 +1,5 @@
 {
-  "name": "pl-portal-api",
+  "name": "pl-portal-backend",
   "version": "0.1.0",
   "private": true,
   "description": "Portal khách hàng NPP Phan Lâm: API NestJS đọc dữ liệu Odoo qua JSON-RPC",

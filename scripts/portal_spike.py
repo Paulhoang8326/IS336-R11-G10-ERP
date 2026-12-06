@@ -19,7 +19,7 @@ Ba khách demo chọn từ seed/demo/khach_hang.csv và dữ liệu trong pl_moc
 - quán ăn, ưu tiên khách có phiếu xuất đã giao và đã xếp chuyến.
 Muốn chọn khách khác: --tap-hoa KH0005 --khach-san KH0070 --quan-an KH0001.
 
-Mật khẩu test ghi vào portal/api/.env.example (chạy lại thì dùng lại mật khẩu đã ghi), không in ra.
+Mật khẩu test ghi vào portal/backend/.env.example (chạy lại thì dùng lại mật khẩu đã ghi), không in ra.
 Cuối cùng in bảng: câu hỏi | kết quả | model/field | ghi chú; --out ghi thêm bảng ra file.
 
     python scripts/portal_spike.py
@@ -49,7 +49,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 URL = "http://localhost:8069"
 DB = "pl_moc"
-ENV_EXAMPLE = ROOT / "portal" / "api" / ".env.example"
+ENV_EXAMPLE = ROOT / "portal" / "backend" / ".env.example"
 SEED_KHACH = ROOT / "seed" / "demo" / "khach_hang.csv"
 EMAIL_DOMAIN = "portal-demo.test"
 

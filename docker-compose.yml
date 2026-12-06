@@ -54,7 +54,7 @@ services:
           create_host_path: false
 
   # Portal khách hàng (portal/README.md): NestJS + web React trong một container, đọc Odoo qua JSON-RPC.
-  # Cấu hình trong portal/api/.env (scripts/setup_portal.py tạo). Chỉ nghe ở 127.0.0.1.
+  # Cấu hình trong portal/backend/.env (scripts/setup_portal.py tạo). Chỉ nghe ở 127.0.0.1.
   portal:
     build:
       context: ./portal
@@ -64,7 +64,7 @@ services:
     depends_on:
       - odoo
     env_file:
-      - path: ./portal/api/.env
+      - path: ./portal/backend/.env
         required: false
     environment:
       ODOO_URL: http://odoo:8069

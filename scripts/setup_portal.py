@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Chuẩn bị Odoo cho portal khách hàng: user kỹ thuật portal_api và file portal/api/.env.
+"""Chuẩn bị Odoo cho portal khách hàng: user kỹ thuật portal_api và file portal/backend/.env.
 
-portal/api (NestJS) đọc dữ liệu của khách bằng một user nội bộ riêng, không dùng admin. Script:
+portal/backend (NestJS) đọc dữ liệu của khách bằng một user nội bộ riêng, không dùng admin. Script:
 - tạo (hoặc cập nhật quyền) user portal_api: Sales "All Documents", Inventory User, Invoicing
   (Billing). Đủ để đọc đơn, phiếu xuất, lô, tuyến giao, hóa đơn, tải PDF, tạo báo giá nháp và activity.
   portal_api cần email (người gửi thông báo khi đơn gán cho NVKD): lấy email công ty hoặc --email;
-- đặt mật khẩu ngẫu nhiên cho portal_api, ghi vào portal/api/.env (file bị .gitignore, không commit);
-- portal/api/.env chưa có thì tạo từ portal/api/.env.example, sinh JWT_SECRET ngẫu nhiên.
+- đặt mật khẩu ngẫu nhiên cho portal_api, ghi vào portal/backend/.env (file bị .gitignore, không commit);
+- portal/backend/.env chưa có thì tạo từ portal/backend/.env.example, sinh JWT_SECRET ngẫu nhiên.
 
-Chạy lại được: giữ mật khẩu đã có trong portal/api/.env, chỉ cập nhật nhóm quyền.
+Chạy lại được: giữ mật khẩu đã có trong portal/backend/.env, chỉ cập nhật nhóm quyền.
 
     python scripts/setup_portal.py                 # database pl_moc
     python scripts/setup_portal.py --db ten_db
@@ -26,8 +26,8 @@ import xmlrpc.client
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENV = ROOT / "portal" / "api" / ".env"
-ENV_EXAMPLE = ROOT / "portal" / "api" / ".env.example"
+ENV = ROOT / "portal" / "backend" / ".env"
+ENV_EXAMPLE = ROOT / "portal" / "backend" / ".env.example"
 LOGIN = "portal_api"
 # Odoo cần email người gửi khi đơn từ portal gán cho NVKD (thông báo, chatter). Địa chỉ .invalid không gửi đi đâu.
 EMAIL_MAC_DINH = "portal-api@example.invalid"

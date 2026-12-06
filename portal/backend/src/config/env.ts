@@ -14,7 +14,7 @@ import {
   validateSync,
 } from 'class-validator';
 
-/** Biến môi trường của portal API. Xem portal/api/.env.example. */
+/** Biến môi trường của portal API. Xem portal/backend/.env.example. */
 export class Env {
   @Type(() => Number)
   @IsInt()
@@ -82,7 +82,7 @@ export class Env {
   @IsString()
   DEFAULT_SALESPERSON_LOGIN?: string;
 
-  /** Thư mục build của portal/web. Trống: không phục vụ giao diện (chạy dev bằng Vite). */
+  /** Thư mục build của portal/frontend. Trống: không phục vụ giao diện (chạy dev bằng Vite). */
   @IsOptional()
   @IsString()
   WEB_DIST?: string;

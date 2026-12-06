@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Kiểm tra portal khách hàng (portal/api) với Odoo thật, trên bản nhân bản của database chính.
+"""Kiểm tra portal khách hàng (portal/backend) với Odoo thật, trên bản nhân bản của database chính.
 
-Nhân bản pl_moc thành pl_portal_check, chạy API (portal/api/dist) trỏ vào bản nhân bản ở cổng riêng, rồi:
+Nhân bản pl_moc thành pl_portal_check, chạy API (portal/backend/dist) trỏ vào bản nhân bản ở cổng riêng, rồi:
 
 1. Đăng nhập: chưa đăng nhập gọi API → 401; sai mật khẩu → 401; đúng → 200, cookie httpOnly, /auth/me đúng khách.
 2. Đặt hàng (khách sạn): POST /api/orders → Odoo có sale.order state draft, origin "Portal", đúng NVKD (Salesperson
@@ -16,8 +16,8 @@ Nhân bản pl_moc thành pl_portal_check, chạy API (portal/api/dist) trỏ v�
 5. Chéo khách: khách tạp hóa gọi đơn / PDF hóa đơn của khách sạn → 404; danh sách của tạp hóa không có đơn đó.
 6. Giới hạn đăng nhập: sai mật khẩu liên tục → 429.
 
-Cần: Odoo đang chạy, đã chạy scripts/setup_portal.py (portal/api/.env) và scripts/portal_spike.py (tài khoản
-demo trong portal/api/.env.example), đã `npm install` trong portal/api. Script tự build API.
+Cần: Odoo đang chạy, đã chạy scripts/setup_portal.py (portal/backend/.env) và scripts/portal_spike.py (tài khoản
+demo trong portal/backend/.env.example), đã `npm install` trong portal/backend. Script tự build API.
 
     python scripts/check_portal.py
     python scripts/check_portal.py --keep     # giữ pl_portal_check để xem trên giao diện
@@ -47,7 +47,7 @@ from portal_spike import JsonRpc, OdooLoi, Phien, doc_env, mat_khau_master  # no
 
 DB_GOC = "pl_moc"
 DB_CHECK = "pl_portal_check"
-API_DIR = ROOT / "portal" / "api"
+API_DIR = ROOT / "portal" / "backend"
 CONG = 3998
 GIOI_HAN_LOGIN = 6
 
@@ -90,14 +90,14 @@ class Khach:
 # ---------------------------------------------------------------- chạy API
 
 def chay_api(env_api):
-    print("Build portal/api ...")
+    print("Build portal/backend ...")
     subprocess.run(["npm", "run", "build", "--silent"], cwd=API_DIR, check=True)
-    log = open(ROOT / "portal" / "api" / "check_portal.log", "w", encoding="utf-8")
+    log = open(ROOT / "portal" / "backend" / "check_portal.log", "w", encoding="utf-8")
     env = {**os.environ, **env_api}
     p = subprocess.Popen(["node", "dist/main.js"], cwd=API_DIR, env=env, stdout=log, stderr=subprocess.STDOUT)
     for _ in range(60):
         if p.poll() is not None:
-            raise Sai(f"API thoát sớm (mã {p.returncode}), xem portal/api/check_portal.log")
+            raise Sai(f"API thoát sớm (mã {p.returncode}), xem portal/backend/check_portal.log")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{CONG}/api/health", timeout=2) as r:
                 if r.status == 200:
@@ -111,7 +111,7 @@ def chay_api(env_api):
 # ---------------------------------------------------------------- tiện ích Odoo
 
 def ngay_giao_mong_doi(luc, cutoff, tz, gio_giao):
-    """Như portal/api/src/orders/delivery-date.ts."""
+    """Như portal/backend/src/orders/delivery-date.ts."""
     vn = luc.astimezone(ZoneInfo(tz))
     ch, cm = map(int, cutoff.split(":"))
     them = 1 if (vn.hour, vn.minute) < (ch, cm) else 2
@@ -365,9 +365,9 @@ def main():
     cfg = doc_env(API_DIR / ".env")
     demo = doc_env(API_DIR / ".env.example")
     if not cfg.get("ODOO_PASSWORD") or not cfg.get("JWT_SECRET"):
-        sys.exit("Thiếu portal/api/.env: chạy python scripts/setup_portal.py trước")
+        sys.exit("Thiếu portal/backend/.env: chạy python scripts/setup_portal.py trước")
     if not all(demo.get(f"PORTAL_DEMO_{k}_{t}") for k in ("KHACH_SAN", "TAP_HOA") for t in ("REF", "LOGIN", "PASSWORD")):
-        sys.exit("Thiếu tài khoản demo trong portal/api/.env.example: chạy python scripts/portal_spike.py trước")
+        sys.exit("Thiếu tài khoản demo trong portal/backend/.env.example: chạy python scripts/portal_spike.py trước")
 
     pw_admin = os.environ.get("ODOO_PASSWORD") or getpass.getpass("Mật khẩu Odoo của admin: ")
     master = mat_khau_master()
@@ -385,7 +385,7 @@ def main():
         env_api = {
             "PORT": str(CONG), "ODOO_URL": args.url, "ODOO_DB": DB_CHECK, "WEB_DIST": "",
             "LOGIN_RATE_LIMIT": str(GIOI_HAN_LOGIN), "LOGIN_RATE_TTL_SECONDS": "300", "NODE_ENV": "test",
-            # ODOO_PASSWORD của script là mật khẩu admin: phải ghi đè bằng user kỹ thuật trong portal/api/.env.
+            # ODOO_PASSWORD của script là mật khẩu admin: phải ghi đè bằng user kỹ thuật trong portal/backend/.env.
             "ODOO_USER": cfg["ODOO_USER"], "ODOO_PASSWORD": cfg["ODOO_PASSWORD"],
         }
         api, log = chay_api(env_api)

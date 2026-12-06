@@ -3,8 +3,8 @@
 Web riêng cho khách của NPP Phan Lâm (minimart, khách sạn, quán ăn…): xem đơn hàng và trạng thái giao, lô và hạn dùng đã
 giao, công nợ và hóa đơn PDF, đặt hàng. Dữ liệu lấy từ Odoo qua JSON-RPC; portal không có database riêng.
 
-- `portal/api`: NestJS + TypeScript. Mọi API nằm dưới `/api`. Production: Nest phục vụ luôn bản build của web.
-- `portal/web`: React + Vite + TypeScript, React Router, TanStack Query.
+- `portal/backend`: NestJS + TypeScript. Mọi API nằm dưới `/api`. Production: Nest phục vụ luôn bản build của frontend.
+- `portal/frontend`: React + Vite + TypeScript, React Router, TanStack Query.
 
 Đặt hàng trên portal chỉ tạo **báo giá** (sale.order nháp, `origin = Portal`). NVKD xác nhận trong Odoo như mọi đơn khác,
 nên kiểm hạn mức nợ, FEFO (`pl_fefo_pick`) và lập tuyến (`pl_delivery_route`) giữ nguyên luồng hiện có. Portal không bao
@@ -18,22 +18,22 @@ Cần Odoo đang chạy (`docker compose up -d`) và Node.js 22 trở lên. Lầ
 python scripts/setup_portal.py
 ```
 
-Script tạo user kỹ thuật `portal_api` trong Odoo, ghi `ODOO_USER`, `ODOO_PASSWORD`, `JWT_SECRET` vào `portal/api/.env`
-(không commit). Sau đó cài thư viện một lần: `npm install` trong `portal/api` và `portal/web`.
+Script tạo user kỹ thuật `portal_api` trong Odoo, ghi `ODOO_USER`, `ODOO_PASSWORD`, `JWT_SECRET` vào `portal/backend/.env`
+(không commit). Sau đó cài thư viện một lần: `npm install` trong `portal/backend` và `portal/frontend`.
 
 Hai lệnh, mỗi lệnh một terminal:
 
 ```bash
-npm --prefix portal/api run start:dev
+npm --prefix portal/backend run start:dev
 ```
 
 ```bash
-npm --prefix portal/web run dev
+npm --prefix portal/frontend run dev
 ```
 
 Mở http://localhost:5173. Vite chuyển `/api` sang Nest ở cổng 3000, nên cookie đăng nhập cùng origin.
 
-Kiểm tra trước khi commit: `npm run lint`, `npm run build` trong cả hai thư mục, `npm test` trong `portal/api`.
+Kiểm tra trước khi commit: `npm run lint`, `npm run build` trong cả hai thư mục, `npm test` trong `portal/backend`.
 
 ## Chạy bằng Docker
 
@@ -42,11 +42,11 @@ docker compose up -d --build portal
 ```
 
 Image build nhiều tầng (`portal/Dockerfile`): build web, build API, image chạy chỉ có Nest. Container đọc
-`portal/api/.env`, riêng `ODOO_URL` được đặt thành `http://odoo:8069` (cùng network với Odoo). Portal nghe ở
+`portal/backend/.env`, riêng `ODOO_URL` được đặt thành `http://odoo:8069` (cùng network với Odoo). Portal nghe ở
 http://127.0.0.1:3000 (đổi bằng `PORTAL_HTTP_PORT` trong `.env` gốc). Ra Internet thì đặt sau Caddy/HTTPS, đặt
-`COOKIE_SECURE=true` và `TRUST_PROXY=1` trong `portal/api/.env`.
+`COOKIE_SECURE=true` và `TRUST_PROXY=1` trong `portal/backend/.env`.
 
-## Biến môi trường (`portal/api/.env`)
+## Biến môi trường (`portal/backend/.env`)
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|

@@ -1,5 +1,5 @@
 {
-  "name": "pl-portal-web",
+  "name": "pl-portal-frontend",
   "version": "0.1.0",
   "private": true,
   "description": "Portal khách hàng NPP Phan Lâm: giao diện React",

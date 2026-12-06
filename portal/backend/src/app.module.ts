@@ -10,7 +10,7 @@ import { InvoicesModule } from './invoices/invoices.module';
 import { OdooModule } from './odoo/odoo.module';
 import { OrdersModule } from './orders/orders.module';
 
-/** Giao diện portal/web đã build (production: một container). Dev chạy Vite riêng nên bỏ qua. */
+/** Giao diện portal/frontend đã build (production: một container). Dev chạy Vite riêng nên bỏ qua. */
 function webModule(): DynamicModule[] {
   const dist = process.env.WEB_DIST;
   if (!dist || !existsSync(dist)) return [];
