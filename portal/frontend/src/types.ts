@@ -97,7 +97,28 @@ export interface Product {
   name: string;
   uom: string | null;
   listPrice: number;
+  category: { id: number; name: string } | null;
+  /** Đường dẫn ảnh, null nếu Odoo chưa có ảnh. */
+  image: string | null;
   tiers: { minQuantity: number; price: number }[];
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  count: number;
+}
+
+export interface FrequentProduct {
+  product: Product;
+  orders: number;
+  lastQuantity: number;
+  lastOrdered: string;
+}
+
+export interface Reorder {
+  items: { product: Product; quantity: number }[];
+  skipped: number;
 }
 
 export interface DeliveryWindow {

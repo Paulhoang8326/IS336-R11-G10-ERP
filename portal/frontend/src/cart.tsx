@@ -25,9 +25,24 @@ export function CartProvider({ customerId, children }: { customerId: number; chi
       return cur.map((l, j) => (j === i ? { product, quantity } : l));
     });
   }, []);
+  const setMany = useCallback((items: { product: Product; quantity: number }[]) => {
+    setLines((cur) => {
+      const next = [...cur];
+      for (const { product, quantity } of items) {
+        if (quantity <= 0) continue;
+        const i = next.findIndex((l) => l.product.id === product.id);
+        if (i < 0) next.push({ product, quantity });
+        else next[i] = { product, quantity };
+      }
+      return next;
+    });
+  }, []);
   const remove = useCallback((id: number) => setLines((cur) => cur.filter((l) => l.product.id !== id)), []);
   const clear = useCallback(() => setLines([]), []);
 
-  const value = useMemo(() => ({ lines, count: lines.length, set, remove, clear }), [lines, set, remove, clear]);
+  const value = useMemo(
+    () => ({ lines, count: lines.length, set, setMany, remove, clear }),
+    [lines, set, setMany, remove, clear],
+  );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

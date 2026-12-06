@@ -42,7 +42,7 @@ export function OrdersPage() {
           <h1>Đơn hàng</h1>
           <p className="subline">{q.data ? finding(q.data.items) : ' '}</p>
         </div>
-        <Link className="btn primary" to="/catalog">
+        <Link className="btn primary" to="/">
           Đặt hàng
         </Link>
       </header>

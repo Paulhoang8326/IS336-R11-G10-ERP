@@ -10,6 +10,8 @@ export interface Cart {
   lines: CartLine[];
   count: number;
   set: (product: Product, quantity: number) => void;
+  /** Bỏ nhiều mặt hàng một lần (đặt lại đơn, thêm hàng hay mua): số lượng mới thay số đang có. */
+  setMany: (items: { product: Product; quantity: number }[]) => void;
   remove: (productId: number) => void;
   clear: () => void;
 }
@@ -26,4 +28,10 @@ export function useCart(): Cart {
   const c = useContext(CartContext);
   if (!c) throw new Error('useCart ngoài CartProvider');
   return c;
+}
+
+/** Tạm tính của giỏ theo bậc giá sỉ. */
+export function useCartTotal(): number {
+  const cart = useCart();
+  return cart.lines.reduce((s, l) => s + unitPrice(l.product, l.quantity) * l.quantity, 0);
 }

@@ -8,6 +8,7 @@ import { DebtPage } from './pages/DebtPage';
 import { LoginPage } from './pages/LoginPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { QuickOrderPage } from './pages/QuickOrderPage';
 import { useMe } from './session';
 
 export default function App() {
@@ -34,14 +35,14 @@ export default function App() {
     <CartProvider customerId={me.data.customer.id}>
       <Routes>
         <Route element={<Layout me={me.data} />}>
-          <Route path="/" element={<Navigate to="/orders" replace />} />
+          <Route path="/" element={<QuickOrderPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/debt" element={<DebtPage />} />
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/cart" element={<CartPage />} />
-          <Route path="/login" element={<Navigate to="/orders" replace />} />
-          <Route path="*" element={<Navigate to="/orders" replace />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </CartProvider>

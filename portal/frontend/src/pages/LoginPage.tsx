@@ -17,7 +17,7 @@ export function LoginPage() {
     mutationFn: () => api.post<Me>('/auth/login', { login, password }),
     onSuccess: (me) => {
       qc.setQueryData(ME_KEY, me);
-      void nav(from && from !== '/login' ? from : '/orders', { replace: true });
+      void nav(from && from !== '/login' ? from : '/', { replace: true });
     },
   });
 

@@ -24,9 +24,10 @@ export function Layout({ me }: { me: Me }) {
   });
 
   const items = [
-    { to: '/orders', icon: 'orders', label: 'Đơn hàng', short: 'Đơn hàng', count: 0, tone: '' },
-    { to: '/catalog', icon: 'catalog', label: 'Đặt hàng', short: 'Đặt hàng', count: 0, tone: '' },
+    { to: '/', icon: 'quick', label: 'Đặt nhanh', short: 'Đặt nhanh', count: 0, tone: '' },
+    { to: '/catalog', icon: 'catalog', label: 'Sản phẩm', short: 'Sản phẩm', count: 0, tone: '' },
     { to: '/cart', icon: 'cart', label: 'Giỏ hàng', short: 'Giỏ', count: cart.count, tone: '' },
+    { to: '/orders', icon: 'orders', label: 'Đơn hàng', short: 'Đơn', count: 0, tone: '' },
     { to: '/debt', icon: 'debt', label: 'Công nợ', short: 'Công nợ', count: overdue, tone: 'negative' },
   ];
 
@@ -46,7 +47,7 @@ export function Layout({ me }: { me: Me }) {
         </div>
         <nav className="nav">
           {items.map((i) => (
-            <NavLink key={i.to} to={i.to}>
+            <NavLink key={i.to} to={i.to} end={i.to === '/'}>
               <Icon name={i.icon} />
               <span>{i.label}</span>
               {i.count > 0 && (
@@ -92,7 +93,7 @@ export function Layout({ me }: { me: Me }) {
 
       <nav className="tabbar" aria-label="Chức năng">
         {items.map((i) => (
-          <NavLink key={i.to} to={i.to}>
+          <NavLink key={i.to} to={i.to} end={i.to === '/'}>
             <span className="tab-icon">
               <Icon name={i.icon} size={22} />
               {i.count > 0 && <span className={`count ${i.tone}`}>{i.count}</span>}

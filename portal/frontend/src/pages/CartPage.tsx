@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
 import { unitPrice, useCart } from '../cart-context';
 import { Stepper } from '../components/Stepper';
-import { CutoffClock, Empty, ErrorBlock, Money } from '../components/ui';
+import { CutoffClock, Empty, ErrorBlock, Money, ProductThumb } from '../components/ui';
 import { useDeliveryWindow } from '../delivery-window';
 import { fmtUom, fmtWeekday } from '../format';
 import type { OrderDetail } from '../types';
@@ -15,6 +15,7 @@ export function CartPage() {
   const nav = useNavigate();
   const [note, setNote] = useState('');
   const { window: w, now } = useDeliveryWindow();
+  const re = useLocation().state as { reordered?: string; added?: number; skipped?: number } | null;
 
   const submit = useMutation({
     mutationFn: () =>
@@ -49,11 +50,18 @@ export function CartPage() {
         </div>
       </header>
 
+      {re?.reordered && (
+        <p className="notice" role="status">
+          Đã bỏ {re.added} mặt hàng của đơn {re.reordered} vào giỏ, giá theo bảng giá hiện hành.
+          {re.skipped ? ` ${re.skipped} mặt hàng không còn bán nên không thêm.` : ''} Sửa số lượng rồi gửi đơn.
+        </p>
+      )}
+
       <div className="split">
         <section className="panel" aria-labelledby="cart-lines-h">
           <div className="panel-head">
             <h2 id="cart-lines-h">Mặt hàng</h2>
-            <Link to="/catalog" className="link">
+            <Link to="/" className="link">
               Thêm hàng
             </Link>
           </div>
@@ -74,7 +82,10 @@ export function CartPage() {
                 {rows.map((r) => (
                   <tr key={r.product.id}>
                     <td className="c-top">
-                      <span className="ident-plain">{r.product.name}</span>
+                      <span className="product-cell">
+                        <ProductThumb product={r.product} size={44} />
+                        <span className="ident-plain">{r.product.name}</span>
+                      </span>
                       <span className="sub">
                         <Money value={r.price} />/{fmtUom(r.product.uom)}
                         {r.product.code ? <span className="code"> · {r.product.code}</span> : null}

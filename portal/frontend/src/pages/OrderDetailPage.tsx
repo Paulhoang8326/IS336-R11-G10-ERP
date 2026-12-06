@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api';
 import { ErrorBlock, Icon, Money, Skeleton, StatusPill } from '../components/ui';
+import { useReorder } from '../reorder';
 import { fmtDate, fmtDateTime, fmtDay, fmtNumber, fmtUom, monthsLeft, splitCode } from '../format';
 import { STEPS, stepOf } from '../status';
 import type { OrderDetail } from '../types';
@@ -75,6 +76,7 @@ export function OrderDetailPage() {
 function Detail({ o, justPlaced }: { o: OrderDetail; justPlaced: boolean }) {
   const at = stepOf(o.status.code);
   const shortLines = o.lines.filter((l) => l.delivered > 0 && l.delivered < l.quantity).length;
+  const reorder = useReorder();
 
   return (
     <>
@@ -98,8 +100,19 @@ function Detail({ o, justPlaced }: { o: OrderDetail; justPlaced: boolean }) {
         <div className="object-side">
           <span className="muted">{o.status.code === 'delivered' || o.status.code === 'partially_delivered' ? 'Đã giao' : 'Giao dự kiến'}</span>
           <strong>{deliveredOn(o)}</strong>
+          <button
+            type="button"
+            className="btn secondary"
+            disabled={reorder.isPending}
+            onClick={() => reorder.mutate({ id: o.id, name: o.name })}
+          >
+            <Icon name="repeat" size={16} />
+            {reorder.isPending ? 'Đang thêm…' : 'Đặt lại đơn này'}
+          </button>
         </div>
       </header>
+
+      {reorder.isError && <ErrorBlock error={reorder.error} />}
 
       <section className="panel track-panel" aria-labelledby="track-h">
         <h2 id="track-h" className="sr-only">

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../api';
 import { fmtAmount, fmtDuration, fmtWeekday } from '../format';
 import { STEPS, stepOf } from '../status';
-import type { DeliveryWindow, OrderStatus, OrderStatusCode } from '../types';
+import type { DeliveryWindow, OrderStatus, OrderStatusCode, Product } from '../types';
 
 /* ---------- Dấu hiệu Phan Lâm: hai thùng hàng xếp chồng ---------- */
 export function Mark({ size = 28 }: { size?: number }) {
@@ -61,7 +61,44 @@ const paths: Record<string, ReactNode> = {
       <path d="m13 13 3.5 3.5" />
     </>
   ),
+  quick: <path d="M11 2.5 4.5 11h5l-1 6.5L15.5 9h-5z" />,
+  repeat: (
+    <>
+      <path d="M4 9.5a6 6 0 0 1 10.5-4l1.5 1.5" />
+      <path d="M16 3.5V7h-3.5" />
+      <path d="M16 10.5a6 6 0 0 1-10.5 4L4 13" />
+      <path d="M4 16.5V13h3.5" />
+    </>
+  ),
 };
+
+/* ---------- Ảnh sản phẩm ---------- */
+const TINTS = ['#fbe7d3', '#e3efd9', '#dfeaf5', '#f6e0e4', '#efe6d0', '#e4e1f3', '#d9eeea', '#f4ecc8'];
+
+/** Chữ đầu của hai từ đầu tên: "Nước Mắm Nhỉ..." → "NM". */
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter((w) => /^[\p{L}\p{N}]/u.test(w))
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+}
+
+/** Ảnh sản phẩm từ Odoo; chưa có ảnh thì ô màu theo danh mục với chữ đầu tên. */
+export function ProductThumb({ product, size = 48 }: { product: Product; size?: number }) {
+  const style = { width: size, height: size };
+  if (product.image) {
+    return <img className="thumb" src={product.image} alt="" width={size} height={size} loading="lazy" style={style} />;
+  }
+  const tint = TINTS[(product.category?.id ?? 0) % TINTS.length];
+  return (
+    <span className="thumb thumb-empty" style={{ ...style, background: tint, fontSize: Math.round(size * 0.32) }} aria-hidden="true">
+      {initials(product.name)}
+    </span>
+  );
+}
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths | string; size?: number }) {
   return (

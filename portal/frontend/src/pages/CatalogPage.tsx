@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { api, qs } from '../api';
 import { unitPrice, useCart } from '../cart-context';
-import { CutoffClock, Empty, ErrorBlock, Icon, Money, Pager, Skeleton } from '../components/ui';
+import { CartBar, CartRail } from '../components/CartRail';
+import { Empty, ErrorBlock, Icon, Money, Pager, ProductThumb, Skeleton } from '../components/ui';
 import { Stepper } from '../components/Stepper';
-import { useDeliveryWindow } from '../delivery-window';
 import { fmtNumber, fmtUom } from '../format';
-import type { Page, Product } from '../types';
+import type { Category, Page, Product } from '../types';
 
 const LIMIT = 20;
 
@@ -21,24 +21,37 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export function CatalogPage() {
+  const [params, setParams] = useSearchParams();
+  const category = Number(params.get('category')) || undefined;
   const [text, setText] = useState('');
   const [page, setPage] = useState(1);
   const q = useDebounced(text.trim(), 300);
-  const cart = useCart();
-  const { window: w, now } = useDeliveryWindow();
-  const total = cart.lines.reduce((s, l) => s + unitPrice(l.product, l.quantity) * l.quantity, 0);
 
+  const cats = useQuery({ queryKey: ['categories'], queryFn: () => api.get<Category[]>('/products/categories') });
   const res = useQuery({
-    queryKey: ['products', q, page],
-    queryFn: () => api.get<Page<Product>>(`/products${qs({ q, page, limit: LIMIT })}`),
+    queryKey: ['products', q, category, page],
+    queryFn: () => api.get<Page<Product>>(`/products${qs({ q, category, page, limit: LIMIT })}`),
     placeholderData: keepPreviousData,
   });
+  const catName = cats.data?.find((c) => c.id === category)?.name;
+  // Danh mục đang chọn có thể nằm ngoài khung cuộn ngang (điện thoại): cuộn nó vào giữa.
+  const chips = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chips.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const box = chips.current;
+    if (el && box) box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2;
+  }, [category, cats.data]);
+
+  const pick = (id?: number) => {
+    setPage(1);
+    setParams(id ? { category: String(id) } : {}, { replace: true });
+  };
 
   return (
     <div className="page has-cartbar">
       <header className="title-row">
         <div>
-          <h1>Đặt hàng</h1>
+          <h1>Sản phẩm</h1>
           <p className="subline">Giá theo bảng giá của bạn. Nhân viên kinh doanh duyệt đơn trước khi giao.</p>
         </div>
       </header>
@@ -50,7 +63,7 @@ export function CatalogPage() {
               Sản phẩm
             </h2>
             <label className="search">
-              <Icon name="search" size={16} />
+              <Icon name="search" size={18} />
               <input
                 type="search"
                 placeholder="Tìm theo tên hoặc mã"
@@ -62,14 +75,32 @@ export function CatalogPage() {
                 aria-label="Tìm sản phẩm"
               />
             </label>
-            {res.data && <span className="muted num">{res.data.total} sản phẩm</span>}
+            {res.data && (
+              <span className="muted num">
+                {res.data.total} sản phẩm{catName ? ` trong ${catName}` : ''}
+              </span>
+            )}
           </div>
+
+          {cats.data && (
+            <div className="chips" ref={chips} role="group" aria-label="Lọc theo danh mục">
+              <button type="button" aria-pressed={!category} onClick={() => pick()}>
+                Tất cả
+              </button>
+              {cats.data.map((c) => (
+                <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => pick(c.id)}>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
+
           {res.isPending ? (
             <Skeleton rows={8} />
           ) : res.isError ? (
             <ErrorBlock error={res.error} retry={() => void res.refetch()} />
           ) : !res.data.items.length ? (
-            <Empty>Không có sản phẩm nào khớp “{q}”.</Empty>
+            <Empty>{q ? `Không có sản phẩm nào khớp “${q}”.` : 'Danh mục này chưa có sản phẩm.'}</Empty>
           ) : (
             <>
               <table className="table stack products-table">
@@ -91,50 +122,9 @@ export function CatalogPage() {
           )}
         </section>
 
-        <aside className="rail sticky">
-          <section className="panel" aria-labelledby="cart-h">
-            <div className="panel-head">
-              <h2 id="cart-h">Giỏ hàng</h2>
-              <span className="muted num">{cart.count} mặt hàng</span>
-            </div>
-            {cart.count ? (
-              <ul className="rows cart-mini">
-                {cart.lines.map((l) => (
-                  <li key={l.product.id}>
-                    <span className="ellipsis">{l.product.name}</span>
-                    <span className="num muted">× {fmtNumber(l.quantity)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">Chưa chọn mặt hàng nào. Bấm Thêm ở dòng sản phẩm.</p>
-            )}
-            <dl className="kv">
-              <div className="kv-total">
-                <dt>Tạm tính</dt>
-                <dd>
-                  <Money value={total} strong />
-                </dd>
-              </div>
-            </dl>
-            <CutoffClock window={w} now={now} compact />
-            {cart.count > 0 && (
-              <Link className="btn primary block" to="/cart">
-                Xem giỏ và gửi đơn
-              </Link>
-            )}
-          </section>
-        </aside>
+        <CartRail />
       </div>
-
-      {cart.count > 0 && (
-        <Link className="cartbar" to="/cart">
-          <span>
-            {cart.count} mặt hàng · <Money value={total} strong />
-          </span>
-          <span className="cartbar-go">Xem giỏ</span>
-        </Link>
-      )}
+      <CartBar />
     </div>
   );
 }
@@ -146,8 +136,16 @@ function ProductRow({ product: p }: { product: Product }) {
   return (
     <tr className={inCart ? 'selected' : undefined}>
       <td className="c-top">
-        <span className="ident-plain">{p.name}</span>
-        {p.code && <span className="sub code">{p.code}</span>}
+        <span className="product-cell">
+          <ProductThumb product={p} size={48} />
+          <span>
+            <span className="ident-plain">{p.name}</span>
+            <span className="sub">
+              {p.category?.name}
+              {p.code && <span className="code"> · {p.code}</span>}
+            </span>
+          </span>
+        </span>
       </td>
       <td className="num c-left2">
         <span className="price">
@@ -161,12 +159,7 @@ function ProductRow({ product: p }: { product: Product }) {
         ))}
       </td>
       <td className="qty-col c-right2">
-        <Stepper
-          value={inCart}
-          start={p.tiers[0]?.minQuantity ?? 1}
-          label={p.name}
-          onChange={(n) => cart.set(p, n)}
-        />
+        <Stepper value={inCart} start={p.tiers[0]?.minQuantity ?? 1} label={p.name} onChange={(n) => cart.set(p, n)} />
       </td>
     </tr>
   );
