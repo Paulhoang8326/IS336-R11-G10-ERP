@@ -104,9 +104,53 @@ Cùng ngày, `check_o2c.py`, `check_fefo.py`, `check_route.py` trên `pl_moc` v�
 
 `check_flow.py` trên database seminar dựng lại từ `pl_moc` mới (`make_seminar_db.py`) thì FAIL ở bước xác nhận đơn bán ("reserved 0, mong đợi 30"). Không do thay đổi này: dựng từ `pl_moc` chưa chạy `seed_import.py` mới cũng FAIL y như vậy. Nguyên nhân: `pl_moc` mới có `pl_fefo_pick`, còn `phanlam_seminar3` hiện có thì không; lô của kịch bản hạn 30/04/2027, ngày 24/11/2026 chỉ còn khoảng 29% hạn dùng, dưới mức 60% của khách sạn nên không được giữ. `check_flow.py` chưa sửa; đừng chạy `make_seminar_db.py --force` khi chưa xử lý việc này.
 
+## Duyệt đơn mua
+
+Mọi đơn mua phải qua Giám đốc duyệt, kể cả đơn nhỏ. Cấu hình trong *Purchase > Configuration > Settings > Order Approval*, bật với ngưỡng 0: công ty để `po_double_validation = two_step`, `po_double_validation_amount = 0`. Khi xác nhận đơn, Odoo cho qua thẳng nếu tổng tiền nhỏ hơn ngưỡng hoặc người bấm có Purchase / Administrator (`purchase.order._approval_allowed`); ngưỡng 0 thì không đơn nào nhỏ hơn, nên chỉ còn điều kiện quyền.
+
+| Tài khoản | Login | Quyền |
+| --- | --- | --- |
+| Giám đốc | `giam_doc` | Purchase / Administrator |
+| NV mua hàng | `nv_mua_hang` | Purchase / User, Inventory / User (xem tồn và dự báo khi lập đơn). Không có Purchase / Administrator |
+
+Luồng: NV mua hàng lập RFQ, bấm *Confirm Order*: đơn sang *To Approve*, chưa có phiếu nhập. NV mua hàng bấm *Approve Order* thì Odoo bỏ qua, đơn vẫn chờ. Giám đốc mở *Purchase > Orders > Purchase Orders*, lọc *To Approve*, bấm *Approve Order* (đơn sang *Purchase Order*, sinh phiếu nhập) hoặc *Cancel*.
+
+`scripts/setup_purchase.py --db <db>` ghi cấu hình và hai tài khoản; `rebuild_main_db.py` chạy nó ở bước 4 và kiểm lại ở bước 5. Mật khẩu hai tài khoản lấy từ `GIAM_DOC_PASSWORD`, `NV_MUA_HANG_PASSWORD` (xem `.env.example`). Chạy lại không đổi gì; tài khoản thừa nhóm thì bị ghi đè về đúng nhóm trên.
+
+`check_p2p.py`, `check_o2c.py` lập đơn mua bằng admin. Admin có Purchase / Administrator nên đơn qua thẳng *Purchase Order*, hai script không phải sửa.
+
+### Kiểm tra: `check_po_approval.py`
+
+~~~bash
+python3 scripts/check_po_approval.py          # nhân bản pl_moc thành pl_po_approval_check, xong thì xóa
+python3 scripts/check_po_approval.py --keep   # giữ để xem trên giao diện
+~~~
+
+Trên bản nhân bản, admin đặt mật khẩu ngẫu nhiên cho hai tài khoản rồi script đăng nhập bằng chính họ, nên không cần mật khẩu thật và `pl_moc` không bị ghi gì.
+
+| Bước | Làm gì | Kiểm tra |
+| --- | --- | --- |
+| 0. Cấu hình | Đọc công ty và nhóm quyền hai tài khoản | `two_step`, ngưỡng 0; đúng nhóm; NV mua hàng không có Purchase / Administrator |
+| 1. NV xác nhận | NV mua hàng tạo đơn A 10 thùng, *Confirm Order*, rồi tự bấm *Approve Order* | `to approve`, chưa có phiếu nhập; tự duyệt không đổi trạng thái |
+| 2. Giám đốc duyệt | Giám đốc *Approve Order* đơn A | `purchase`, đúng 1 phiếu nhập |
+| 3. Giám đốc hủy | NV mua hàng xác nhận đơn B, Giám đốc *Cancel* | `cancel`, không có phiếu nhập |
+| 4. Đơn rất nhỏ | NV mua hàng xác nhận đơn C: 1 đơn vị, đơn giá 1 đ | Vẫn `to approve` |
+
+**Kết quả.** Chạy ngày 07/12/2026 trên macOS, Odoo 18.0-20260926, nguồn `pl_moc` sau khi chạy `setup_purchase.py` (đổi `one_step`, ngưỡng 5.000 sang `two_step`, ngưỡng 0; tạo hai tài khoản). Chạy `setup_purchase.py` lần hai không đổi gì. Sản phẩm: `NCC01-0010` Bơ Thực Vật Meizan 80g, thùng 60 hộp.
+
+| Bước | Kết quả | Chứng từ | Chi tiết |
+| --- | --- | --- | --- |
+| 0. Cấu hình | PASS | | `two_step`, ngưỡng 0; `giam_doc`, `nv_mua_hang` đúng nhóm |
+| 1. NV xác nhận | PASS | `P00001` | 600 hộp, 2.332.800 đ: `to approve`; NV mua hàng bấm *Approve Order* không đổi |
+| 2. Giám đốc duyệt | PASS | `P00001`, `PL/IN/00001` | `purchase`, 1 phiếu nhập |
+| 3. Giám đốc hủy | PASS | `P00002` | `to approve` rồi `cancel` |
+| 4. Đơn rất nhỏ | PASS | `P00003` | 1 hộp, 1 đ: `to approve` |
+
+Cùng ngày, trên `pl_moc` đã bật duyệt: `check_p2p.py`, `check_o2c.py`, `check_fefo.py`, `check_route.py` và `scripts/seminar3/check_flow.py` đều PASS, mã thoát 0, không phải sửa script nào. `rebuild_main_db.py --skip-swap` dựng `pl_moc_new` PASS bước 5, gồm ba điều kiện mới (duyệt đơn mua, nhóm của hai tài khoản); bản dựng thử đã xóa.
+
 ## Giới hạn
 
-- Kiểm tra chạy qua XML-RPC bằng tài khoản admin, không qua giao diện; quyền của nhân viên kho, kế toán chưa được thử. Script tự ghi hạn thanh toán vào đơn mua, vì trên giao diện trường này do `onchange_partner_id` điền.
+- `check_p2p.py` chạy qua XML-RPC bằng tài khoản admin, không qua giao diện; quyền của nhân viên kho, kế toán chưa được thử. Quyền mua hàng (NV mua hàng, Giám đốc) do `check_po_approval.py` kiểm. Script tự ghi hạn thanh toán vào đơn mua, vì trên giao diện trường này do `onchange_partner_id` điền.
 - Một NCC, một mã hàng. Đơn nhiều dòng, giao dư, trả hàng nhiều lần chưa thử.
 - Nhận một bước thẳng vào `PL/Stock`, như cấu hình của `pl_moc`. Nhận hai bước do `check_flow.py` kiểm.
 - Hóa đơn B, C và credit note của A để ngỏ: chưa thử cấn trừ credit note vào hóa đơn khác hay nhận hoàn tiền.

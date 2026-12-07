@@ -6,8 +6,10 @@
 2. seed_import.py --orders lên database mới, phải ra 0 cảnh báo.
 3. setup_warehouse.py lên database mới.
 4. setup_barcode.py lên database mới: gán Barcode option group cho các Operation Type của kho và cấu hình
-   tùy chọn quét (docs/barcode.md).
-5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy.
+   tùy chọn quét (docs/barcode.md). setup_purchase.py: duyệt mọi đơn mua (two_step, ngưỡng 0), tài khoản
+   Giám đốc và NV mua hàng (docs/p2p_check.md, mục "Duyệt đơn mua").
+5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy, duyệt đơn
+   mua và nhóm quyền của hai tài khoản mua hàng.
 6. Rà soát database chính cũ (chỉ đọc): những gì có trong DB cũ mà không đến từ seed. Danh sách khác rỗng
    thì in ra và hỏi trước khi đi tiếp (trừ khi có --yes).
 7. Thay database chính: backup DB cũ bằng scripts/backup.sh (Windows: backup.ps1), đổi tên DB cũ thành
@@ -23,7 +25,8 @@ dấu thì script dừng, không xóa.
     python scripts/rebuild_main_db.py --yes           # không hỏi xác nhận
 
 Mật khẩu như scripts/seminar3: admin lấy từ ODOO_PASSWORD, master từ ODOO_MASTER_PASSWORD hoặc
-config/odoo.conf. Xem docs/seed.md, mục "Dựng lại database chính".
+config/odoo.conf. Mật khẩu hai tài khoản mua hàng: GIAM_DOC_PASSWORD, NV_MUA_HANG_PASSWORD (không có thì tài
+khoản được tạo chưa có mật khẩu). Xem docs/seed.md, mục "Dựng lại database chính".
 """
 
 import argparse
@@ -43,6 +46,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 
 from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
 from seed_import import Odoo, doc_csv, so  # noqa: E402
+from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
 
 MODULE = [
     "stock", "purchase_stock", "sale_stock", "sale_management", "product_expiry", "pl_base", "pl_fefo_pick",
@@ -160,10 +164,13 @@ def cau_hinh_kho(build):
 
 
 def cau_hinh_barcode(build):
-    buoc(4, "Cấu hình quét mã vạch")
+    buoc(4, "Cấu hình quét mã vạch, duyệt đơn mua")
     out = chay_script("setup_barcode.py", build)
     if "tùy chọn tạo mới" not in out:
         dung("setup_barcode.py không in kết quả cấu hình")
+    out = chay_script("setup_purchase.py", build)
+    if "Duyệt đơn mua:" not in out:
+        dung("setup_purchase.py không in kết quả cấu hình")
 
 
 # ---------------------------------------------------------------- Bước 5
@@ -235,6 +242,16 @@ def kiem_tra(od, seed):
     ghi("Xe", SO_XE, od("pl.vehicle", "search_count", []))
     cd = od("res.config.settings", "default_get", ["default_invoice_policy"])
     ghi("Sales Settings: Invoicing Policy", HOA_DON_THEO, cd.get("default_invoice_policy"))
+
+    ct = od("res.users", "read", [od.uid], fields=["company_id"])[0]["company_id"][0]
+    duyet = od("res.company", "read", [ct], fields=list(DUYET))[0]
+    ghi("Duyệt đơn mua (po_double_validation, ngưỡng)", f"{DUYET['po_double_validation']}, "
+        f"{DUYET['po_double_validation_amount']:g}", f"{duyet['po_double_validation']}, "
+        f"{duyet['po_double_validation_amount']:g}")
+    for login, (ten, _, xmlids, _) in TAI_KHOAN.items():
+        u = od.search_read("res.users", [("login", "=", login)], ["groups_id"])
+        ghi(f"Tài khoản {ten} ({login}) đúng nhóm", "có", "có" if u and set(u[0]["groups_id"]) == nhom_mong_doi(
+            od, xmlids) else ("sai nhóm" if u else "không có"))
 
     rong = max(len(r[0]) for r in kq)
     print(f"| {'Điều kiện':<{rong}} | Mong đợi | Thực tế | Kết quả |")
