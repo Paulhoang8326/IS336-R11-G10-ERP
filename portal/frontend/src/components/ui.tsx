@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import fullUrl from '../assets/logo-full.webp';
 import markUrl from '../assets/logo-mark.webp';
 import { ApiError } from '../api';
@@ -110,11 +110,24 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-/** Ảnh sản phẩm từ Odoo; chưa có ảnh thì ô màu theo danh mục với chữ đầu tên. */
+/** Ảnh sản phẩm từ Odoo; chưa có thì dùng ảnh tĩnh theo mã hàng, không có nữa mới hiện ô chữ đầu tên. */
 export function ProductThumb({ product, size = 48 }: { product: Product; size?: number }) {
+  const src = product.image ?? (product.code ? `/products/${encodeURIComponent(product.code)}.webp` : null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const style = { width: size, height: size };
-  if (product.image) {
-    return <img className="thumb" src={product.image} alt="" width={size} height={size} loading="lazy" style={style} />;
+  if (src && failedSrc !== src) {
+    return (
+      <img
+        className="thumb"
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        style={style}
+        onError={() => setFailedSrc(src)}
+      />
+    );
   }
   const tint = TINTS[(product.category?.id ?? 0) % TINTS.length];
   return (
