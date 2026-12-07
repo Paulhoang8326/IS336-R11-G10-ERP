@@ -459,6 +459,13 @@ h2 {
   color: var(--primary-ink);
   font-weight: 500;
 }
+.notice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
 .alert {
   display: flex;
   flex-wrap: wrap;
@@ -1505,6 +1512,13 @@ h2 {
   from {
     opacity: 0;
   }
+}
+
+/* Khung gửi đơn ở trang giỏ; thanh giỏ đáy màn cuộn tới đây (#send). */
+.send-card {
+  display: grid;
+  gap: 18px;
+  scroll-margin-top: 80px;
 }
 
 /* ---------- Trạng thái ---------- */

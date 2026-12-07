@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from './api';
-import type { Me } from './types';
+import type { Me } from '../types';
 
 export const ME_KEY = ['me'] as const;
 

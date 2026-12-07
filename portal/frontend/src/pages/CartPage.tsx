@@ -1,16 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { api } from '../api';
-import { unitPrice, useCart } from '../cart-context';
+import { api } from '../lib/api';
+import { useCartSums } from '../cart/context';
+import { unitPrice } from '../cart/pricing';
+import { PriceSummary } from '../cart/Totals';
 import { Stepper } from '../components/Stepper';
 import { CutoffMini, Empty, ErrorBlock, Icon, Money, ProductName, ProductThumb, StockNote } from '../components/ui';
-import { useDeliveryWindow } from '../delivery-window';
-import { fmtUom, fmtWeekday } from '../format';
+import { useDeliveryWindow } from '../orders/delivery-window';
+import { fmtUom, fmtWeekday } from '../lib/format';
 import type { OrderDetail } from '../types';
 
 export function CartPage() {
-  const cart = useCart();
+  const { cart, ...sums } = useCartSums();
   const qc = useQueryClient();
   const nav = useNavigate();
   const [note, setNote] = useState('');
@@ -44,9 +46,6 @@ export function CartPage() {
     const price = unitPrice(l.product, l.quantity);
     return { ...l, price, amount: price * l.quantity };
   });
-  const total = rows.reduce((s, r) => s + r.amount, 0);
-  const list = rows.reduce((s, r) => s + r.product.listPrice * r.quantity, 0);
-  const saved = Math.max(0, list - total);
 
   return (
     <div className="page has-cartbar">
@@ -64,7 +63,7 @@ export function CartPage() {
       </header>
 
       {editing && (
-        <div className="notice" role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="notice notice-row" role="status">
           <span>
             Đang sửa đơn <strong>{editing.name}</strong>. Thêm hàng ở trang Đặt nhanh hoặc Sản phẩm, hàng sẽ vào đơn này.
             {re?.editing && re.skipped ? ` ${re.skipped} mặt hàng không còn bán nên đã bỏ khỏi đơn.` : ''}
@@ -149,30 +148,9 @@ export function CartPage() {
         </section>
 
         <aside className="rail">
-          <section id="send" className="card" aria-labelledby="send-h" style={{ display: 'grid', gap: 18, scrollMarginTop: 80 }}>
+          <section id="send" className="card send-card" aria-labelledby="send-h">
             <h2 id="send-h">{editing ? 'Lưu thay đổi' : 'Gửi đơn'}</h2>
-            {saved > 0 && (
-              <dl className="kv">
-                <div>
-                  <dt>Theo giá niêm yết</dt>
-                  <dd>
-                    <Money value={list} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Giảm theo mốc số lượng</dt>
-                  <dd className="positive">
-                    − <Money value={saved} />
-                  </dd>
-                </div>
-              </dl>
-            )}
-            <div className="total-box">
-              <span className="label">
-                Tạm tính<small>chưa gồm thuế</small>
-              </span>
-              <Money value={total} strong />
-            </div>
+            <PriceSummary sums={sums} />
             <p className="muted small">Nhân viên kinh doanh xác nhận giá chính thức khi duyệt đơn.</p>
             <CutoffMini window={w} now={now} />
             <label className="field">
@@ -202,7 +180,7 @@ export function CartPage() {
         <a href="#send" className="cartbar">
           <span>
             <span className="meta">{cart.count} mặt hàng · tạm tính</span>
-            <Money value={total} strong />
+            <Money value={sums.total} strong />
           </span>
           <span className="go">
             {editing ? 'Lưu đơn' : 'Gửi đơn'}

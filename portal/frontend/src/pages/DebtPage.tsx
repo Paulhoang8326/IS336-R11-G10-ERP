@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, qs } from '../api';
+import { api, qs } from '../lib/api';
 import { Empty, ErrorBlock, Icon, Money, Pager, Skeleton } from '../components/ui';
-import { fmtDay, fmtMoney } from '../format';
+import { fmtDay, fmtMoney } from '../lib/format';
 import type { DebtSummary, Invoice, Page } from '../types';
 
 const LIMIT = 20;

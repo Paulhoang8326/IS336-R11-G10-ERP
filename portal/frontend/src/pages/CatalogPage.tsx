@@ -1,12 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { api, qs } from '../api';
-import { unitPrice, useCart } from '../cart-context';
-import { CartBar, CartRail } from '../components/CartRail';
+import { api, qs } from '../lib/api';
+import { useCart } from '../cart/context';
+import { unitPrice } from '../cart/pricing';
+import { CartBar, CartRail } from '../cart/CartRail';
 import { Empty, ErrorBlock, Icon, Money, Pager, ProductName, ProductThumb, Skeleton, StockNote } from '../components/ui';
 import { Stepper } from '../components/Stepper';
-import { fmtNumber, fmtUom } from '../format';
+import { fmtNumber, fmtUom } from '../lib/format';
 import type { Category, Page, Product } from '../types';
 
 const LIMIT = 20;

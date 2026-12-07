@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { api } from '../api';
+import { api } from '../lib/api';
 import { ErrorBlock, LogoFull } from '../components/ui';
-import { ME_KEY } from '../session';
+import { ME_KEY } from '../lib/session';
 import type { Me } from '../types';
 
 export function LoginPage() {

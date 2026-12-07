@@ -1,4 +1,4 @@
-import type { OrderStatus } from './types';
+import type { OrderStatus } from '../types';
 
 const TZ = 'Asia/Ho_Chi_Minh';
 const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });

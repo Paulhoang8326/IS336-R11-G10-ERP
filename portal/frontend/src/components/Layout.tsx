@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { api } from '../api';
-import { CartDrawerContext, useCart } from '../cart-context';
-import { cutoffProgress, useDeliveryWindow } from '../delivery-window';
-import { fmtDuration, fmtWeekday } from '../format';
+import { api } from '../lib/api';
+import { CartDrawerContext, useCart } from '../cart/context';
+import { cutoffProgress, useDeliveryWindow } from '../orders/delivery-window';
+import { fmtDuration, fmtWeekday } from '../lib/format';
 import type { DebtSummary, Me } from '../types';
-import { CartDrawer } from './CartRail';
+import { CartDrawer } from '../cart/CartDrawer';
 import { Icon, Mark } from './ui';
 
 /**

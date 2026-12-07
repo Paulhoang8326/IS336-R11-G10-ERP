@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router';
-import { CartProvider } from './cart';
+import { CartProvider } from './cart/CartProvider';
 import { Layout } from './components/Layout';
 import { ErrorBlock, FullPageLoading } from './components/ui';
 import { AccountPage } from './pages/AccountPage';
@@ -10,7 +10,7 @@ import { LoginPage } from './pages/LoginPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { QuickOrderPage } from './pages/QuickOrderPage';
-import { useMe } from './session';
+import { useMe } from './lib/session';
 
 export default function App() {
   const me = useMe();

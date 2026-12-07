@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { api } from './api';
-import { useCart } from './cart-context';
-import type { OrderDetail, Reorder } from './types';
+import { api } from '../lib/api';
+import { useCart } from '../cart/context';
+import type { OrderDetail, Reorder } from '../types';
 
 /** Đặt lại một đơn cũ: bỏ các dòng còn bán vào giỏ (giá hiện hành) rồi mở giỏ. */
 export function useReorder() {

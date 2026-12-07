@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { Product } from './types';
+import type { Product } from '../types';
+import { cartSums, type CartSums } from './pricing';
 
 export interface CartLine {
   product: Product;
@@ -28,22 +29,16 @@ export interface Cart {
 
 export const CartContext = createContext<Cart | null>(null);
 
-/** Giá tạm tính theo bậc giá sỉ của khách; giá chính thức do Odoo tính khi NVKD duyệt. */
-export function unitPrice(p: Product, qty: number): number {
-  const tier = [...p.tiers].reverse().find((t) => qty >= t.minQuantity);
-  return tier ? tier.price : p.listPrice;
-}
-
 export function useCart(): Cart {
   const c = useContext(CartContext);
   if (!c) throw new Error('useCart ngoài CartProvider');
   return c;
 }
 
-/** Tạm tính của giỏ theo bậc giá sỉ. */
-export function useCartTotal(): number {
+/** Giỏ cùng các tổng: tạm tính, theo giá niêm yết, phần được giảm, số đơn vị. */
+export function useCartSums(): { cart: Cart } & CartSums {
   const cart = useCart();
-  return cart.lines.reduce((s, l) => s + unitPrice(l.product, l.quantity) * l.quantity, 0);
+  return { cart, ...cartSums(cart.lines) };
 }
 
 /** Mở ngăn kéo giỏ hàng (trượt từ phải, phần còn lại mờ đi). Layout giữ trạng thái mở. */

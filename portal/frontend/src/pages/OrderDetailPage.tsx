@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router';
-import { api } from '../api';
+import { api } from '../lib/api';
 import { ErrorBlock, Icon, Money, ProductName, Skeleton, StatusPill } from '../components/ui';
-import { useCancelOrder, useEditOrder, useReorder } from '../reorder';
-import { fmtDate, fmtDateTime, fmtDay, fmtNumber, fmtUom, monthsLeft, splitCode } from '../format';
-import { STEPS, stepOf } from '../status';
+import { useCancelOrder, useEditOrder, useReorder } from '../orders/actions';
+import { fmtDate, fmtDateTime, fmtDay, fmtNumber, fmtUom, monthsLeft, splitCode } from '../lib/format';
+import { STEPS, stepOf } from '../lib/status';
 import type { OrderDetail } from '../types';
 
 /** Một câu nói đơn đang ở đâu, đặt ngay dưới thanh tiến độ. */

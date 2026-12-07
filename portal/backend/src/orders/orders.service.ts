@@ -160,12 +160,9 @@ export class OrdersService {
   }
 
   async get(partnerId: number, id: number): Promise<OrderDetail> {
-    const [o] = await this.odoo.searchRead<SaleOrder>('sale.order', [['id', '=', id], ...this.ownDomain(partnerId)], SO_FIELDS, {
-      limit: 1,
-    });
-    if (!o) throw new NotFoundException('Không tìm thấy đơn hàng');
+    const o = await this.ownOrder(partnerId, id);
     const facts = await this.facts([o.id]);
-    const lines = facts.lines.filter((l) => m2oId(l.order_id) === o.id);
+    const lines = linesOf(facts, o.id);
     const lots = await this.lots(lines.map((l) => l.id));
     return {
       ...this.summary(o, facts),
@@ -186,14 +183,12 @@ export class OrdersService {
         total: l.price_total,
         lots: lots.get(l.id) ?? [],
       })),
-      deliveries: facts.pickings
-        .filter((p) => m2oId(p.sale_id) === o.id)
-        .map((p) => ({
-          name: p.name,
-          state: PICKING_STATE[p.state] ?? p.state,
-          scheduledDate: odooDatetime(p.scheduled_date),
-          dateDone: odooDatetime(p.date_done),
-        })),
+      deliveries: pickingsOf(facts, o.id).map((p) => ({
+        name: p.name,
+        state: PICKING_STATE[p.state] ?? p.state,
+        scheduledDate: odooDatetime(p.scheduled_date),
+        dateDone: odooDatetime(p.date_done),
+      })),
     };
   }
 
@@ -211,12 +206,7 @@ export class OrdersService {
 
   /** Giờ chốt kế tiếp và ngày giao nếu đặt ngay bây giờ (cùng quy tắc với create). */
   deliveryWindow(now = new Date()) {
-    return deliveryWindow(
-      now,
-      this.config.get('ORDER_CUTOFF', { infer: true }),
-      this.config.get('ORDER_TIMEZONE', { infer: true }),
-      this.config.get('DELIVERY_HOUR', { infer: true }),
-    );
+    return deliveryWindow(now, ...this.cutoffRule());
   }
 
   /**
@@ -238,11 +228,7 @@ export class OrdersService {
     });
 
     const note = dto.note?.trim();
-    if (note) {
-      await this.odoo
-        .executeKw('sale.order', 'message_post', [[orderId]], { body: `Ghi chú của khách (portal): ${note}` })
-        .catch((e: Error) => this.logger.warn(`Không ghi được ghi chú cho đơn ${orderId}: ${e.message}`));
-    }
+    if (note) await this.postNote(orderId, `Ghi chú của khách (portal): ${note}`, 'ghi chú');
     if (salesperson) await this.activity(orderId, salesperson, note, tz);
     return this.get(partnerId, orderId);
   }
@@ -284,9 +270,7 @@ export class OrdersService {
 
     const note = dto.note?.trim();
     const body = [`Khách sửa đơn qua portal: ${qty.size} mặt hàng.`, note ? `Ghi chú: ${note}` : ''].filter(Boolean).join(' ');
-    await this.odoo
-      .executeKw('sale.order', 'message_post', [[o.id]], { body })
-      .catch((e: Error) => this.logger.warn(`Không ghi được lịch sử sửa đơn ${o.id}: ${e.message}`));
+    await this.postNote(o.id, body, 'lịch sử sửa đơn');
     return this.get(partnerId, o.id);
   }
 
@@ -296,9 +280,7 @@ export class OrdersService {
     const r = await this.odoo.executeKw<unknown>('sale.order', 'action_cancel', [[o.id]]);
     // Báo giá nháp hủy thẳng; nếu Odoo trả về wizard (đơn đã gửi/đã xác nhận) thì không hủy được ở đây.
     if (r && typeof r === 'object') throw new ConflictException('Đơn đã được xử lý, liên hệ nhân viên kinh doanh để hủy');
-    await this.odoo
-      .executeKw('sale.order', 'message_post', [[o.id]], { body: 'Khách đã hủy đơn qua portal.' })
-      .catch((e: Error) => this.logger.warn(`Không ghi được lịch sử hủy đơn ${o.id}: ${e.message}`));
+    await this.postNote(o.id, 'Khách đã hủy đơn qua portal.', 'lịch sử hủy đơn');
     await this.odoo
       .executeKw('sale.order', 'activity_feedback', [[o.id], ['mail.mail_activity_data_todo']], { feedback: 'Khách đã hủy đơn qua portal' })
       .catch((e: Error) => this.logger.warn(`Không đóng được activity của đơn ${o.id}: ${e.message}`));
@@ -307,12 +289,34 @@ export class OrdersService {
 
   // ------------------------------------------------------------------ nội bộ
 
-  /** Đơn của chính khách và còn sửa được; đơn khách khác → 404, đơn đã xử lý → 409. */
-  private async editableOrder(partnerId: number, id: number): Promise<SaleOrder> {
+  /** Một đơn của chính khách; đơn không có hoặc của khách khác đều là 404. */
+  private async ownOrder(partnerId: number, id: number): Promise<SaleOrder> {
     const [o] = await this.odoo.searchRead<SaleOrder>('sale.order', [['id', '=', id], ...this.ownDomain(partnerId)], SO_FIELDS, {
       limit: 1,
     });
     if (!o) throw new NotFoundException('Không tìm thấy đơn hàng');
+    return o;
+  }
+
+  /** Ghi một dòng vào lịch sử đơn (chatter). Lỗi chỉ ghi log: thao tác chính trên đơn đã xong. */
+  private async postNote(orderId: number, body: string, what: string): Promise<void> {
+    await this.odoo
+      .executeKw('sale.order', 'message_post', [[orderId]], { body })
+      .catch((e: Error) => this.logger.warn(`Không ghi được ${what} cho đơn ${orderId}: ${e.message}`));
+  }
+
+  /** Giờ chốt, múi giờ và giờ giao trong cấu hình, theo thứ tự deliveryWindow và commitmentDate nhận. */
+  private cutoffRule(): [cutoff: string, timezone: string, deliveryHour: number] {
+    return [
+      this.config.get('ORDER_CUTOFF', { infer: true }),
+      this.config.get('ORDER_TIMEZONE', { infer: true }),
+      this.config.get('DELIVERY_HOUR', { infer: true }),
+    ];
+  }
+
+  /** Đơn của chính khách và còn sửa được; đơn khách khác → 404, đơn đã xử lý → 409. */
+  private async editableOrder(partnerId: number, id: number): Promise<SaleOrder> {
+    const o = await this.ownOrder(partnerId, id);
     if (!isEditable(o)) {
       throw new ConflictException('Đơn đã được nhân viên kinh doanh xử lý, không sửa hay hủy trên portal được nữa');
     }
@@ -336,12 +340,7 @@ export class OrdersService {
   }
 
   private nextCommitment() {
-    return commitmentDate(
-      new Date(),
-      this.config.get('ORDER_CUTOFF', { infer: true }),
-      this.config.get('ORDER_TIMEZONE', { infer: true }),
-      this.config.get('DELIVERY_HOUR', { infer: true }),
-    );
+    return commitmentDate(new Date(), ...this.cutoffRule());
   }
 
   private async salesperson(partnerId: number): Promise<number | null> {
@@ -376,12 +375,8 @@ export class OrdersService {
   }
 
   private summary(o: SaleOrder, facts: Facts): OrderSummary {
-    const pickings: PickingFacts[] = facts.pickings
-      .filter((p) => m2oId(p.sale_id) === o.id)
-      .map((p) => ({ state: p.state, delivery: this.deliveryInfo(p, facts.trips) }));
-    const shortDelivered = facts.lines
-      .filter((l) => m2oId(l.order_id) === o.id)
-      .some((l) => l.qty_delivered + 1e-6 < l.product_uom_qty);
+    const pickings: PickingFacts[] = pickingsOf(facts, o.id).map((p) => ({ state: p.state, delivery: this.deliveryInfo(p, facts.trips) }));
+    const shortDelivered = linesOf(facts, o.id).some((l) => l.qty_delivered + 1e-6 < l.product_uom_qty);
     return {
       id: o.id,
       name: o.name,
@@ -470,3 +465,6 @@ interface Facts {
   pickings: Picking[];
   trips: Map<number, Trip>;
 }
+
+const linesOf = (f: Facts, orderId: number) => f.lines.filter((l) => m2oId(l.order_id) === orderId);
+const pickingsOf = (f: Facts, orderId: number) => f.pickings.filter((p) => m2oId(p.sale_id) === orderId);

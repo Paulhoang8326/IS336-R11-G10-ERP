@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { api } from '../api';
+import { api } from '../lib/api';
 import { ErrorBlock, Icon } from '../components/ui';
-import { ME_KEY } from '../session';
+import { ME_KEY } from '../lib/session';
 import type { Me } from '../types';
 
 const MIN = 8;

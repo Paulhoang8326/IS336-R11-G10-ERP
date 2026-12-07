@@ -2,9 +2,9 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import { ApiError } from './api';
+import { ApiError } from './lib/api';
 import App from './App';
-import { ME_KEY } from './session';
+import { ME_KEY } from './lib/session';
 import './styles.css';
 
 /** Hết phiên (401) ở bất kỳ request nào: xóa phiên, App tự chuyển về trang đăng nhập. */

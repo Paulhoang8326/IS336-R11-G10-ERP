@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { api } from './api';
-import type { DeliveryWindow } from './types';
+import { api } from '../lib/api';
+import type { DeliveryWindow } from '../types';
 
 /** Giờ chốt kế tiếp và ngày giao của đơn đặt bây giờ (do backend tính). Tự tải lại khi qua giờ chốt. */
 export function useDeliveryWindow() {

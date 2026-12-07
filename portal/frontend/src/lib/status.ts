@@ -1,4 +1,4 @@
-import type { OrderStatusCode } from './types';
+import type { OrderStatusCode } from '../types';
 
 /** Các bước của một đơn trên portal, theo thứ tự. "Giao thiếu" dừng ở bước cuối. */
 export const STEPS = ['Chờ duyệt', 'Đã xác nhận', 'Đang soạn hàng', 'Đang giao', 'Đã giao'] as const;

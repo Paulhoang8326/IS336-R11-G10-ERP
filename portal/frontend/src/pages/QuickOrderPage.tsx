@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { api, qs } from '../api';
-import { unitPrice, useCart } from '../cart-context';
-import { CartBar, CartRail } from '../components/CartRail';
+import { api, qs } from '../lib/api';
+import { useCart } from '../cart/context';
+import { unitPrice } from '../cart/pricing';
+import { CartBar, CartRail } from '../cart/CartRail';
 import { Stepper } from '../components/Stepper';
 import { Empty, ErrorBlock, Icon, Money, ProductName, ProductThumb, Skeleton, StatusPill, StockNote } from '../components/ui';
-import { fmtDate, fmtNumber, fmtUom } from '../format';
-import { useReorder } from '../reorder';
-import { useMe } from '../session';
+import { fmtDate, fmtNumber, fmtUom } from '../lib/format';
+import { useReorder } from '../orders/actions';
+import { useMe } from '../lib/session';
 import type { Category, FrequentProduct, OrderSummary, Page } from '../types';
 
 /**
