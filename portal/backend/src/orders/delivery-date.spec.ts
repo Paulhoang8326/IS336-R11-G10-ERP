@@ -1,4 +1,4 @@
-import { commitmentDate } from './delivery-date';
+import { commitmentDate, deliveryWindow } from './delivery-date';
 
 const TZ = 'Asia/Ho_Chi_Minh';
 // Giờ Việt Nam = UTC+7.
@@ -26,5 +26,21 @@ describe('commitmentDate', () => {
   it('qua tháng, qua năm', () => {
     expect(commitmentDate(vn('2026-12-31T10:00:00'), '17:00', TZ, 8).date).toBe('2027-01-01');
     expect(commitmentDate(vn('2026-02-27T18:00:00'), '17:00', TZ, 8).date).toBe('2026-03-01');
+  });
+});
+
+describe('deliveryWindow', () => {
+  it('trước giờ chốt: chốt 17:00 hôm nay, giao ngày mai', () => {
+    const w = deliveryWindow(vn('2026-12-06T14:47:00'), '17:00', TZ, 8);
+    expect(w).toMatchObject({ beforeCutoff: true, deliveryDate: '2026-12-07', cutoffAt: '2026-12-06T10:00:00.000Z' });
+  });
+
+  it('sau giờ chốt: chốt 17:00 ngày mai, giao ngày kia', () => {
+    const w = deliveryWindow(vn('2026-12-06T17:00:00'), '17:00', TZ, 8);
+    expect(w).toMatchObject({ beforeCutoff: false, deliveryDate: '2026-12-08', cutoffAt: '2026-12-07T10:00:00.000Z' });
+  });
+
+  it('giờ chốt có phút', () => {
+    expect(deliveryWindow(vn('2026-12-06T09:00:00'), '16:30', TZ, 8).cutoffAt).toBe('2026-12-06T09:30:00.000Z');
   });
 });

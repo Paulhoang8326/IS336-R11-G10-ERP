@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { api } from '../api';
-import { ErrorBox } from '../components/ui';
-import { ME_KEY } from '../session';
+import { api } from '../lib/api';
+import { ErrorBlock, LogoFull } from '../components/ui';
+import { ME_KEY } from '../lib/session';
 import type { Me } from '../types';
 
 export function LoginPage() {
@@ -17,7 +17,7 @@ export function LoginPage() {
     mutationFn: () => api.post<Me>('/auth/login', { login, password }),
     onSuccess: (me) => {
       qc.setQueryData(ME_KEY, me);
-      void nav(from && from !== '/login' ? from : '/orders', { replace: true });
+      void nav(from && from !== '/login' ? from : '/', { replace: true });
     },
   });
 
@@ -28,37 +28,43 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <form className="card login-card" onSubmit={submit}>
-        <h1>Cổng khách hàng</h1>
-        <p className="muted">Nhà phân phối Phan Lâm</p>
-        <label>
-          Tên đăng nhập (email)
-          <input
-            type="text"
-            inputMode="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            value={login}
-            onChange={(e) => setLogin(e.target.value)}
-            required
-          />
-        </label>
-        <label>
-          Mật khẩu
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        {m.isError && <ErrorBox error={m.error} />}
-        <button className="btn primary block" type="submit" disabled={m.isPending}>
-          {m.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
-        </button>
-        <p className="muted small">Chưa có tài khoản? Liên hệ nhân viên kinh doanh của Phan Lâm.</p>
-      </form>
+      <div className="login-col">
+        <LogoFull />
+        <form className="card login-form" onSubmit={submit}>
+          <h1>Cổng khách hàng</h1>
+          <p className="subline">Đặt hàng, xem xe giao tới đâu và công nợ của cửa hàng bạn.</p>
+          <label className="field">
+            <span>Email đăng nhập</span>
+            <input
+              type="text"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Mật khẩu</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          {m.isError && <ErrorBlock error={m.error} />}
+          <button className="btn primary big block" type="submit" disabled={m.isPending}>
+            {m.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          </button>
+        </form>
+        <p className="muted small login-help">
+          Chưa có tài khoản hoặc quên mật khẩu? Gọi nhân viên kinh doanh phụ trách cửa hàng của bạn.
+        </p>
+      </div>
     </div>
   );
 }

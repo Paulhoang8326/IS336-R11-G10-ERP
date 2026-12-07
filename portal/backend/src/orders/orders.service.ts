@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { localToday, toOdooDatetime } from '../common/dates';
 import { Page, PaginationDto } from '../common/pagination.dto';
+import { CatalogProduct, CatalogService } from '../catalog/catalog.service';
 import type { Env } from '../config/env';
 import { Many2one, OdooClient, m2oId, m2oName, odooDatetime } from '../odoo/odoo.client';
-import { commitmentDate } from './delivery-date';
+import { commitmentDate, deliveryWindow } from './delivery-date';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { DeliveryInfo, OrderStatus, orderStatus, PickingFacts } from './order-status';
 
@@ -82,6 +83,8 @@ export interface LotInfo {
 }
 
 export interface OrderDetail extends OrderSummary {
+  /** Khách còn sửa hoặc hủy được: đơn đặt từ portal, NVKD chưa động tới (báo giá nháp). */
+  editable: boolean;
   amountUntaxed: number;
   amountTax: number;
   salesperson: string | null;
@@ -129,6 +132,7 @@ export class OrdersService {
   constructor(
     private readonly odoo: OdooClient,
     private readonly config: ConfigService<Env, true>,
+    private readonly catalog: CatalogService,
   ) {}
 
   /** Domain gốc: mọi truy vấn đơn đều ép theo khách trong JWT. */
@@ -156,15 +160,13 @@ export class OrdersService {
   }
 
   async get(partnerId: number, id: number): Promise<OrderDetail> {
-    const [o] = await this.odoo.searchRead<SaleOrder>('sale.order', [['id', '=', id], ...this.ownDomain(partnerId)], SO_FIELDS, {
-      limit: 1,
-    });
-    if (!o) throw new NotFoundException('Không tìm thấy đơn hàng');
+    const o = await this.ownOrder(partnerId, id);
     const facts = await this.facts([o.id]);
-    const lines = facts.lines.filter((l) => m2oId(l.order_id) === o.id);
+    const lines = linesOf(facts, o.id);
     const lots = await this.lots(lines.map((l) => l.id));
     return {
       ...this.summary(o, facts),
+      editable: isEditable(o),
       amountUntaxed: o.amount_untaxed,
       amountTax: o.amount_tax,
       salesperson: m2oName(o.user_id),
@@ -181,15 +183,30 @@ export class OrdersService {
         total: l.price_total,
         lots: lots.get(l.id) ?? [],
       })),
-      deliveries: facts.pickings
-        .filter((p) => m2oId(p.sale_id) === o.id)
-        .map((p) => ({
-          name: p.name,
-          state: PICKING_STATE[p.state] ?? p.state,
-          scheduledDate: odooDatetime(p.scheduled_date),
-          dateDone: odooDatetime(p.date_done),
-        })),
+      deliveries: pickingsOf(facts, o.id).map((p) => ({
+        name: p.name,
+        state: PICKING_STATE[p.state] ?? p.state,
+        scheduledDate: odooDatetime(p.scheduled_date),
+        dateDone: odooDatetime(p.date_done),
+      })),
     };
+  }
+
+  /** Đặt lại: số lượng theo đơn cũ, sản phẩm lấy lại từ catalog (giá hiện hành, chỉ hàng còn bán). */
+  async reorder(partnerId: number, id: number): Promise<{ items: { product: CatalogProduct; quantity: number }[]; skipped: number }> {
+    const o = await this.get(partnerId, id);
+    const qty = new Map<number, number>();
+    for (const l of o.lines) if (l.productId) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
+    const products = await this.catalog.byIds(partnerId, [...qty.keys()]);
+    return {
+      items: products.map((p) => ({ product: p, quantity: qty.get(p.id)! })),
+      skipped: qty.size - products.length,
+    };
+  }
+
+  /** Giờ chốt kế tiếp và ngày giao nếu đặt ngay bây giờ (cùng quy tắc với create). */
+  deliveryWindow(now = new Date()) {
+    return deliveryWindow(now, ...this.cutoffRule());
   }
 
   /**
@@ -197,6 +214,117 @@ export class OrdersService {
    * KHÔNG xác nhận đơn: NVKD duyệt trong Odoo (hạn mức nợ, FEFO, lập tuyến giữ nguyên luồng hiện có).
    */
   async create(partnerId: number, dto: CreateOrderDto): Promise<OrderDetail> {
+    const qty = await this.checkedLines(dto);
+    const ids = [...qty.keys()];
+    const salesperson = await this.salesperson(partnerId);
+    const tz = this.config.get('ORDER_TIMEZONE', { infer: true });
+    const giao = this.nextCommitment();
+    const orderId = await this.odoo.create('sale.order', {
+      partner_id: partnerId,
+      origin: 'Portal',
+      user_id: salesperson ?? false,
+      commitment_date: toOdooDatetime(giao.utc),
+      order_line: ids.map((pid) => [0, 0, { product_id: pid, product_uom_qty: qty.get(pid) }]),
+    });
+
+    const note = dto.note?.trim();
+    if (note) await this.postNote(orderId, `Ghi chú của khách (portal): ${note}`, 'ghi chú');
+    if (salesperson) await this.activity(orderId, salesperson, note, tz);
+    return this.get(partnerId, orderId);
+  }
+
+  /**
+   * Sửa đơn còn chờ duyệt: thay toàn bộ dòng hàng bằng danh sách mới. Dòng cùng sản phẩm được giữ và đổi số lượng
+   * (Odoo tự tính lại giá theo bảng giá và bậc số lượng), dòng bỏ đi bị xóa, sản phẩm mới thêm dòng.
+   * Ngày giao không lùi về trước: nếu sửa sau giờ chốt thì ngày giao dời theo giờ chốt như đơn mới.
+   */
+  async update(partnerId: number, id: number, dto: CreateOrderDto): Promise<OrderDetail> {
+    const o = await this.editableOrder(partnerId, id);
+    const qty = await this.checkedLines(dto);
+    const lines = await this.odoo.searchRead<{ id: number; product_id: Many2one; product_uom_qty: number }>(
+      'sale.order.line',
+      [['order_id', '=', o.id], ['display_type', '=', false]],
+      ['product_id', 'product_uom_qty'],
+      { order: 'sequence, id' },
+    );
+    const cmds: unknown[] = [];
+    const kept = new Set<number>();
+    for (const l of lines) {
+      const pid = m2oId(l.product_id);
+      const want = pid ? qty.get(pid) : undefined;
+      if (pid && want !== undefined && !kept.has(pid)) {
+        kept.add(pid);
+        if (Math.abs(want - l.product_uom_qty) > 1e-9) cmds.push([1, l.id, { product_uom_qty: want }]);
+      } else {
+        cmds.push([2, l.id]);
+      }
+    }
+    for (const [pid, q] of qty) if (!kept.has(pid)) cmds.push([0, 0, { product_id: pid, product_uom_qty: q }]);
+
+    const giao = this.nextCommitment();
+    const cu = o.commitment_date ? new Date(odooDatetime(o.commitment_date)!) : null;
+    const vals: Record<string, unknown> = {};
+    if (cmds.length) vals.order_line = cmds;
+    if (!cu || cu < giao.utc) vals.commitment_date = toOdooDatetime(giao.utc);
+    if (Object.keys(vals).length) await this.odoo.executeKw('sale.order', 'write', [[o.id], vals]);
+
+    const note = dto.note?.trim();
+    const body = [`Khách sửa đơn qua portal: ${qty.size} mặt hàng.`, note ? `Ghi chú: ${note}` : ''].filter(Boolean).join(' ');
+    await this.postNote(o.id, body, 'lịch sử sửa đơn');
+    return this.get(partnerId, o.id);
+  }
+
+  /** Hủy đơn còn chờ duyệt (action_cancel trên báo giá nháp) và đóng việc "Duyệt đơn từ portal" của NVKD. */
+  async cancel(partnerId: number, id: number): Promise<OrderDetail> {
+    const o = await this.editableOrder(partnerId, id);
+    const r = await this.odoo.executeKw<unknown>('sale.order', 'action_cancel', [[o.id]]);
+    // Báo giá nháp hủy thẳng; nếu Odoo trả về wizard (đơn đã gửi/đã xác nhận) thì không hủy được ở đây.
+    if (r && typeof r === 'object') throw new ConflictException('Đơn đã được xử lý, liên hệ nhân viên kinh doanh để hủy');
+    await this.postNote(o.id, 'Khách đã hủy đơn qua portal.', 'lịch sử hủy đơn');
+    await this.odoo
+      .executeKw('sale.order', 'activity_feedback', [[o.id], ['mail.mail_activity_data_todo']], { feedback: 'Khách đã hủy đơn qua portal' })
+      .catch((e: Error) => this.logger.warn(`Không đóng được activity của đơn ${o.id}: ${e.message}`));
+    return this.get(partnerId, o.id);
+  }
+
+  // ------------------------------------------------------------------ nội bộ
+
+  /** Một đơn của chính khách; đơn không có hoặc của khách khác đều là 404. */
+  private async ownOrder(partnerId: number, id: number): Promise<SaleOrder> {
+    const [o] = await this.odoo.searchRead<SaleOrder>('sale.order', [['id', '=', id], ...this.ownDomain(partnerId)], SO_FIELDS, {
+      limit: 1,
+    });
+    if (!o) throw new NotFoundException('Không tìm thấy đơn hàng');
+    return o;
+  }
+
+  /** Ghi một dòng vào lịch sử đơn (chatter). Lỗi chỉ ghi log: thao tác chính trên đơn đã xong. */
+  private async postNote(orderId: number, body: string, what: string): Promise<void> {
+    await this.odoo
+      .executeKw('sale.order', 'message_post', [[orderId]], { body })
+      .catch((e: Error) => this.logger.warn(`Không ghi được ${what} cho đơn ${orderId}: ${e.message}`));
+  }
+
+  /** Giờ chốt, múi giờ và giờ giao trong cấu hình, theo thứ tự deliveryWindow và commitmentDate nhận. */
+  private cutoffRule(): [cutoff: string, timezone: string, deliveryHour: number] {
+    return [
+      this.config.get('ORDER_CUTOFF', { infer: true }),
+      this.config.get('ORDER_TIMEZONE', { infer: true }),
+      this.config.get('DELIVERY_HOUR', { infer: true }),
+    ];
+  }
+
+  /** Đơn của chính khách và còn sửa được; đơn khách khác → 404, đơn đã xử lý → 409. */
+  private async editableOrder(partnerId: number, id: number): Promise<SaleOrder> {
+    const o = await this.ownOrder(partnerId, id);
+    if (!isEditable(o)) {
+      throw new ConflictException('Đơn đã được nhân viên kinh doanh xử lý, không sửa hay hủy trên portal được nữa');
+    }
+    return o;
+  }
+
+  /** Gộp số lượng theo sản phẩm và kiểm mọi sản phẩm còn bán. */
+  private async checkedLines(dto: CreateOrderDto): Promise<Map<number, number>> {
     const qty = new Map<number, number>();
     for (const l of dto.lines) qty.set(l.productId, Math.round(((qty.get(l.productId) ?? 0) + l.quantity) * 1000) / 1000);
     const ids = [...qty.keys()];
@@ -208,34 +336,12 @@ export class OrdersService {
     const ok = new Set(products.map((p) => p.id));
     const sai = ids.filter((i) => !ok.has(i));
     if (sai.length) throw new BadRequestException(`Sản phẩm không có hoặc không còn bán: ${sai.join(', ')}`);
-
-    const salesperson = await this.salesperson(partnerId);
-    const tz = this.config.get('ORDER_TIMEZONE', { infer: true });
-    const giao = commitmentDate(
-      new Date(),
-      this.config.get('ORDER_CUTOFF', { infer: true }),
-      tz,
-      this.config.get('DELIVERY_HOUR', { infer: true }),
-    );
-    const orderId = await this.odoo.create('sale.order', {
-      partner_id: partnerId,
-      origin: 'Portal',
-      user_id: salesperson ?? false,
-      commitment_date: toOdooDatetime(giao.utc),
-      order_line: ids.map((pid) => [0, 0, { product_id: pid, product_uom_qty: qty.get(pid) }]),
-    });
-
-    const note = dto.note?.trim();
-    if (note) {
-      await this.odoo
-        .executeKw('sale.order', 'message_post', [[orderId]], { body: `Ghi chú của khách (portal): ${note}` })
-        .catch((e: Error) => this.logger.warn(`Không ghi được ghi chú cho đơn ${orderId}: ${e.message}`));
-    }
-    if (salesperson) await this.activity(orderId, salesperson, note, tz);
-    return this.get(partnerId, orderId);
+    return qty;
   }
 
-  // ------------------------------------------------------------------ nội bộ
+  private nextCommitment() {
+    return commitmentDate(new Date(), ...this.cutoffRule());
+  }
 
   private async salesperson(partnerId: number): Promise<number | null> {
     const [p] = await this.odoo.read<{ user_id: Many2one }>('res.partner', [partnerId], ['user_id']);
@@ -269,12 +375,8 @@ export class OrdersService {
   }
 
   private summary(o: SaleOrder, facts: Facts): OrderSummary {
-    const pickings: PickingFacts[] = facts.pickings
-      .filter((p) => m2oId(p.sale_id) === o.id)
-      .map((p) => ({ state: p.state, delivery: this.deliveryInfo(p, facts.trips) }));
-    const shortDelivered = facts.lines
-      .filter((l) => m2oId(l.order_id) === o.id)
-      .some((l) => l.qty_delivered + 1e-6 < l.product_uom_qty);
+    const pickings: PickingFacts[] = pickingsOf(facts, o.id).map((p) => ({ state: p.state, delivery: this.deliveryInfo(p, facts.trips) }));
+    const shortDelivered = linesOf(facts, o.id).some((l) => l.qty_delivered + 1e-6 < l.product_uom_qty);
     return {
       id: o.id,
       name: o.name,
@@ -353,8 +455,16 @@ export class OrdersService {
   }
 }
 
+/** Đơn khách tự đặt trên portal và còn là báo giá nháp: NVKD chưa gửi, chưa xác nhận. */
+export function isEditable(o: Pick<SaleOrder, 'state' | 'origin'>): boolean {
+  return o.state === 'draft' && o.origin === 'Portal';
+}
+
 interface Facts {
   lines: SaleLine[];
   pickings: Picking[];
   trips: Map<number, Trip>;
 }
+
+const linesOf = (f: Facts, orderId: number) => f.lines.filter((l) => m2oId(l.order_id) === orderId);
+const pickingsOf = (f: Facts, orderId: number) => f.pickings.filter((p) => m2oId(p.sale_id) === orderId);

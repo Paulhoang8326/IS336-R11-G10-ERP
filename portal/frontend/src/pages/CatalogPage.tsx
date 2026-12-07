@@ -1,11 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
-import { api, qs } from '../api';
-import { useCart } from '../cart-context';
-import { Empty, ErrorBox, Pager, Spinner } from '../components/ui';
-import { fmtMoney, fmtNumber } from '../format';
-import type { Page, Product } from '../types';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { api, qs } from '../lib/api';
+import { useCart } from '../cart/context';
+import { unitPrice } from '../cart/pricing';
+import { CartBar, CartRail } from '../cart/CartRail';
+import { Empty, ErrorBlock, Icon, Money, Pager, ProductName, ProductThumb, Skeleton, StockNote } from '../components/ui';
+import { Stepper } from '../components/Stepper';
+import { fmtNumber, fmtUom } from '../lib/format';
+import type { Category, Page, Product } from '../types';
+
+const LIMIT = 20;
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -17,98 +22,135 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export function CatalogPage() {
+  const [params, setParams] = useSearchParams();
+  const category = Number(params.get('category')) || undefined;
   const [text, setText] = useState('');
   const [page, setPage] = useState(1);
   const q = useDebounced(text.trim(), 300);
-  const cart = useCart();
 
+  const cats = useQuery({ queryKey: ['categories'], queryFn: () => api.get<Category[]>('/products/categories') });
   const res = useQuery({
-    queryKey: ['products', q, page],
-    queryFn: () => api.get<Page<Product>>(`/products${qs({ q, page, limit: 20 })}`),
+    queryKey: ['products', q, category, page],
+    queryFn: () => api.get<Page<Product>>(`/products${qs({ q, category, page, limit: LIMIT })}`),
     placeholderData: keepPreviousData,
   });
+  const catName = cats.data?.find((c) => c.id === category)?.name;
+  // Danh mục đang chọn có thể nằm ngoài khung cuộn ngang (điện thoại): cuộn nó vào giữa.
+  const chips = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = chips.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const box = chips.current;
+    if (el && box) box.scrollLeft = Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2);
+  }, [category, cats.data]);
+
+  const pick = (id?: number) => {
+    setPage(1);
+    setParams(id ? { category: String(id) } : {}, { replace: true });
+  };
 
   return (
-    <section>
-      <div className="page-head">
-        <h1>Đặt hàng</h1>
-        {cart.count > 0 && (
-          <Link className="btn primary small" to="/cart">
-            Xem giỏ ({cart.count})
-          </Link>
-        )}
+    <div className="page has-cartbar">
+      <div className="split">
+        <div className="main">
+          <header className="title-row">
+            <div>
+              <h1>Sản phẩm</h1>
+              <p className="subline">Giá theo bảng giá của bạn. Mua đủ mốc số lượng thì giá tự giảm.</p>
+            </div>
+          </header>
+
+          <label className="search">
+            <Icon name="search" size={20} />
+            <span className="sr-only">Tìm sản phẩm</span>
+            <input
+              type="search"
+              placeholder="Tìm theo tên hoặc mã hàng"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+
+          {cats.data && (
+            <div className="chips scroll" ref={chips} role="group" aria-label="Lọc theo danh mục" style={{ margin: '16px 0 32px' }}>
+              <button type="button" aria-pressed={!category} onClick={() => pick()}>
+                Tất cả
+              </button>
+              {cats.data.map((c) => (
+                <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => pick(c.id)}>
+                  {c.name} <span className="n">{c.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <section aria-labelledby="products-h">
+            <div className="section-head">
+              <h2 id="products-h">{catName ?? (q ? `Kết quả cho “${q}”` : 'Tất cả sản phẩm')}</h2>
+              {res.data && <span className="muted num">{res.data.total} sản phẩm</span>}
+            </div>
+
+            {res.isPending ? (
+              <Skeleton rows={8} />
+            ) : res.isError ? (
+              <ErrorBlock error={res.error} retry={() => void res.refetch()} />
+            ) : !res.data.items.length ? (
+              <Empty>{q ? `Không có sản phẩm nào khớp “${q}”.` : 'Danh mục này chưa có sản phẩm.'}</Empty>
+            ) : (
+              <>
+                <ul className="pgrid">
+                  {res.data.items.map((p) => (
+                    <ProductCard key={p.id} product={p} />
+                  ))}
+                </ul>
+                <Pager page={page} limit={res.data.limit} total={res.data.total} noun="sản phẩm" onPage={setPage} />
+              </>
+            )}
+          </section>
+        </div>
+
+        <CartRail />
       </div>
-      <input
-        className="search"
-        type="search"
-        placeholder="Tìm theo tên hoặc mã sản phẩm"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setPage(1);
-        }}
-        aria-label="Tìm sản phẩm"
-      />
-      {res.isPending ? (
-        <Spinner />
-      ) : res.isError ? (
-        <ErrorBox error={res.error} retry={() => void res.refetch()} />
-      ) : !res.data.items.length ? (
-        <Empty>Không tìm thấy sản phẩm.</Empty>
-      ) : (
-        <>
-          <ul className="list">
-            {res.data.items.map((p) => (
-              <ProductRow key={p.id} product={p} />
-            ))}
-          </ul>
-          <Pager page={page} limit={res.data.limit} total={res.data.total} onPage={setPage} />
-        </>
-      )}
-    </section>
+      <CartBar />
+    </div>
   );
 }
 
-function ProductRow({ product: p }: { product: Product }) {
+function ProductCard({ product: p }: { product: Product }) {
   const cart = useCart();
   const inCart = cart.lines.find((l) => l.product.id === p.id)?.quantity ?? 0;
-  const [qty, setQty] = useState<string>(String(inCart || p.tiers[0]?.minQuantity || 1));
-  const n = Number(qty.replace(',', '.'));
-  const valid = Number.isFinite(n) && n > 0;
-
+  const price = unitPrice(p, inCart || 1);
   return (
-    <li className="card product">
-      <div className="line-name">{p.name}</div>
-      <div className="row-meta">
-        {p.code && <span className="muted">{p.code}</span>}
-        <span>
-          {fmtMoney(p.listPrice)}/{p.uom ?? 'đv'}
+    <li className={inCart ? 'pcard selected' : 'pcard'}>
+      <ProductThumb product={p} size={56} />
+      <span style={{ minWidth: 0 }}>
+        <ProductName name={p.name} />
+        <span className="sub">
+          {p.category?.name}
+          {p.code && <span className="code"> · {p.code}</span>}
         </span>
-      </div>
-      {p.tiers.length > 0 && (
-        <div className="row-meta accent">
-          {p.tiers.map((t) => (
-            <span key={t.minQuantity}>
-              Giá sỉ {fmtMoney(t.price)} từ {fmtNumber(t.minQuantity)}
+        <StockNote product={p} want={inCart} />
+      </span>
+      <div className="pcard-foot">
+        <span>
+          <span className="price">
+            <Money value={price} />
+            <span className="unit">/{fmtUom(p.uom)}</span>
+          </span>
+          {p.tiers.length > 0 && (
+            <span className="tiers">
+              {p.tiers.map((t) => (
+                <span key={t.minQuantity} className={inCart >= t.minQuantity ? 'tier-chip reached' : 'tier-chip'}>
+                  từ {fmtNumber(t.minQuantity)}: {fmtNumber(t.price)} ₫
+                </span>
+              ))}
             </span>
-          ))}
-        </div>
-      )}
-      <div className="add">
-        <input
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="1"
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
-          aria-label={`Số lượng ${p.name}`}
-        />
-        <button className="btn primary" disabled={!valid} onClick={() => cart.set(p, n)}>
-          {inCart ? 'Cập nhật' : 'Thêm vào giỏ'}
-        </button>
+          )}
+        </span>
+        <Stepper value={inCart} start={p.tiers[0]?.minQuantity ?? 1} label={p.name} onChange={(n) => cart.set(p, n)} />
       </div>
-      {inCart > 0 && <div className="muted small">Trong giỏ: {fmtNumber(inCart)}</div>}
     </li>
   );
 }

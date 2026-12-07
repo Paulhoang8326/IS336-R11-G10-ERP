@@ -52,6 +52,13 @@ export class Env {
   @Max(24 * 30)
   JWT_TTL_HOURS = 12;
 
+  /** Bao lâu kiểm lại với Odoo một lần rằng user portal vẫn còn quyền (revoke, khóa, đổi công ty). */
+  @Type(() => Number)
+  @IsInt()
+  @Min(5)
+  @Max(3600)
+  SESSION_RECHECK_SECONDS = 60;
+
   @Type(() => Boolean)
   @IsBoolean()
   COOKIE_SECURE = false;
@@ -81,6 +88,12 @@ export class Env {
   @IsOptional()
   @IsString()
   DEFAULT_SALESPERSON_LOGIN?: string;
+
+  /** Tồn có thể bán từ mức này trở xuống thì catalog báo "còn ít" kèm số lượng. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  STOCK_LOW_QTY = 20;
 
   /** Thư mục build của portal/frontend. Trống: không phục vụ giao diện (chạy dev bằng Vite). */
   @IsOptional()

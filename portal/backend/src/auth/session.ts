@@ -7,6 +7,8 @@ export interface PortalSession {
 export interface JwtPayload {
   sub: number;
   cp: number;
+  /** Thời điểm cấp, mili giây (iat của JWT chỉ tới giây, không đủ để phân biệt phiên cấp ngay trước khi đổi mật khẩu). */
+  at?: number;
 }
 
 export const SESSION_COOKIE = 'pl_portal';

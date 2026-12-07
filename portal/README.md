@@ -86,17 +86,27 @@ của một khách thấy cùng đơn và công nợ. Chỉ user portal đăng n
 ## API
 
 Mọi route trừ `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/health` cần cookie phiên (`pl_portal`,
-httpOnly, SameSite=Lax). Chưa đăng nhập: 401. Id thuộc khách khác: 404.
+httpOnly, SameSite=Lax). Chưa đăng nhập: 401. Id thuộc khách khác: 404. Backend kiểm lại với Odoo mỗi
+`SESSION_RECHECK_SECONDS` (mặc định 60 giây) rằng user còn active, còn là user portal và vẫn thuộc đúng khách, nên
+Revoke portal hay lưu trữ user trong Odoo có hiệu lực trong khoảng đó, không phải đợi phiên hết hạn.
 
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | POST | `/api/auth/login` | `{login, password}`: xác thực bằng user portal của khách, đặt cookie. Giới hạn số lần thử |
 | POST | `/api/auth/logout` | Xóa cookie |
 | GET | `/api/auth/me` | Thông tin khách đang đăng nhập |
+| POST | `/api/auth/password` | `{currentPassword, newPassword}`: đổi mật khẩu (tối thiểu 8 ký tự). Các phiên khác của user bị đăng xuất. Chung giới hạn số lần thử với đăng nhập |
 | GET | `/api/orders?page=&limit=` | Đơn của khách, kèm trạng thái |
 | GET | `/api/orders/:id` | Chi tiết: dòng hàng, lô và hạn dùng đã giao, phiếu giao, trạng thái và chuyến giao |
 | POST | `/api/orders` | `{lines: [{productId, quantity}], note?}`: tạo báo giá chờ NVKD duyệt |
-| GET | `/api/products?q=&page=&limit=` | Sản phẩm bán được, kèm bậc giá sỉ theo bảng giá của khách |
+| PUT | `/api/orders/:id` | Cùng body: thay dòng hàng của đơn còn sửa được (`editable`: báo giá nháp đặt từ portal). Đơn đã xử lý → 409 |
+| POST | `/api/orders/:id/cancel` | Hủy đơn còn sửa được, đóng việc "Duyệt đơn từ portal" của NVKD. Đơn đã xử lý → 409 |
+| GET | `/api/orders/:id/reorder` | Dòng hàng của một đơn cũ để bỏ lại vào giỏ (giá hiện hành; hàng không còn bán thì bỏ qua) |
+| GET | `/api/orders/delivery-window` | Giờ chốt kế tiếp và ngày giao nếu đặt ngay bây giờ (cùng quy tắc khi tạo đơn) |
+| GET | `/api/products?q=&category=&page=&limit=` | Sản phẩm bán được, kèm danh mục, ảnh, tình trạng tồn (`stock`: còn hàng / còn ít kèm số lượng / hết) và bậc giá sỉ theo bảng giá của khách |
+| GET | `/api/products/categories` | Danh mục có hàng đang bán, kèm số sản phẩm |
+| GET | `/api/products/frequent` | Hàng khách hay đặt trong 180 ngày: số đơn, số lượng và ngày đặt gần nhất |
+| GET | `/api/products/:id/image` | Ảnh 256px của sản phẩm đang bán (404 nếu Odoo chưa có ảnh) |
 | GET | `/api/invoices?status=all\|unpaid&page=&limit=` | Hóa đơn và phiếu trả hàng đã post |
 | GET | `/api/debt-summary` | Tổng nợ, nợ quá hạn, số hóa đơn chưa trả, số ngày quá hạn lâu nhất |
 | GET | `/api/invoices/:id/pdf` | PDF hóa đơn |
