@@ -5,8 +5,7 @@ import { unitPrice, useCart } from '../cart-context';
 import { CartBar, CartRail } from '../components/CartRail';
 import { Stepper } from '../components/Stepper';
 import { Empty, ErrorBlock, Icon, Money, ProductThumb, Skeleton, StatusPill, StockNote } from '../components/ui';
-import { useDeliveryWindow } from '../delivery-window';
-import { fmtDate, fmtNumber, fmtUom, fmtWeekday } from '../format';
+import { fmtDate, fmtNumber, fmtUom } from '../format';
 import { useReorder } from '../reorder';
 import { useMe } from '../session';
 import type { Category, FrequentProduct, OrderSummary, Page } from '../types';
@@ -18,7 +17,6 @@ import type { Category, FrequentProduct, OrderSummary, Page } from '../types';
 export function QuickOrderPage() {
   const me = useMe().data;
   const cart = useCart();
-  const { window: w } = useDeliveryWindow();
   const frequent = useQuery({ queryKey: ['frequent'], queryFn: () => api.get<FrequentProduct[]>('/products/frequent') });
   const recent = useQuery({
     queryKey: ['orders', 'recent'],
@@ -30,40 +28,25 @@ export function QuickOrderPage() {
   const notInCart = (frequent.data ?? []).filter((f) => !cart.lines.some((l) => l.product.id === f.product.id));
   const name = me?.contactName || me?.customer.name;
 
+  const allIn = !!frequent.data?.length && !notInCart.length;
   return (
     <div className="page has-cartbar">
-      <header className="title-row">
-        <div>
-          <h1>Chào {name}</h1>
-          <p className="subline">
-            {w
-              ? `Đặt ${w.beforeCutoff ? `trước ${w.cutoff} hôm nay` : 'bây giờ'}, giao ${fmtWeekday(w.deliveryDate)}.`
-              : ' '}
-          </p>
-        </div>
-        <Link className="btn secondary hide-sm" to="/catalog">
-          <Icon name="search" size={16} />
-          Tìm sản phẩm
-        </Link>
-      </header>
-
       <div className="split">
-        <div className="col-stack">
-          <section className="panel" aria-labelledby="freq-h">
-            <div className="panel-head">
-              <div>
-                <h2 id="freq-h">Hàng bạn hay đặt</h2>
-                <p className="muted small">Bấm Thêm là bỏ vào giỏ đúng số lượng lần trước.</p>
-              </div>
-              {notInCart.length > 1 && (
+        <div className="main">
+          <section className="section" aria-labelledby="freq-h">
+            <p className="eyebrow">Chào {name}</p>
+            <div className="section-head big">
+              <h1 id="freq-h">Hàng bạn hay đặt</h1>
+              {notInCart.length > 0 && frequent.data && frequent.data.length > 1 && (
                 <button
                   type="button"
                   className="btn secondary"
                   onClick={() => cart.setMany(notInCart.map((f) => ({ product: f.product, quantity: f.lastQuantity })))}
                 >
-                  Thêm cả {notInCart.length} món
+                  {notInCart.length === frequent.data.length ? `Thêm cả ${notInCart.length} món` : `Thêm ${notInCart.length} món còn lại`}
                 </button>
               )}
+              {allIn && <span className="muted">Đã có hết trong giỏ</span>}
             </div>
             {frequent.isPending ? (
               <Skeleton rows={4} />
@@ -74,17 +57,27 @@ export function QuickOrderPage() {
                 Bạn chưa đặt đơn nào trong 6 tháng qua. <Link to="/catalog">Chọn hàng trong danh mục</Link>
               </Empty>
             ) : (
-              <ul className="pcards">
-                {frequent.data.map((f) => (
-                  <FrequentCard key={f.product.id} f={f} />
-                ))}
-              </ul>
+              <table className="table stack">
+                <thead>
+                  <tr>
+                    <th>Mặt hàng · số lượng lần trước</th>
+                    <th className="num hide-sm">Đơn giá</th>
+                    <th className="qty-col">Số lượng</th>
+                    <th className="num">Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {frequent.data.map((f) => (
+                    <FrequentRow key={f.product.id} f={f} />
+                  ))}
+                </tbody>
+              </table>
             )}
           </section>
 
-          <section className="panel" aria-labelledby="recent-h">
-            <div className="panel-head">
-              <h2 id="recent-h">Đặt lại đơn gần đây</h2>
+          <section className="section" aria-labelledby="recent-h">
+            <div className="section-head">
+              <h2 id="recent-h">Đặt lại đơn cũ</h2>
               <Link to="/orders" className="link">
                 Tất cả đơn
               </Link>
@@ -101,12 +94,10 @@ export function QuickOrderPage() {
                 {recent.data.items.map((o) => (
                   <li key={o.id}>
                     <Link to={`/orders/${o.id}`} className="reorder-main">
-                      <span className="reorder-name">
-                        <strong className="code">{o.name}</strong>
-                        <StatusPill status={o.status} />
-                      </span>
+                      <span className="ident">{o.name}</span>
+                      <StatusPill status={o.status} />
                       <span className="muted">
-                        Đặt {fmtDate(o.dateOrder)} · <Money value={o.amountTotal} />
+                        {fmtDate(o.dateOrder)} · <Money value={o.amountTotal} />
                       </span>
                     </Link>
                     <button
@@ -116,7 +107,7 @@ export function QuickOrderPage() {
                       onClick={() => reorder.mutate({ id: o.id, name: o.name })}
                     >
                       <Icon name="repeat" size={16} />
-                      {reorder.isPending && reorder.variables?.id === o.id ? 'Đang thêm…' : 'Đặt lại'}
+                      {reorder.isPending && reorder.variables?.id === o.id ? 'Đang thêm…' : 'Đặt lại đơn này'}
                     </button>
                   </li>
                 ))}
@@ -124,25 +115,25 @@ export function QuickOrderPage() {
             )}
           </section>
 
-          <section className="panel" aria-labelledby="cats-h">
-            <div className="panel-head">
-              <h2 id="cats-h">Danh mục</h2>
-            </div>
+          <section className="section" aria-labelledby="cats-h">
+            <h2 id="cats-h" style={{ marginBottom: 14 }}>
+              Tìm thêm theo danh mục
+            </h2>
             {cats.isPending ? (
               <Skeleton rows={2} />
             ) : cats.isError ? (
               <ErrorBlock error={cats.error} retry={() => void cats.refetch()} />
             ) : (
-              <ul className="cat-grid">
+              <div className="chips">
                 {cats.data.map((c) => (
-                  <li key={c.id}>
-                    <Link to={`/catalog?category=${c.id}`}>
-                      <span>{c.name}</span>
-                      <span className="muted num">{c.count}</span>
-                    </Link>
-                  </li>
+                  <Link key={c.id} to={`/catalog?category=${c.id}`}>
+                    {c.name} <span className="n">{c.count}</span>
+                  </Link>
                 ))}
-              </ul>
+                <Link to="/catalog" className="all">
+                  Tất cả sản phẩm <Icon name="arrow" size={16} />
+                </Link>
+              </div>
             )}
           </section>
         </div>
@@ -154,32 +145,41 @@ export function QuickOrderPage() {
   );
 }
 
-function FrequentCard({ f }: { f: FrequentProduct }) {
+function FrequentRow({ f }: { f: FrequentProduct }) {
   const cart = useCart();
   const p = f.product;
   const inCart = cart.lines.find((l) => l.product.id === p.id)?.quantity ?? 0;
   const price = unitPrice(p, inCart || f.lastQuantity);
+  const unit = fmtUom(p.uom);
   return (
-    <li className={`pcard ${inCart ? 'selected' : ''}`}>
-      <ProductThumb product={p} size={56} />
-      <div className="pcard-body">
-        <span className="pcard-name">{p.name}</span>
-        <span className="pcard-price">
-          <Money value={price} />
-          <span className="unit">/{fmtUom(p.uom)}</span>
+    <tr className={inCart ? 'selected' : undefined}>
+      <td className="c-top">
+        <span className="product-cell">
+          <ProductThumb product={p} size={48} />
+          <span>
+            <span className="ident-plain">{p.name}</span>
+            <span className="sub">
+              {p.code && <span className="code">{p.code} · </span>}
+              lần trước {fmtNumber(f.lastQuantity)} {unit}
+              <span className="hide-sm"> · {f.orders} đơn</span>
+            </span>
+            <StockNote product={p} want={inCart} />
+          </span>
         </span>
-        <span className="muted small">
-          Lần trước {fmtNumber(f.lastQuantity)} {fmtUom(p.uom)} · {f.orders} đơn
-        </span>
-        <StockNote product={p} want={inCart} />
-      </div>
-      <Stepper
-        value={inCart}
-        start={f.lastQuantity}
-        addLabel={`Thêm ${fmtNumber(f.lastQuantity)}`}
-        label={p.name}
-        onChange={(n) => cart.set(p, n)}
-      />
-    </li>
+      </td>
+      <td className="num hide-sm">
+        <Money value={price} />
+      </td>
+      <td className="qty-col c-left2">
+        <Stepper
+          value={inCart}
+          start={f.lastQuantity}
+          addLabel={`Thêm ${fmtNumber(f.lastQuantity)}`}
+          label={p.name}
+          onChange={(n) => cart.set(p, n)}
+        />
+      </td>
+      <td className={inCart ? 'num c-right2' : 'num c-right2 zero'}>{inCart ? <Money value={price * inCart} strong /> : '—'}</td>
+    </tr>
   );
 }

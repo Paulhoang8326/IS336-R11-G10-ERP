@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
-import { ErrorBlock, Mark } from '../components/ui';
+import { ErrorBlock, LogoFull } from '../components/ui';
 import { ME_KEY } from '../session';
 import type { Me } from '../types';
 
@@ -29,14 +29,8 @@ export function LoginPage() {
   return (
     <div className="login">
       <div className="login-col">
-        <div className="brand">
-          <Mark />
-          <div>
-            <strong>Phan Lâm</strong>
-            <span>Nhà phân phối thực phẩm · Cần Thơ</span>
-          </div>
-        </div>
-        <form className="panel login-form" onSubmit={submit}>
+        <LogoFull />
+        <form className="card login-form" onSubmit={submit}>
           <h1>Cổng khách hàng</h1>
           <p className="subline">Đặt hàng, xem xe giao tới đâu và công nợ của cửa hàng bạn.</p>
           <label className="field">
@@ -63,7 +57,7 @@ export function LoginPage() {
             />
           </label>
           {m.isError && <ErrorBlock error={m.error} />}
-          <button className="btn primary block" type="submit" disabled={m.isPending}>
+          <button className="btn primary big block" type="submit" disabled={m.isPending}>
             {m.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
         </form>

@@ -45,3 +45,10 @@ export function useCartTotal(): number {
   const cart = useCart();
   return cart.lines.reduce((s, l) => s + unitPrice(l.product, l.quantity) * l.quantity, 0);
 }
+
+/** Mở ngăn kéo giỏ hàng (trượt từ phải, phần còn lại mờ đi). Layout giữ trạng thái mở. */
+export const CartDrawerContext = createContext<() => void>(() => {});
+
+export function useOpenCartDrawer(): () => void {
+  return useContext(CartDrawerContext);
+}

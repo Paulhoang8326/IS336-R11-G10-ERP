@@ -2,8 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, qs } from '../api';
-import { CutoffClock, Empty, ErrorBlock, MiniTrack, Money, Pager, Skeleton, StatusPill } from '../components/ui';
-import { useDeliveryWindow } from '../delivery-window';
+import { Empty, ErrorBlock, Icon, MiniTrack, Money, Pager, Skeleton, StatusPill } from '../components/ui';
 import { deliveryText, fmtDate, fmtDay } from '../format';
 import { isOpen } from '../status';
 import type { DebtSummary, OrderSummary, Page } from '../types';
@@ -33,120 +32,95 @@ export function OrdersPage() {
     placeholderData: keepPreviousData,
   });
   const debt = useQuery({ queryKey: ['debt-summary'], queryFn: () => api.get<DebtSummary>('/debt-summary') });
-  const { window: w, now } = useDeliveryWindow();
 
   return (
     <div className="page">
       <header className="title-row">
         <div>
           <h1>Đơn hàng</h1>
-          <p className="subline">{q.data ? finding(q.data.items) : ' '}</p>
+          <p className="subline">{q.data ? finding(q.data.items) : '\u00a0'}</p>
         </div>
-        <Link className="btn primary" to="/">
-          Đặt hàng
+        <Link className="btn primary big" to="/">
+          Đặt đơn mới
         </Link>
       </header>
 
-      <div className="split">
-        <section className="panel" aria-labelledby="orders-h">
-          <div className="panel-head">
-            <h2 id="orders-h">Tất cả đơn</h2>
-            {q.data && <span className="muted num">{q.data.total} đơn</span>}
-          </div>
-          {q.isPending ? (
-            <Skeleton rows={6} />
-          ) : q.isError ? (
-            <ErrorBlock error={q.error} retry={() => void q.refetch()} />
-          ) : !q.data.items.length ? (
-            <Empty>
-              Chưa có đơn hàng nào. <Link to="/catalog">Đặt đơn đầu tiên</Link>
-            </Empty>
-          ) : (
-            <>
-              <table className="table stack orders-table">
-                <thead>
-                  <tr>
-                    <th>Đơn</th>
-                    <th>Tiến độ</th>
-                    <th className="hide-sm">Giao dự kiến</th>
-                    <th className="num">Tổng tiền</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {q.data.items.map((o) => {
-                    const giao = deliveryText(o.status);
-                    return (
-                      <tr key={o.id} className="clickable" onClick={() => void nav(`/orders/${o.id}`)}>
-                        <td className="c-main">
-                          <Link to={`/orders/${o.id}`} className="ident">
-                            {o.name}
-                          </Link>
-                          <span className="sub">Đặt {fmtDate(o.dateOrder)}</span>
-                        </td>
-                        <td className="c-wide">
-                          <span className="progress-cell">
-                            <MiniTrack code={o.status.code} />
-                            <StatusPill status={o.status} />
-                          </span>
-                          {giao && <span className="sub">{giao}</span>}
-                        </td>
-                        <td className="hide-sm">
-                          {o.status.delivery?.date ? fmtDay(o.status.delivery.date) : fmtDate(o.commitmentDate)}
-                        </td>
-                        <td className="num c-end">
-                          <Money value={o.amountTotal} strong />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <Pager page={page} limit={q.data.limit} total={q.data.total} noun="đơn" onPage={setPage} />
-            </>
-          )}
-        </section>
-
-        <aside className="rail">
-          <section className="panel" aria-labelledby="next-h">
-            <div className="panel-head">
-              <h2 id="next-h">Đơn tiếp theo</h2>
-            </div>
-            <CutoffClock window={w} now={now} />
-            <Link className="btn secondary block" to="/catalog">
-              Chọn hàng
+      <section aria-labelledby="orders-h">
+        <div className="section-head">
+          <h2 id="orders-h">Tất cả đơn{q.data ? <span className="muted" style={{ fontWeight: 400 }}> · {q.data.total}</span> : null}</h2>
+          {debt.data && (
+            <Link to="/debt" className={debt.data.overdueAmount ? 'link negative' : 'link'}>
+              {debt.data.overdueAmount ? (
+                <>
+                  Quá hạn <Money value={debt.data.overdueAmount} />, xem công nợ
+                </>
+              ) : (
+                <>
+                  Công nợ <Money value={debt.data.totalDue} />, không có hóa đơn quá hạn
+                </>
+              )}
             </Link>
-          </section>
-
-          <section className="panel" aria-labelledby="debt-h">
-            <div className="panel-head">
-              <h2 id="debt-h">Công nợ</h2>
-              <Link to="/debt" className="link">
-                Xem hóa đơn
-              </Link>
-            </div>
-            {debt.isPending ? (
-              <Skeleton rows={2} />
-            ) : debt.isError ? (
-              <ErrorBlock error={debt.error} retry={() => void debt.refetch()} />
-            ) : (
-              <dl className="kv">
-                <div>
-                  <dt>Còn nợ</dt>
-                  <dd className={debt.data.totalDue ? undefined : 'zero'}>
-                    <Money value={debt.data.totalDue} strong />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Quá hạn</dt>
-                  <dd className={debt.data.overdueAmount ? 'negative' : 'zero'}>
-                    <Money value={debt.data.overdueAmount} />
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </section>
-        </aside>
-      </div>
+          )}
+        </div>
+        {q.isPending ? (
+          <Skeleton rows={6} />
+        ) : q.isError ? (
+          <ErrorBlock error={q.error} retry={() => void q.refetch()} />
+        ) : !q.data.items.length ? (
+          <Empty>
+            Chưa có đơn hàng nào. <Link to="/">Đặt đơn đầu tiên</Link>
+          </Empty>
+        ) : (
+          <>
+            <table className="table stack orders-table">
+              <thead>
+                <tr>
+                  <th>Đơn</th>
+                  <th className="hide-sm">Ngày đặt</th>
+                  <th>Tiến độ</th>
+                  <th className="hide-sm">Giao</th>
+                  <th className="num">Tổng tiền</th>
+                  <th className="hide-sm" aria-hidden="true" />
+                </tr>
+              </thead>
+              <tbody>
+                {q.data.items.map((o) => {
+                  const giao = deliveryText(o.status);
+                  const cancelled = o.status.code === 'cancelled';
+                  return (
+                    <tr key={o.id} className={cancelled ? 'clickable muted-row' : 'clickable'} onClick={() => void nav(`/orders/${o.id}`)}>
+                      <td className="c-main">
+                        <Link to={`/orders/${o.id}`} className="ident">
+                          {o.name}
+                        </Link>
+                        <span className="sub hide-lg">Đặt {fmtDate(o.dateOrder)}</span>
+                      </td>
+                      <td className="hide-sm">{fmtDate(o.dateOrder)}</td>
+                      <td className="c-wide">
+                        <span className="progress-cell">
+                          <MiniTrack code={o.status.code} />
+                          <StatusPill status={o.status} />
+                        </span>
+                        {giao && <span className="sub">{giao}</span>}
+                      </td>
+                      <td className="hide-sm">
+                        {cancelled ? '—' : o.status.delivery?.date ? fmtDay(o.status.delivery.date) : fmtDate(o.commitmentDate)}
+                      </td>
+                      <td className="num c-end">
+                        <Money value={o.amountTotal} strong={!cancelled} />
+                      </td>
+                      <td className="hide-sm" style={{ width: 24, color: 'var(--muted)' }}>
+                        <Icon name="chevron" size={16} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <Pager page={page} limit={q.data.limit} total={q.data.total} noun="đơn" onPage={setPage} />
+          </>
+        )}
+      </section>
     </div>
   );
 }

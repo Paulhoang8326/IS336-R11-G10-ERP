@@ -49,78 +49,75 @@ export function CatalogPage() {
 
   return (
     <div className="page has-cartbar">
-      <header className="title-row">
-        <div>
-          <h1>Sản phẩm</h1>
-          <p className="subline">Giá theo bảng giá của bạn. Nhân viên kinh doanh duyệt đơn trước khi giao.</p>
-        </div>
-      </header>
-
       <div className="split">
-        <section className="panel" aria-labelledby="products-h">
-          <div className="panel-head toolbar">
-            <h2 id="products-h" className="sr-only">
-              Sản phẩm
-            </h2>
-            <label className="search">
-              <Icon name="search" size={18} />
-              <input
-                type="search"
-                placeholder="Tìm theo tên hoặc mã"
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setPage(1);
-                }}
-                aria-label="Tìm sản phẩm"
-              />
-            </label>
-            {res.data && (
-              <span className="muted num">
-                {res.data.total} sản phẩm{catName ? ` trong ${catName}` : ''}
-              </span>
-            )}
-          </div>
+        <div className="main">
+          <header className="title-row">
+            <div>
+              <h1>Sản phẩm</h1>
+              <p className="subline">Giá theo bảng giá của bạn. Mua đủ mốc số lượng thì giá tự giảm.</p>
+            </div>
+          </header>
+
+          <label className="search">
+            <Icon name="search" size={20} />
+            <span className="sr-only">Tìm sản phẩm</span>
+            <input
+              type="search"
+              placeholder="Tìm theo tên hoặc mã hàng"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
 
           {cats.data && (
-            <div className="chips" ref={chips} role="group" aria-label="Lọc theo danh mục">
+            <div className="chips scroll" ref={chips} role="group" aria-label="Lọc theo danh mục" style={{ margin: '16px 0 32px' }}>
               <button type="button" aria-pressed={!category} onClick={() => pick()}>
                 Tất cả
               </button>
               {cats.data.map((c) => (
                 <button key={c.id} type="button" aria-pressed={category === c.id} onClick={() => pick(c.id)}>
-                  {c.name}
+                  {c.name} <span className="n">{c.count}</span>
                 </button>
               ))}
             </div>
           )}
 
-          {res.isPending ? (
-            <Skeleton rows={8} />
-          ) : res.isError ? (
-            <ErrorBlock error={res.error} retry={() => void res.refetch()} />
-          ) : !res.data.items.length ? (
-            <Empty>{q ? `Không có sản phẩm nào khớp “${q}”.` : 'Danh mục này chưa có sản phẩm.'}</Empty>
-          ) : (
-            <>
-              <table className="table stack products-table">
-                <thead>
-                  <tr>
-                    <th>Sản phẩm</th>
-                    <th className="num">Giá</th>
-                    <th className="qty-col">Số lượng</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {res.data.items.map((p) => (
-                    <ProductRow key={p.id} product={p} />
-                  ))}
-                </tbody>
-              </table>
-              <Pager page={page} limit={res.data.limit} total={res.data.total} noun="sản phẩm" onPage={setPage} />
-            </>
-          )}
-        </section>
+          <section aria-labelledby="products-h">
+            <div className="section-head">
+              <h2 id="products-h">{catName ?? (q ? `Kết quả cho “${q}”` : 'Tất cả sản phẩm')}</h2>
+              {res.data && <span className="muted num">{res.data.total} sản phẩm</span>}
+            </div>
+
+            {res.isPending ? (
+              <Skeleton rows={8} />
+            ) : res.isError ? (
+              <ErrorBlock error={res.error} retry={() => void res.refetch()} />
+            ) : !res.data.items.length ? (
+              <Empty>{q ? `Không có sản phẩm nào khớp “${q}”.` : 'Danh mục này chưa có sản phẩm.'}</Empty>
+            ) : (
+              <>
+                <table className="table stack products-table">
+                  <thead>
+                    <tr>
+                      <th>Sản phẩm</th>
+                      <th className="num">Giá</th>
+                      <th className="qty-col">Số lượng</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {res.data.items.map((p) => (
+                      <ProductRow key={p.id} product={p} />
+                    ))}
+                  </tbody>
+                </table>
+                <Pager page={page} limit={res.data.limit} total={res.data.total} noun="sản phẩm" onPage={setPage} />
+              </>
+            )}
+          </section>
+        </div>
 
         <CartRail />
       </div>
@@ -137,7 +134,7 @@ function ProductRow({ product: p }: { product: Product }) {
     <tr className={inCart ? 'selected' : undefined}>
       <td className="c-top">
         <span className="product-cell">
-          <ProductThumb product={p} size={48} />
+          <ProductThumb product={p} size={52} />
           <span>
             <span className="ident-plain">{p.name}</span>
             <span className="sub">

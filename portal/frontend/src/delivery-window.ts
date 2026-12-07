@@ -22,3 +22,20 @@ export function useDeliveryWindow() {
   }, [now, cutoffAt, refetch]);
   return { window: q.data, now, isError: q.isError };
 }
+
+function hoursInTz(ms: number, tz: string): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(ms))
+      .map((x) => [x.type, x.value]),
+  );
+  return Number(p.hour) + Number(p.minute) / 60;
+}
+
+/** Phần ngày đã trôi tới giờ chốt (0–1); qua giờ chốt thì tính tới giờ chốt hôm sau. */
+export function cutoffProgress(w: DeliveryWindow, now: number): number {
+  const [ch, cm] = w.cutoff.split(':').map(Number);
+  const cut = ch + cm / 60;
+  const h = hoursInTz(now, w.timezone);
+  return w.beforeCutoff ? Math.min(1, h / cut) : Math.min(1, (h - cut) / 24);
+}

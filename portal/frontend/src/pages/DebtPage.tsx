@@ -25,16 +25,26 @@ export function DebtPage() {
     placeholderData: keepPreviousData,
   });
 
+  const d = sum.data;
   return (
     <div className="page">
       <header className="title-row">
         <div>
           <h1>Công nợ</h1>
-          <p className="subline">{sum.data ? finding(sum.data) : ' '}</p>
+          <p className="subline">{d ? (d.overdueCount ? `Tính đến ${fmtDay(d.asOf)}.` : finding(d)) : '\u00a0'}</p>
         </div>
       </header>
 
-      <section className="panel kpis" aria-label="Tóm tắt công nợ">
+      {d && d.overdueCount > 0 && (
+        <div className="alert" role="status">
+          <Icon name="alert" size={20} />
+          <p>
+            <strong>{finding(d)}</strong>
+          </p>
+        </div>
+      )}
+
+      <section className="card kpis" aria-label="Tóm tắt công nợ">
         {sum.isPending ? (
           <Skeleton rows={1} />
         ) : sum.isError ? (
@@ -43,7 +53,7 @@ export function DebtPage() {
           <>
             <div className="kpi lead">
               <span className="kpi-label">Còn nợ</span>
-              <span className={sum.data.totalDue ? 'kpi-value' : 'kpi-value zero'}>
+              <span className="kpi-value">
                 <Money value={sum.data.totalDue} strong />
               </span>
               <span className="kpi-sub">tính đến {fmtDay(sum.data.asOf)}</span>
@@ -66,7 +76,7 @@ export function DebtPage() {
                 {sum.data.oldestOverdueDays ? (
                   <>
                     {sum.data.oldestOverdueDays}
-                    <span className="unit"> ngày</span>
+                    <span className="unit" style={{ fontSize: 16 }}> ngày</span>
                   </>
                 ) : (
                   '—'
@@ -78,8 +88,8 @@ export function DebtPage() {
         )}
       </section>
 
-      <section className="panel" aria-labelledby="inv-h">
-        <div className="panel-head">
+      <section aria-labelledby="inv-h">
+        <div className="section-head">
           <h2 id="inv-h">Hóa đơn</h2>
           <div className="tabs" role="tablist" aria-label="Lọc hóa đơn">
             {(
@@ -119,7 +129,7 @@ export function DebtPage() {
                   <th>Hạn trả</th>
                   <th className="num hide-sm">Tổng</th>
                   <th className="num">Còn nợ</th>
-                  <th className="action-col">
+                  <th className="action-col" style={{ width: 96 }}>
                     <span className="sr-only">PDF</span>
                   </th>
                 </tr>
@@ -140,19 +150,19 @@ export function DebtPage() {
                       {i.daysOverdue > 0 ? (
                         <span className="sub negative">Quá hạn {i.daysOverdue} ngày</span>
                       ) : (
-                        <span className="sub">{i.paymentStateLabel}</span>
+                        <span className={i.amountDue ? 'sub' : 'sub positive'}>{i.paymentStateLabel}</span>
                       )}
                     </td>
                     <td className="num hide-sm">
                       <Money value={i.amountTotal} />
                     </td>
-                    <td className={i.amountDue ? 'num c-end' : 'num c-end zero'}>
+                    <td className={i.amountDue ? (i.daysOverdue > 0 ? 'num c-end negative' : 'num c-end') : 'num c-end zero'}>
                       <Money value={i.amountDue} strong={i.amountDue > 0} />
                     </td>
                     <td className="action-col c-right2">
-                      <a className="btn secondary icon-btn" href={`/api/invoices/${i.id}/pdf`} download aria-label={`Tải PDF ${i.number}`}>
+                      <a className="btn secondary" href={`/api/invoices/${i.id}/pdf`} download aria-label={`Tải PDF ${i.number}`}>
                         <Icon name="download" size={16} />
-                        <span className="hide-sm">PDF</span>
+                        PDF
                       </a>
                     </td>
                   </tr>

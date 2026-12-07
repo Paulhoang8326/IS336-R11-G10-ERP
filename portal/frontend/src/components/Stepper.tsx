@@ -9,6 +9,7 @@ export function Stepper({
   start = 1,
   label,
   addLabel = 'Thêm',
+  small,
   onChange,
 }: {
   value: number;
@@ -16,6 +17,8 @@ export function Stepper({
   label: string;
   /** Chữ trên nút khi chưa có trong giỏ, vd "Thêm 24". */
   addLabel?: string;
+  /** Bản nhỏ cho giỏ gọn bên phải. */
+  small?: boolean;
   onChange: (n: number) => void;
 }) {
   const [text, setText] = useState(String(value));
@@ -41,7 +44,7 @@ export function Stepper({
   };
 
   return (
-    <span className="stepper">
+    <span className={small ? 'stepper small' : 'stepper'}>
       <button type="button" onClick={() => onChange(Math.max(0, value - 1))} aria-label={`Bớt 1 ${label}`}>
         −
       </button>

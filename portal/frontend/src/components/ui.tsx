@@ -1,18 +1,19 @@
 import type { ReactNode } from 'react';
+import fullUrl from '../assets/logo-full.webp';
+import markUrl from '../assets/logo-mark.webp';
 import { ApiError } from '../api';
 import { fmtAmount, fmtDuration, fmtNumber, fmtUom, fmtWeekday } from '../format';
 import { STEPS, stepOf } from '../status';
+import { cutoffProgress } from '../delivery-window';
 import type { DeliveryWindow, OrderStatus, OrderStatusCode, Product } from '../types';
 
-/* ---------- Dấu hiệu Phan Lâm: hai thùng hàng xếp chồng ---------- */
-export function Mark({ size = 28 }: { size?: number }) {
-  return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect x="3" y="13" width="10" height="11" rx="1.5" />
-      <rect x="15" y="13" width="10" height="11" rx="1.5" />
-      <rect x="9" y="3" width="10" height="9" rx="1.5" />
-    </svg>
-  );
+/* ---------- Logo Phan Lâm: chữ PL có xe tải (thanh trên), bản đầy đủ có tên (trang đăng nhập) ---------- */
+export function Mark({ size = 34 }: { size?: number }) {
+  return <img className="logo-mark" src={markUrl} alt="" height={size} style={{ height: size }} />;
+}
+
+export function LogoFull() {
+  return <img className="logo-full" src={fullUrl} alt="Nhà phân phối Phan Lâm" width={220} />;
 }
 
 /* ---------- Icon nét 1.5px, 20px ---------- */
@@ -72,6 +73,16 @@ const paths: Record<string, ReactNode> = {
     <>
       <path d="M12.5 4.5 15.5 7.5 7.5 15.5H4.5V12.5z" />
       <path d="M11 6l3 3" />
+    </>
+  ),
+  trash: <path d="M3.5 5.5h13M8 9v5M12 9v5M5 5.5l.8 11h8.4l.8-11M7.5 5.5V3.5h5v2" />,
+  close: <path d="M5 5l10 10M15 5 5 15" />,
+  arrow: <path d="M4 10h12M11 5l5 5-5 5" />,
+  chevron: <path d="m8 5 5 5-5 5" />,
+  alert: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 6.5v4.5M10 13.5v.5" />
     </>
   ),
   repeat: (
@@ -176,49 +187,27 @@ export function MiniTrack({ code }: { code: OrderStatusCode }) {
   );
 }
 
-/* ---------- Giờ chốt đơn: thanh ngày 0–24h, vạch giờ chốt, chấm "bây giờ" ---------- */
-function hoursInTz(ms: number, tz: string): number {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(new Date(ms))
-      .map((x) => [x.type, x.value]),
-  );
-  return Number(p.hour) + Number(p.minute) / 60;
-}
-
-export function CutoffClock({ window: w, now, compact }: { window: DeliveryWindow | undefined; now: number; compact?: boolean }) {
+/* ---------- Giờ chốt đơn ---------- */
+/** Khối giờ chốt nhỏ trong khung gửi đơn. */
+export function CutoffMini({ window: w, now }: { window: DeliveryWindow | undefined; now: number }) {
   if (!w) {
     return (
-      <div className="cutoff">
-        <p className="cutoff-head">Ngày giao</p>
-        <p className="cutoff-day skeleton-text">&nbsp;</p>
+      <div className="cutoff-mini">
+        <span className="skeleton-text" />
       </div>
     );
   }
-  const [ch, cm] = w.cutoff.split(':').map(Number);
-  const cutPos = ((ch + cm / 60) / 24) * 100;
-  const nowPos = (hoursInTz(now, w.timezone) / 24) * 100;
   const left = new Date(w.cutoffAt).getTime() - now;
   return (
-    <div className={compact ? 'cutoff compact' : 'cutoff'}>
-      <p className="cutoff-head">{w.beforeCutoff ? `Đặt trước ${w.cutoff} hôm nay, giao` : `Đã qua ${w.cutoff}, đơn đặt bây giờ giao`}</p>
-      <p className="cutoff-day">{fmtWeekday(w.deliveryDate)}</p>
-      <div className="daybar" role="img" aria-label={`Giờ chốt ${w.cutoff}`}>
-        <span className="daybar-track" />
-        <span className={w.beforeCutoff ? 'daybar-fill' : 'daybar-fill past'} style={{ width: `${nowPos}%` }} />
-        <span className="daybar-cut" style={{ left: `${cutPos}%` }} />
-        <span className="daybar-now" style={{ left: `${nowPos}%` }} />
+    <div className="cutoff-mini">
+      <div className="row">
+        <strong>{w.beforeCutoff ? `Chốt ${w.cutoff} · còn ${fmtDuration(left)}` : `Đã qua ${w.cutoff}`}</strong>
+        <span>giao {fmtWeekday(w.deliveryDate)}</span>
       </div>
-      <div className="daybar-axis" aria-hidden="true">
-        <span>0h</span>
-        <span style={{ left: `${cutPos}%` }}>{w.cutoff}</span>
-        <span>24h</span>
+      <div className="bar" aria-hidden="true">
+        <i style={{ width: `${Math.round(cutoffProgress(w, now) * 100)}%` }} />
       </div>
-      <p className="cutoff-note">
-        {w.beforeCutoff
-          ? `Còn ${fmtDuration(left)} tới giờ chốt. Sau ${w.cutoff} đơn giao trễ thêm một ngày.`
-          : `Chốt tiếp theo ${w.cutoff} ngày mai, còn ${fmtDuration(left)}.`}
-      </p>
+      {!w.beforeCutoff && <p className="note">Chốt tiếp theo {w.cutoff} ngày mai, còn {fmtDuration(left)}.</p>}
     </div>
   );
 }
@@ -241,7 +230,7 @@ export function Skeleton({ rows = 5, className }: { rows?: number; className?: s
 export function FullPageLoading() {
   return (
     <div className="boot" role="status" aria-live="polite">
-      <Mark size={36} />
+      <Mark size={44} />
       <span className="sr-only">Đang tải…</span>
     </div>
   );

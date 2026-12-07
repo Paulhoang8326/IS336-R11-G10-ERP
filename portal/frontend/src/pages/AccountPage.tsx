@@ -51,25 +51,21 @@ export function AccountPage({ me }: { me: Me }) {
         </div>
       </header>
 
-      <section className="panel" aria-labelledby="acc-h">
-        <div className="panel-head">
-          <h2 id="acc-h">Thông tin</h2>
-        </div>
-        <dl className="kv kv-form">
-          <div>
-            <dt>Đăng nhập</dt>
-            <dd className="ellipsis">{me.login}</dd>
-          </div>
+      <section aria-labelledby="acc-h">
+        <h2 id="acc-h" className="section-head">
+          Cửa hàng
+        </h2>
+        <dl className="info-rows">
           <div>
             <dt>Khách hàng</dt>
             <dd>
-              {me.customer.name}
+              <strong>{me.customer.name}</strong>
               {me.customer.ref ? <span className="muted code"> · {me.customer.ref}</span> : null}
             </dd>
           </div>
           {me.customer.address && (
             <div>
-              <dt>Địa chỉ giao</dt>
+              <dt>Địa chỉ giao hàng</dt>
               <dd>{me.customer.address}</dd>
             </div>
           )}
@@ -77,14 +73,20 @@ export function AccountPage({ me }: { me: Me }) {
             <dt>Nhân viên kinh doanh</dt>
             <dd>{me.salesperson ?? 'Chưa phân công'}</dd>
           </div>
+          <div>
+            <dt>Email đăng nhập</dt>
+            <dd>{me.login}</dd>
+          </div>
         </dl>
-        <p className="muted small">Thông tin sai thì báo nhân viên kinh doanh để sửa trong hệ thống.</p>
+        <p className="muted small" style={{ marginTop: 10 }}>
+          Thông tin sai thì báo nhân viên kinh doanh để sửa trong hệ thống.
+        </p>
       </section>
 
-      <section className="panel" aria-labelledby="pw-h">
-        <div className="panel-head">
-          <h2 id="pw-h">Đổi mật khẩu</h2>
-        </div>
+      <section className="card" aria-labelledby="pw-h" style={{ marginTop: 40 }}>
+        <h2 id="pw-h" style={{ marginBottom: 16 }}>
+          Đổi mật khẩu
+        </h2>
         <form className="stack-form" onSubmit={submit}>
           <input type="text" autoComplete="username" value={me.login} readOnly hidden />
           <label className="field">
@@ -110,13 +112,16 @@ export function AccountPage({ me }: { me: Me }) {
             {change.isPending ? 'Đang đổi…' : 'Đổi mật khẩu'}
           </button>
         </form>
-        <p className="muted small">Quên mật khẩu hiện tại thì gọi nhân viên kinh doanh để được cấp lại.</p>
+        <p className="muted small" style={{ marginTop: 14 }}>Quên mật khẩu hiện tại thì gọi nhân viên kinh doanh để được cấp lại.</p>
       </section>
 
-      <button type="button" className="btn secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>
-        <Icon name="logout" size={16} />
-        Đăng xuất
-      </button>
+      <div className="title-row" style={{ marginTop: 32, paddingTop: 20, borderTop: '1px solid var(--border)', alignItems: 'center' }}>
+        <span className="muted">Dùng máy chung? Đăng xuất khi xong việc.</span>
+        <button type="button" className="btn secondary" onClick={() => logout.mutate()} disabled={logout.isPending}>
+          <Icon name="logout" size={16} />
+          {logout.isPending ? 'Đang đăng xuất…' : 'Đăng xuất'}
+        </button>
+      </div>
     </div>
   );
 }

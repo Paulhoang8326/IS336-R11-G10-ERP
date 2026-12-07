@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
 import { unitPrice, useCart } from '../cart-context';
 import { Stepper } from '../components/Stepper';
-import { CutoffClock, Empty, ErrorBlock, Money, ProductThumb, StockNote } from '../components/ui';
+import { CutoffMini, Empty, ErrorBlock, Icon, Money, ProductThumb, StockNote } from '../components/ui';
 import { useDeliveryWindow } from '../delivery-window';
 import { fmtUom, fmtWeekday } from '../format';
 import type { OrderDetail } from '../types';
@@ -45,9 +45,11 @@ export function CartPage() {
     return { ...l, price, amount: price * l.quantity };
   });
   const total = rows.reduce((s, r) => s + r.amount, 0);
+  const list = rows.reduce((s, r) => s + r.product.listPrice * r.quantity, 0);
+  const saved = Math.max(0, list - total);
 
   return (
-    <div className="page">
+    <div className="page has-cartbar">
       <header className="title-row">
         <div>
           <h1>{editing ? `Sửa đơn ${editing.name}` : 'Giỏ hàng'}</h1>
@@ -55,14 +57,14 @@ export function CartPage() {
             {editing
               ? 'Đổi số lượng, bỏ hoặc thêm hàng rồi lưu. Đơn vẫn chờ nhân viên kinh doanh duyệt.'
               : cart.count
-                ? `${cart.count} mặt hàng${w ? `, giao ${fmtWeekday(w.deliveryDate)} nếu gửi ${w.beforeCutoff ? `trước ${w.cutoff} hôm nay` : 'bây giờ'}` : ''}.`
+                ? `${cart.count} mặt hàng.${w ? ` Gửi ${w.beforeCutoff ? `trước ${w.cutoff} hôm nay` : 'bây giờ'} thì giao ${fmtWeekday(w.deliveryDate)}.` : ''}`
                 : 'Chưa có mặt hàng nào.'}
           </p>
         </div>
       </header>
 
       {editing && (
-        <div className="notice editing" role="status">
+        <div className="notice" role="status" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center', justifyContent: 'space-between' }}>
           <span>
             Đang sửa đơn <strong>{editing.name}</strong>. Thêm hàng ở trang Đặt nhanh hoặc Sản phẩm, hàng sẽ vào đơn này.
             {re?.editing && re.skipped ? ` ${re.skipped} mặt hàng không còn bán nên đã bỏ khỏi đơn.` : ''}
@@ -81,8 +83,8 @@ export function CartPage() {
       )}
 
       <div className="split">
-        <section className="panel" aria-labelledby="cart-lines-h">
-          <div className="panel-head">
+        <section className="main" aria-labelledby="cart-lines-h">
+          <div className="section-head">
             <h2 id="cart-lines-h">Mặt hàng</h2>
             <Link to="/" className="link">
               Thêm hàng
@@ -96,7 +98,7 @@ export function CartPage() {
                 </>
               ) : (
                 <>
-                  Giỏ hàng trống. <Link to="/catalog">Chọn sản phẩm</Link>
+                  Giỏ hàng trống. <Link to="/">Chọn hàng hay đặt</Link> hoặc <Link to="/catalog">tìm sản phẩm</Link>.
                 </>
               )}
             </Empty>
@@ -107,6 +109,9 @@ export function CartPage() {
                   <th>Sản phẩm</th>
                   <th className="qty-col">Số lượng</th>
                   <th className="num">Thành tiền</th>
+                  <th className="action-col">
+                    <span className="sr-only">Bỏ</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -114,23 +119,27 @@ export function CartPage() {
                   <tr key={r.product.id}>
                     <td className="c-top">
                       <span className="product-cell">
-                        <ProductThumb product={r.product} size={44} />
-                        <span className="ident-plain">{r.product.name}</span>
+                        <ProductThumb product={r.product} size={52} />
+                        <span>
+                          <span className="ident-plain">{r.product.name}</span>
+                          <span className="sub">
+                            <Money value={r.price} />/{fmtUom(r.product.uom)}
+                            {r.product.code ? <span className="code"> · {r.product.code}</span> : null}
+                          </span>
+                          <StockNote product={r.product} want={r.quantity} />
+                        </span>
                       </span>
-                      <span className="sub">
-                        <Money value={r.price} />/{fmtUom(r.product.uom)}
-                        {r.product.code ? <span className="code"> · {r.product.code}</span> : null}
-                      </span>
-                      <StockNote product={r.product} want={r.quantity} />
-                      <button type="button" className="btn text remove" onClick={() => cart.remove(r.product.id)}>
-                        Bỏ khỏi giỏ
-                      </button>
                     </td>
-                    <td className="qty-col c-left2">
+                    <td className="qty-col c-stepper">
                       <Stepper value={r.quantity} label={r.product.name} onChange={(n) => cart.set(r.product, n)} />
                     </td>
-                    <td className="num c-right2">
-                      <Money value={r.amount} />
+                    <td className="num c-amount">
+                      <Money value={r.amount} strong />
+                    </td>
+                    <td className="action-col c-remove">
+                      <button type="button" className="icon-btn" aria-label={`Bỏ ${r.product.name} khỏi giỏ`} onClick={() => cart.remove(r.product.id)}>
+                        <Icon name="trash" size={18} />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -140,34 +149,46 @@ export function CartPage() {
         </section>
 
         <aside className="rail">
-          <section className="panel" aria-labelledby="send-h">
-            <div className="panel-head">
-              <h2 id="send-h">{editing ? 'Lưu thay đổi' : 'Gửi đơn'}</h2>
+          <section id="send" className="card" aria-labelledby="send-h" style={{ display: 'grid', gap: 18, scrollMarginTop: 80 }}>
+            <h2 id="send-h">{editing ? 'Lưu thay đổi' : 'Gửi đơn'}</h2>
+            {saved > 0 && (
+              <dl className="kv">
+                <div>
+                  <dt>Theo giá niêm yết</dt>
+                  <dd>
+                    <Money value={list} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Giảm theo mốc số lượng</dt>
+                  <dd className="positive">
+                    − <Money value={saved} />
+                  </dd>
+                </div>
+              </dl>
+            )}
+            <div className="total-box">
+              <span className="label">
+                Tạm tính<small>chưa gồm thuế</small>
+              </span>
+              <Money value={total} strong />
             </div>
-            <dl className="kv">
-              <div className="kv-total">
-                <dt>Tạm tính, chưa thuế</dt>
-                <dd>
-                  <Money value={total} strong />
-                </dd>
-              </div>
-            </dl>
-            <p className="muted small">Giá tạm tính theo bảng giá hiện hành. Giá chính thức do nhân viên kinh doanh xác nhận khi duyệt.</p>
-            <CutoffClock window={w} now={now} compact />
+            <p className="muted small">Nhân viên kinh doanh xác nhận giá chính thức khi duyệt đơn.</p>
+            <CutoffMini window={w} now={now} />
             <label className="field">
               <span>{editing ? 'Ghi chú thêm cho NVKD' : 'Ghi chú cho đơn'}</span>
               <textarea
                 maxLength={1000}
                 rows={3}
                 value={note}
-                placeholder="Ví dụ: giao trước 9 giờ, gọi bếp trưởng khi tới"
+                placeholder="Giao trước 9 giờ, gọi bếp trưởng khi tới"
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
             {submit.isError && <ErrorBlock error={submit.error} />}
             <button
               type="button"
-              className="btn primary block"
+              className="btn primary big block"
               onClick={() => submit.mutate()}
               disabled={submit.isPending || !cart.count}
             >
@@ -176,6 +197,19 @@ export function CartPage() {
           </section>
         </aside>
       </div>
+
+      {cart.count > 0 && (
+        <a href="#send" className="cartbar">
+          <span>
+            <span className="meta">{cart.count} mặt hàng · tạm tính</span>
+            <Money value={total} strong />
+          </span>
+          <span className="go">
+            {editing ? 'Lưu đơn' : 'Gửi đơn'}
+            <Icon name="arrow" size={16} />
+          </span>
+        </a>
+      )}
     </div>
   );
 }
