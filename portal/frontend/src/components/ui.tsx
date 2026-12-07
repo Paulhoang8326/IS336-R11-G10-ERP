@@ -5,6 +5,7 @@ import { ApiError } from '../api';
 import { fmtAmount, fmtDuration, fmtNumber, fmtUom, fmtWeekday } from '../format';
 import { STEPS, stepOf } from '../status';
 import { cutoffProgress } from '../delivery-window';
+import { specsOf, splitName } from '../product-name';
 import type { DeliveryWindow, OrderStatus, OrderStatusCode, Product } from '../types';
 
 /* ---------- Logo Phan Lâm: chữ PL có xe tải (thanh trên), bản đầy đủ có tên (trang đăng nhập) ---------- */
@@ -118,8 +119,36 @@ export function ProductThumb({ product, size = 48 }: { product: Product; size?: 
   const tint = TINTS[(product.category?.id ?? 0) % TINTS.length];
   return (
     <span className="thumb thumb-empty" style={{ ...style, background: tint, fontSize: Math.round(size * 0.32) }} aria-hidden="true">
-      {initials(product.name)}
+      {initials(splitName(product.name).title)}
     </span>
+  );
+}
+
+/**
+ * Tên hàng đã tách quy cách: tên in đậm, dung tích, lốc và số mỗi thùng thành nhãn riêng bên dưới. inline: thông số
+ * thành một dòng chữ nhỏ (giỏ thu gọn). Tên gốc đầy đủ nằm trong title khi rê chuột.
+ */
+export function ProductName({ name, inline = false, className = 'ident-plain' }: { name: string; inline?: boolean; className?: string }) {
+  const p = splitName(name);
+  const specs = specsOf(p);
+  return (
+    <>
+      <span className={className} title={name}>
+        {p.title}
+      </span>
+      {specs.length > 0 &&
+        (inline ? (
+          <span className="specs-inline">{specs.join(' · ')}</span>
+        ) : (
+          <span className="specs" aria-label={`Quy cách: ${specs.join(', ')}`}>
+            {specs.map((s, i) => (
+              <span key={s} className={i === 0 && p.size ? 'spec size' : 'spec'}>
+                {s}
+              </span>
+            ))}
+          </span>
+        ))}
+    </>
   );
 }
 

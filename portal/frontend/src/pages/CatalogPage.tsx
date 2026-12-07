@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { api, qs } from '../api';
 import { unitPrice, useCart } from '../cart-context';
 import { CartBar, CartRail } from '../components/CartRail';
-import { Empty, ErrorBlock, Icon, Money, Pager, ProductThumb, Skeleton, StockNote } from '../components/ui';
+import { Empty, ErrorBlock, Icon, Money, Pager, ProductName, ProductThumb, Skeleton, StockNote } from '../components/ui';
 import { Stepper } from '../components/Stepper';
 import { fmtNumber, fmtUom } from '../format';
 import type { Category, Page, Product } from '../types';
@@ -39,7 +39,7 @@ export function CatalogPage() {
   useEffect(() => {
     const el = chips.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     const box = chips.current;
-    if (el && box) box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2;
+    if (el && box) box.scrollLeft = Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2);
   }, [category, cats.data]);
 
   const pick = (id?: number) => {
@@ -99,20 +99,11 @@ export function CatalogPage() {
               <Empty>{q ? `Không có sản phẩm nào khớp “${q}”.` : 'Danh mục này chưa có sản phẩm.'}</Empty>
             ) : (
               <>
-                <table className="table stack products-table">
-                  <thead>
-                    <tr>
-                      <th>Sản phẩm</th>
-                      <th className="num">Giá</th>
-                      <th className="qty-col">Số lượng</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {res.data.items.map((p) => (
-                      <ProductRow key={p.id} product={p} />
-                    ))}
-                  </tbody>
-                </table>
+                <ul className="pgrid">
+                  {res.data.items.map((p) => (
+                    <ProductCard key={p.id} product={p} />
+                  ))}
+                </ul>
                 <Pager page={page} limit={res.data.limit} total={res.data.total} noun="sản phẩm" onPage={setPage} />
               </>
             )}
@@ -126,39 +117,39 @@ export function CatalogPage() {
   );
 }
 
-function ProductRow({ product: p }: { product: Product }) {
+function ProductCard({ product: p }: { product: Product }) {
   const cart = useCart();
   const inCart = cart.lines.find((l) => l.product.id === p.id)?.quantity ?? 0;
   const price = unitPrice(p, inCart || 1);
   return (
-    <tr className={inCart ? 'selected' : undefined}>
-      <td className="c-top">
-        <span className="product-cell">
-          <ProductThumb product={p} size={52} />
-          <span>
-            <span className="ident-plain">{p.name}</span>
-            <span className="sub">
-              {p.category?.name}
-              {p.code && <span className="code"> · {p.code}</span>}
+    <li className={inCart ? 'pcard selected' : 'pcard'}>
+      <ProductThumb product={p} size={56} />
+      <span style={{ minWidth: 0 }}>
+        <ProductName name={p.name} />
+        <span className="sub">
+          {p.category?.name}
+          {p.code && <span className="code"> · {p.code}</span>}
+        </span>
+        <StockNote product={p} want={inCart} />
+      </span>
+      <div className="pcard-foot">
+        <span>
+          <span className="price">
+            <Money value={price} />
+            <span className="unit">/{fmtUom(p.uom)}</span>
+          </span>
+          {p.tiers.length > 0 && (
+            <span className="tiers">
+              {p.tiers.map((t) => (
+                <span key={t.minQuantity} className={inCart >= t.minQuantity ? 'tier-chip reached' : 'tier-chip'}>
+                  từ {fmtNumber(t.minQuantity)}: {fmtNumber(t.price)} ₫
+                </span>
+              ))}
             </span>
-            <StockNote product={p} want={inCart} />
-          </span>
+          )}
         </span>
-      </td>
-      <td className="num c-left2">
-        <span className="price">
-          <Money value={price} />
-          <span className="unit">/{fmtUom(p.uom)}</span>
-        </span>
-        {p.tiers.map((t) => (
-          <span key={t.minQuantity} className={`sub tier ${inCart >= t.minQuantity ? 'reached' : ''}`}>
-            từ {fmtNumber(t.minQuantity)}: {fmtNumber(t.price)} ₫
-          </span>
-        ))}
-      </td>
-      <td className="qty-col c-right2">
         <Stepper value={inCart} start={p.tiers[0]?.minQuantity ?? 1} label={p.name} onChange={(n) => cart.set(p, n)} />
-      </td>
-    </tr>
+      </div>
+    </li>
   );
 }

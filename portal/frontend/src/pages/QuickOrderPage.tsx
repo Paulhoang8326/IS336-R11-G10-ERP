@@ -4,7 +4,7 @@ import { api, qs } from '../api';
 import { unitPrice, useCart } from '../cart-context';
 import { CartBar, CartRail } from '../components/CartRail';
 import { Stepper } from '../components/Stepper';
-import { Empty, ErrorBlock, Icon, Money, ProductThumb, Skeleton, StatusPill, StockNote } from '../components/ui';
+import { Empty, ErrorBlock, Icon, Money, ProductName, ProductThumb, Skeleton, StatusPill, StockNote } from '../components/ui';
 import { fmtDate, fmtNumber, fmtUom } from '../format';
 import { useReorder } from '../reorder';
 import { useMe } from '../session';
@@ -157,7 +157,7 @@ function FrequentRow({ f }: { f: FrequentProduct }) {
         <span className="product-cell">
           <ProductThumb product={p} size={48} />
           <span>
-            <span className="ident-plain">{p.name}</span>
+            <ProductName name={p.name} />
             <span className="sub">
               {p.code && <span className="code">{p.code} · </span>}
               lần trước {fmtNumber(f.lastQuantity)} {unit}

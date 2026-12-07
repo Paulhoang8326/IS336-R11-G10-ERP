@@ -4,7 +4,7 @@ import { type CartLine, unitPrice, useCart, useCartTotal, useOpenCartDrawer } fr
 import { useDeliveryWindow } from '../delivery-window';
 import { fmtDuration, fmtNumber, fmtUom, fmtWeekday } from '../format';
 import { Stepper } from './Stepper';
-import { Empty, Icon, Money, ProductThumb } from './ui';
+import { Empty, Icon, Money, ProductName, ProductThumb } from './ui';
 
 /** Tổng theo giá niêm yết, tổng theo bậc giá sỉ và tổng số đơn vị của giỏ. */
 function useCartSums() {
@@ -50,9 +50,7 @@ export function CartRail() {
           <ul className="mini-lines">
             {cart.lines.map((l) => (
               <li key={l.product.id}>
-                <span className="name ellipsis" title={l.product.name}>
-                  {l.product.name}
-                </span>
+                <ProductName name={l.product.name} className="name ellipsis" inline />
                 <span className="row">
                   <Stepper small value={l.quantity} label={l.product.name} onChange={(n) => cart.set(l.product, n)} />
                   <Money value={unitPrice(l.product, l.quantity) * l.quantity} strong />
@@ -169,7 +167,7 @@ export function CartDrawer({ onClose }: { onClose: () => void }) {
                   <div className="drawer-line">
                     <ProductThumb product={l.product} size={52} />
                     <span className="info">
-                      <span className="ident-plain">{l.product.name}</span>
+                      <ProductName name={l.product.name} />
                       <span className="sub price">
                         {l.product.code && <span className="code">{l.product.code} · </span>}
                         {price < l.product.listPrice && (

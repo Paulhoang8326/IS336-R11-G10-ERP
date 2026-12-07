@@ -169,7 +169,7 @@ textarea {
 .topbar-in,
 .band-in,
 .canvas {
-  max-width: 1264px;
+  max-width: 1504px;
   margin: 0 auto;
   padding-left: 32px;
   padding-right: 32px;
@@ -683,9 +683,8 @@ h2 {
 .table tr.muted-row td {
   color: var(--muted);
 }
-.table tr.selected td:first-child {
-  box-shadow: inset 3px 0 0 var(--primary);
-  padding-left: 12px;
+.table tr.selected td {
+  background: #fdfafc;
 }
 .ident {
   font-family: var(--mono);
@@ -698,6 +697,40 @@ h2 {
 .ident-plain {
   display: block;
   font-weight: 600;
+}
+/* Quy cách tách từ tên hàng: dung tích, lốc, số mỗi thùng. */
+.specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.spec {
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.spec.size {
+  border-color: var(--control);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+.specs-inline {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.specs + .sub {
+  margin-top: 4px;
 }
 .sub {
   display: block;
@@ -1184,6 +1217,7 @@ h2 {
   color: var(--negative);
 }
 .chips {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1235,6 +1269,69 @@ h2 {
 }
 .chips.scroll::-webkit-scrollbar {
   display: none;
+}
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.pcard {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 12px 14px;
+  align-content: space-between;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  transition: border-color 0.15s;
+}
+.pcard:hover {
+  border-color: var(--control);
+}
+.pcard.selected {
+  border-color: var(--primary);
+  background: #fdfafc;
+}
+.pcard .ident-plain {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 21px;
+}
+.pcard-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.pcard-foot .price {
+  font-size: 17px;
+}
+.pcard-foot .tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.tier-chip {
+  padding: 1px 8px;
+  border-radius: var(--pill);
+  background: var(--hover);
+  color: var(--primary-ink);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.tier-chip.reached {
+  background: var(--primary);
+  color: #fff;
 }
 .reorders li {
   display: flex;

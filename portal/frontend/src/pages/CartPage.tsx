@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api';
 import { unitPrice, useCart } from '../cart-context';
 import { Stepper } from '../components/Stepper';
-import { CutoffMini, Empty, ErrorBlock, Icon, Money, ProductThumb, StockNote } from '../components/ui';
+import { CutoffMini, Empty, ErrorBlock, Icon, Money, ProductName, ProductThumb, StockNote } from '../components/ui';
 import { useDeliveryWindow } from '../delivery-window';
 import { fmtUom, fmtWeekday } from '../format';
 import type { OrderDetail } from '../types';
@@ -121,7 +121,7 @@ export function CartPage() {
                       <span className="product-cell">
                         <ProductThumb product={r.product} size={52} />
                         <span>
-                          <span className="ident-plain">{r.product.name}</span>
+                          <ProductName name={r.product.name} />
                           <span className="sub">
                             <Money value={r.price} />/{fmtUom(r.product.uom)}
                             {r.product.code ? <span className="code"> · {r.product.code}</span> : null}

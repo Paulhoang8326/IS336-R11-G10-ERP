@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useParams } from 'react-router';
 import { api } from '../api';
-import { ErrorBlock, Icon, Money, Skeleton, StatusPill } from '../components/ui';
+import { ErrorBlock, Icon, Money, ProductName, Skeleton, StatusPill } from '../components/ui';
 import { useCancelOrder, useEditOrder, useReorder } from '../reorder';
 import { fmtDate, fmtDateTime, fmtDay, fmtNumber, fmtUom, monthsLeft, splitCode } from '../format';
 import { STEPS, stepOf } from '../status';
@@ -200,7 +200,7 @@ function Detail({ o, justPlaced, justEdited }: { o: OrderDetail; justPlaced: boo
               return (
                 <tr key={l.id}>
                   <td className="c-top">
-                    <span className="ident-plain">{name}</span>
+                    <ProductName name={name} />
                     {code && <span className="sub code">{code}</span>}
                     {l.lots.length > 0 && (
                       <ul className="lots">
