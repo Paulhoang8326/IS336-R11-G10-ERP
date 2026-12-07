@@ -348,7 +348,7 @@ def tim_thue(od):
     return thue
 
 
-def nap_san_pham(od, tk, san_pham, ncc_ids, digits_kg):
+def nap_san_pham(od, tk, san_pham, ncc_ids, digits_kg, lead_time):
     print("Sản phẩm")
     goc = od.search_read("ir.model.data", [("module", "=", "product"), ("name", "=", "product_category_all")],
                          ["res_id"])
@@ -422,10 +422,53 @@ def nap_san_pham(od, tk, san_pham, ncc_ids, digits_kg):
         k = (ncc_ids[r["ma_ncc"]], sp[r["ma_sp"]]["tmpl"])
         muc_tieu[k] = {"partner_id": k[0], "product_tmpl_id": k[1], "price": so(r["gia_nhap"], True) or 0,
                        "min_qty": 0}
+        # Delivery Lead Time của NCC: Odoo cộng vào ngày dự kiến nhận và vào khoảng dự báo của quy tắc tồn.
+        if lead_time.get(r["ma_ncc"]):
+            muc_tieu[k]["delay"] = lead_time[r["ma_ncc"]]
+        else:
+            tk.bao(f"nha_cung_cap.csv: {r['ma_ncc']} chưa có lead_time_ngay, giữ Delivery Lead Time của Odoo",
+                   ("lead", r["ma_ncc"]))
     dong_bo(od, tk, "Giá nhập NCC", "product.supplierinfo", muc_tieu,
             [("product_tmpl_id", "in", [x["tmpl"] for x in sp.values()])],
             lambda r: (r["partner_id"][0], r["product_tmpl_id"][0] if r["product_tmpl_id"] else False))
     return sp
+
+
+def nap_quy_tac_ton(od, tk, quy_tac, sp, kho_id, ton):
+    """Quy tắc tồn Min/Max (stock.warehouse.orderpoint) của reorder_rules.csv tại PL/Stock, trigger Manual: Odoo
+    không tự đặt hàng, NV mua hàng xem gợi ý ở Inventory > Operations > Replenishment rồi bấm Order.
+    Lead time trong file phải bằng Delivery Lead Time của giá nhập NCC; sản phẩm phải có route Buy."""
+    print("Quy tắc tồn Min/Max")
+    buy = od.search_read("ir.model.data", [("module", "=", "purchase_stock"), ("name", "=", "route_warehouse0_buy")],
+                         ["res_id"])
+    if not buy:
+        tk.bao("không có route Buy (purchase_stock chưa cài?), bỏ qua reorder_rules.csv")
+        return {}
+    buy = buy[0]["res_id"]
+    muc_tieu = {}
+    for r in quy_tac:
+        x = sp.get(r["ma_sp"])
+        if not x:
+            tk.bao(f"reorder_rules.csv: không có sản phẩm {r['ma_sp']}, bỏ qua", ("rr", r["ma_sp"]))
+            continue
+        tmpl = od("product.template", "read", [x["tmpl"]], fields=["route_ids", "seller_ids"])[0]
+        if buy not in tmpl["route_ids"]:
+            tk.bao(f"{r['ma_sp']}: sản phẩm chưa có route Buy, quy tắc tồn không tạo được RFQ")
+        ncc = od("product.supplierinfo", "read", tmpl["seller_ids"], fields=["partner_id", "delay"])
+        delay = {n["delay"] for n in ncc}
+        if not ncc:
+            tk.bao(f"{r['ma_sp']}: không có giá nhập NCC (seller_ids), quy tắc tồn không tạo được RFQ")
+        elif delay != {so(r["lead_time_ngay"], True)}:
+            tk.bao(f"reorder_rules.csv: {r['ma_sp']} lead time {r['lead_time_ngay']} khác Delivery Lead Time "
+                   f"{sorted(delay)} của giá nhập NCC: chạy lại gen_seed.py")
+        muc_tieu[x["id"]] = {
+            "product_id": x["id"], "warehouse_id": kho_id, "location_id": ton, "route_id": buy,
+            "trigger": "manual", "product_min_qty": so(r["min"]) or 0, "product_max_qty": so(r["max"]) or 0,
+            "qty_multiple": so(r["boi_so"]) or 1,
+        }
+    return dong_bo(od, tk, "Quy tắc tồn", "stock.warehouse.orderpoint", muc_tieu,
+                   [("product_id", "in", list(muc_tieu)), ("location_id", "=", ton)],
+                   lambda r: r["product_id"][0])
 
 
 def nap_bang_gia(od, tk, bang_gia, ds_nhom, sp):
@@ -599,7 +642,8 @@ def main():
     args = p.parse_args()
 
     du_lieu = {}
-    for ten in ["kho", "vi_tri", "nha_cung_cap", "san_pham", "ton_kho", "bang_gia", "khach_hang", "xe"] + (
+    for ten in ["kho", "vi_tri", "nha_cung_cap", "san_pham", "ton_kho", "reorder_rules", "bang_gia", "khach_hang",
+                "xe"] + (
             ["don_ban"] if args.orders else []):
         path = args.dir / f"{ten}.csv"
         if not path.exists():
@@ -616,9 +660,11 @@ def main():
     han_tt = nap_han_thanh_toan(od, tk, {so(r["han_thanh_toan_ngay"], True) or 0
                                          for r in du_lieu["nha_cung_cap"] + du_lieu["khach_hang"]})
     ncc_ids = nap_nha_cung_cap(od, tk, du_lieu["nha_cung_cap"], han_tt)
-    sp = nap_san_pham(od, tk, du_lieu["san_pham"], ncc_ids, digits_kg)
+    lead_time = {r["ma_ncc"]: so(r.get("lead_time_ngay"), True) for r in du_lieu["nha_cung_cap"]}
+    sp = nap_san_pham(od, tk, du_lieu["san_pham"], ncc_ids, digits_kg, lead_time)
     nap_chien_luoc_kho(od, tk, ton, du_lieu["vi_tri"], du_lieu["san_pham"], sp, vi_tri_ids)
     nap_ton_kho(od, tk, du_lieu["ton_kho"], vi_tri_ids, sp)
+    nap_quy_tac_ton(od, tk, du_lieu["reorder_rules"], sp, kho_id, ton)
     ds_nhom = list(dict.fromkeys([r["nhom_khach"] for r in du_lieu["khach_hang"]] +
                                  [r["nhom_khach"] for r in du_lieu["bang_gia"]]))
     bang_gia_ids = nap_bang_gia(od, tk, du_lieu["bang_gia"], ds_nhom, sp)

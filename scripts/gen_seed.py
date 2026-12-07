@@ -89,6 +89,21 @@ THUNG_LO_THEM = (1, 3)
 NCC_3_LO = "NCC02"
 THANG_3_LO = (7, 11, 17)
 
+# Quy tắc tồn Min/Max (reorder_rules.csv) cho nhóm A: mã bán chạy nhất tính theo số thùng bán trong ngày mốc,
+# lấy MA_A_MOI_NCC mã đầu của mỗi nhãn rồi thêm các mã bán chạy tiếp theo cho đủ SO_MA_A. Bán TB/ngày giả định
+# bằng lượng bán trong ngày mốc làm tròn lên thùng. Lead time là lead_time_ngay của nhà cung cấp (seed_import.py
+# ghi vào Delivery Lead Time của giá nhập NCC). Min = bán/ngày × (lead time + NGAY_AN_TOAN),
+# Max = Min + bán/ngày × NGAY_GIUA_HAI_LAN_DAT, bội số = số đơn vị mỗi thùng.
+# Tồn đầu kỳ của các mã này được bù vào lô mới nhất cho đủ Min (xem bu_ton_kho).
+SO_MA_A = 15
+MA_A_MOI_NCC = 2
+NGAY_AN_TOAN = 2
+NGAY_GIUA_HAI_LAN_DAT = 7
+# Nối với FEFO: hàng nhập về còn ít nhất CON_HAN_KHI_NHAN hạn dùng (như lô mới nhất của seed). Max phải bán hết
+# trước khi lô đó xuống dưới mức hạn dùng cao nhất của khách, tức Max / bán mỗi ngày
+# <= (CON_HAN_KHI_NHAN - mức cao nhất) × hạn dùng (ngày).
+CON_HAN_KHI_NHAN = 0.70
+
 TEN_RIENG = ["An Khang", "Bảo Trân", "Bích Ngọc", "Bình An", "Diễm My", "Đại Lợi", "Gia Huy", "Hiệp Thành",
              "Hòa Bình", "Hoàng Long", "Hồng Nhung", "Hồng Phúc", "Hữu Nghĩa", "Khánh Vy", "Kim Cúc",
              "Kim Ngân", "Kim Phượng", "Mai Lan", "Minh Châu", "Minh Tâm", "Mỹ Linh", "Ngọc Ánh", "Ngọc Hân",
@@ -515,6 +530,46 @@ def sinh_ton_kho(san_pham, don, o_cua_sp, ngay, rng):
     return rows
 
 
+def sinh_quy_tac_ton(san_pham, ncc, don):
+    """Nhóm A và Min/Max của từng mã, theo các hằng số ở đầu file."""
+    ban = Counter({m: sum(c.values()) for m, c in can_theo_muc(don).items()})
+    ncc_theo_ma = {r["ma_ncc"]: r for r in ncc}
+    thieu = [m for m, r in ncc_theo_ma.items() if not so(r.get("lead_time_ngay"), nguyen=True)]
+    if thieu:
+        sys.exit(f"nha_cung_cap.csv: thiếu lead_time_ngay của {thieu}")
+    theo_thung = sorted((sp for sp in san_pham if ban[sp["ma_sp"]]),
+                        key=lambda sp: (-ban[sp["ma_sp"]] / so_dvt(sp), sp["ma_sp"]))
+    chon = []
+    for m in sorted(ncc_theo_ma):
+        chon += [sp for sp in theo_thung if sp["ma_ncc"] == m][:MA_A_MOI_NCC]
+    chon += [sp for sp in theo_thung if sp not in chon][:SO_MA_A - len(chon)]
+    rows = []
+    for sp in sorted(chon, key=lambda sp: sp["ma_sp"]):
+        n = so_dvt(sp)
+        ngay_ban = math.ceil(ban[sp["ma_sp"]] / n) * n
+        lead = so(ncc_theo_ma[sp["ma_ncc"]]["lead_time_ngay"], nguyen=True)
+        muc_min = ngay_ban * (lead + NGAY_AN_TOAN)
+        rows.append(dict(ma_sp=sp["ma_sp"], ten_sp=sp["ten"], ma_ncc=sp["ma_ncc"],
+                         ten_ncc=ncc_theo_ma[sp["ma_ncc"]]["ten"], ban_tb_ngay=ngay_ban, lead_time_ngay=lead,
+                         min=muc_min, max=muc_min + ngay_ban * NGAY_GIUA_HAI_LAN_DAT, boi_so=n))
+    return rows
+
+
+def bu_ton_kho(ton_kho, quy_tac):
+    """Mã có quy tắc tồn mà tổng tồn đầu kỳ dưới Min: thêm thùng vào lô mới nhất (dòng cuối của mã trong
+    ton_kho, lô thường còn nhiều hạn dùng nhất) cho đủ Min. Không dùng số ngẫu nhiên, các file khác không đổi.
+    Trả về danh sách (mã, lô, tồn trước, số thêm)."""
+    da_bu = []
+    for q in quy_tac:
+        dong = [r for r in ton_kho if r["ma_sp"] == q["ma_sp"]]
+        tong = sum(r["so_luong"] for r in dong)
+        if tong < q["min"]:
+            them = math.ceil((q["min"] - tong) / q["boi_so"]) * q["boi_so"]
+            dong[-1]["so_luong"] += them
+            da_bu.append((q["ma_sp"], dong[-1]["so_lo"], tong, them))
+    return da_bu
+
+
 def doc_nhom(gia_tri, thong_so):
     m = re.fullmatch(r"\s*(.+?)\.(\w+)\s*=\s*(.+?)\s*", gia_tri)
     if not m or m.group(1) not in thong_so or m.group(2) not in thong_so[m.group(1)]:
@@ -580,6 +635,8 @@ def main():
     don = sinh_don_ban(khach, san_pham, xe, thong_so, args, rng)
     vi_tri, o_cua_sp = sinh_vi_tri(ncc, san_pham)
     ton_kho = sinh_ton_kho(san_pham, don, o_cua_sp, args.ngay_moc, rng)
+    quy_tac = sinh_quy_tac_ton(san_pham, ncc, don)
+    da_bu = bu_ton_kho(ton_kho, quy_tac)
 
     args.out.mkdir(parents=True, exist_ok=True)
     ghi_csv(args.out / "san_pham.csv", cot_sp, san_pham)
@@ -599,8 +656,11 @@ def main():
             [dict(so_don=d["so_don"], ngay=args.ngay_moc.isoformat(), ma_kh=d["kh"]["ma_kh"], ma_sp=x["sp"]["ma_sp"],
                   so_luong=x["so_luong"], dvt=x["dvt"])
              for d in don for x in d["dong"]])
+    ghi_csv(args.out / "reorder_rules.csv", ["ma_sp", "ten_sp", "ma_ncc", "ten_ncc", "ban_tb_ngay",
+                                             "lead_time_ngay", "min", "max", "boi_so"], quy_tac)
 
     in_tom_tat(args, ncc, san_pham, khach, bang_gia, don, vi_tri, ton_kho, xe)
+    in_quy_tac(quy_tac, da_bu, ton_kho, san_pham, max(ts["hsd"][0] for ts in thong_so.values()))
 
 
 def in_tom_tat(args, ncc, san_pham, khach, bang_gia, don, vi_tri, ton_kho, xe):
@@ -608,7 +668,7 @@ def in_tom_tat(args, ncc, san_pham, khach, bang_gia, don, vi_tri, ton_kho, xe):
     day_cua_ncc = {r["ma_ncc"]: r["ma_vi_tri"] for r in vi_tri if not r["ma_cha"]}
     o = [r for r in vi_tri if r["ma_cha"]]
     so_o = Counter(r["ma_ncc"] for r in o)
-    print(f"Đã ghi 9 file vào {args.out} (seed={args.seed}, ngày mốc {args.ngay_moc.isoformat()})")
+    print(f"Đã ghi 10 file vào {args.out} (seed={args.seed}, ngày mốc {args.ngay_moc.isoformat()})")
     print(f"\n{KHO['ten']} ({KHO['ma_kho']}), {KHO['dia_chi']}, {KHO['thanh_pho']}: "
           f"{len(day_cua_ncc)} dãy kệ, {len(o)} ô, {len(xe)} xe " + ", ".join(f"{t:,} kg" for t in xe))
     dem_ncc = Counter(sp["ma_ncc"] for sp in san_pham)
@@ -688,6 +748,23 @@ def in_tom_tat(args, ncc, san_pham, khach, bang_gia, don, vi_tri, ton_kho, xe):
           f"số lô không trùng {'LỖI' if lo_trung else 'OK'}; "
           f"NSX không sau ngày mốc {'LỖI' if nsx_sau_moc else 'OK'}; "
           f"hạn dùng - NSX không vượt hạn dùng của mã {'LỖI' if qua_han_dung else 'OK'}")
+
+
+def in_quy_tac(quy_tac, da_bu, ton_kho, san_pham, muc_cao):
+    print(f"\nQuy tắc tồn Min/Max: {len(quy_tac)} mã nhóm A, "
+          + ", ".join(f"{m} {c}" for m, c in sorted(Counter(q["ma_ncc"] for q in quy_tac).items())))
+    for ma, lo, truoc, them in da_bu:
+        print(f"  Bù tồn {ma} lô {lo}: {truoc} + {them} = {truoc + them}")
+    tong = Counter()
+    for r in ton_kho:
+        tong[r["ma_sp"]] += r["so_luong"]
+    duoi_min = [q["ma_sp"] for q in quy_tac if tong[q["ma_sp"]] < q["min"]]
+    han = {sp["ma_sp"]: (so(sp["han_dung_thang"], nguyen=True) or 0) * 30 for sp in san_pham}
+    qua_han = [q["ma_sp"] for q in quy_tac if han[q["ma_sp"]] and
+               q["max"] / q["ban_tb_ngay"] > (CON_HAN_KHI_NHAN - muc_cao / 100) * han[q["ma_sp"]]]
+    print(f"Kiểm tra: tồn đầu kỳ của mã nhóm A không dưới Min {'LỖI ' + str(duoi_min) if duoi_min else 'OK'}; "
+          f"Max bán hết trước khi lô nhập (còn {CON_HAN_KHI_NHAN:.0%}) xuống dưới {muc_cao}% hạn dùng "
+          f"{'LỖI ' + str(qua_han) if qua_han else 'OK'}")
 
 
 if __name__ == "__main__":

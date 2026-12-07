@@ -108,7 +108,7 @@ Database chính `pl_moc` phải khớp đúng bộ seed đang có trong `seed/de
 
 Không chạy `seed_import.py` lên `pl_moc` cũ cho khớp: lô đã có thì script không nhập lại tồn, lô mới thì cộng thêm, nên tồn bị chồng.
 
-`scripts/rebuild_main_db.py` dựng database mới `pl_moc_new` từ đầu theo Bước 1–4 ở trên (cài thêm `sale_management`, `pl_fefo_pick`, `pl_delivery_route`, `stock_barcodes`, `pl_barcode_camera`, `pl_product_barcode`, `pl_scan_mobile`; chạy `setup_barcode.py` để gán *Barcode option group* và cấu hình tùy chọn quét như [barcode.md](barcode.md#cấu-hình-trong-database), và `setup_purchase.py` để bật duyệt mọi đơn mua, tạo tài khoản Giám đốc và NV mua hàng như [p2p_check.md](p2p_check.md#duyệt-đơn-mua)), kiểm tra, rà soát `pl_moc` cũ, rồi mới đưa lên thay:
+`scripts/rebuild_main_db.py` dựng database mới `pl_moc_new` từ đầu theo Bước 1–4 ở trên (cài thêm `sale_management`, `pl_fefo_pick`, `pl_delivery_route`, `stock_barcodes`, `pl_barcode_camera`, `pl_product_barcode`, `pl_scan_mobile`, `pl_purchase_replenish`; chạy `setup_barcode.py` để gán *Barcode option group* và cấu hình tùy chọn quét như [barcode.md](barcode.md#cấu-hình-trong-database), và `setup_purchase.py` để bật duyệt mọi đơn mua, tạo tài khoản Giám đốc và NV mua hàng như [p2p_check.md](p2p_check.md#duyệt-đơn-mua)), kiểm tra, rà soát `pl_moc` cũ, rồi mới đưa lên thay:
 
 ~~~bash
 export ODOO_PASSWORD='<mật khẩu admin Odoo>'

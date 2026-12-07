@@ -1,7 +1,7 @@
-ma_ncc,ten,han_thanh_toan_ngay
-NCC01,Wilmar,30
-NCC02,PepsiCo,15
-NCC03,Ajinomoto,30
-NCC04,DKSH,30
-NCC05,Marico,30
-NCC06,Energizer (pin),30
+ma_ncc,ten,han_thanh_toan_ngay,lead_time_ngay
+NCC01,Wilmar,30,3
+NCC02,PepsiCo,15,2
+NCC03,Ajinomoto,30,4
+NCC04,DKSH,30,5
+NCC05,Marico,30,4
+NCC06,Energizer (pin),30,7

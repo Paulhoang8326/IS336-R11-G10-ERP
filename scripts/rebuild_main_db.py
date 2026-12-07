@@ -3,13 +3,15 @@
 
 1. Dựng database mới <build-name> theo thứ tự trong docs/seed.md: base, đặt công ty ở Việt Nam và tiền VND
    trước khi cài kế toán, rồi cài các module của nhóm.
-2. seed_import.py --orders lên database mới, phải ra 0 cảnh báo.
+2. seed_import.py --orders lên database mới, phải ra 0 cảnh báo. Bước này cũng ghi Delivery Lead Time của giá
+   nhập NCC và tạo các quy tắc tồn Min/Max (orderpoint, trigger Manual) của seed/demo/reorder_rules.csv.
 3. setup_warehouse.py lên database mới.
 4. setup_barcode.py lên database mới: gán Barcode option group cho các Operation Type của kho và cấu hình
    tùy chọn quét (docs/barcode.md). setup_purchase.py: duyệt mọi đơn mua (two_step, ngưỡng 0), tài khoản
    Giám đốc và NV mua hàng (docs/p2p_check.md, mục "Duyệt đơn mua").
 5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy, duyệt đơn
-   mua và nhóm quyền của hai tài khoản mua hàng.
+   mua và nhóm quyền của hai tài khoản mua hàng, lead time NCC, quy tắc tồn khớp reorder_rules.csv và màn hình
+   Replenishment không có gì cần đặt.
 6. Rà soát database chính cũ (chỉ đọc): những gì có trong DB cũ mà không đến từ seed. Danh sách khác rỗng
    thì in ra và hỏi trước khi đi tiếp (trừ khi có --yes).
 7. Thay database chính: backup DB cũ bằng scripts/backup.sh (Windows: backup.ps1), đổi tên DB cũ thành
@@ -51,6 +53,7 @@ from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
 MODULE = [
     "stock", "purchase_stock", "sale_stock", "sale_management", "product_expiry", "pl_base", "pl_fefo_pick",
     "pl_delivery_route", "stock_barcodes", "pl_barcode_camera", "pl_product_barcode", "pl_scan_mobile",
+    "pl_purchase_replenish",
 ]
 # Dấu của database do script này dựng: chỉ database có dấu mới được xóa để dựng lại.
 DAU = "pl_rebuild.build_db"
@@ -248,6 +251,23 @@ def kiem_tra(od, seed):
     ghi("Duyệt đơn mua (po_double_validation, ngưỡng)", f"{DUYET['po_double_validation']}, "
         f"{DUYET['po_double_validation_amount']:g}", f"{duyet['po_double_validation']}, "
         f"{duyet['po_double_validation_amount']:g}")
+    lead = {r["ma_ncc"]: so(r["lead_time_ngay"], True) for r in seed["nha_cung_cap"]}
+    gia_nhap = od.search_read("product.supplierinfo", [], ["partner_id", "delay"])
+    ref_ncc = {r["id"]: r["ref"] for r in od.search_read("res.partner", [("ref", "in", list(lead))], ["ref"])}
+    ghi("Giá nhập NCC có Delivery Lead Time = lead_time_ngay", SO_SP,
+        sum(g["delay"] == lead.get(ref_ncc.get(g["partner_id"][0])) for g in gia_nhap))
+
+    rr = {r["ma_sp"]: r for r in seed["reorder_rules"]}
+    op = od.search_read("stock.warehouse.orderpoint", [("trigger", "=", "manual"), ("create_uid", "!=", 1)],
+                        ["product_id", "location_id", "product_min_qty", "product_max_qty", "qty_multiple",
+                         "qty_to_order"])
+    dung_rr = sum(ma_sp.get(o["product_id"][0]) in rr and o["location_id"][0] == ton
+                  and (o["product_min_qty"], o["product_max_qty"], o["qty_multiple"])
+                  == tuple(so(rr[ma_sp[o["product_id"][0]]][k]) for k in ("min", "max", "boi_so")) for o in op)
+    ghi("Quy tắc tồn Manual tại PL/Stock khớp reorder_rules.csv", len(rr),
+        f"{dung_rr}" + ("" if dung_rr == len(op) else f" ({len(op) - dung_rr} lạ)"))
+    ghi("Quy tắc tồn cần đặt hàng (Replenishment)", 0, sum(o["qty_to_order"] > 0 for o in op))
+
     for login, (ten, _, xmlids, _) in TAI_KHOAN.items():
         u = od.search_read("res.users", [("login", "=", login)], ["groups_id"])
         ghi(f"Tài khoản {ten} ({login}) đúng nhóm", "có", "có" if u and set(u[0]["groups_id"]) == nhom_mong_doi(
@@ -480,7 +500,7 @@ def main():
              "Muốn bỏ thì tự xóa trong database manager sau khi đã kiểm tra", 2)
 
     seed = {}
-    for ten in ("vi_tri", "ton_kho", "khach_hang", "don_ban"):
+    for ten in ("vi_tri", "ton_kho", "khach_hang", "don_ban", "nha_cung_cap", "reorder_rules"):
         path = args.dir / f"{ten}.csv"
         if not path.exists():
             dung(f"thiếu {path}: chạy scripts/gen_seed.py trước", 2)
