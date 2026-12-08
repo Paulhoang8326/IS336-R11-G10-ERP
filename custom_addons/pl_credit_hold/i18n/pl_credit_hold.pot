@@ -1,0 +1,213 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pl_credit_hold
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 18.0-20260926\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 00:00+0000\n"
+"PO-Revision-Date: 2026-12-09 00:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"%(held_count)s order(s) placed on credit hold pending Sales Manager approval "
+"(%(held)s)."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"%(held_count)s order(s) placed on credit hold pending Sales Manager approval "
+"(%(held)s). %(confirmed_count)s order(s) confirmed."
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model,name:pl_credit_hold.model_mail_activity
+msgid "Activity"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Approve Credit"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Confirmed directly by Sales Manager."
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,field_description:pl_credit_hold.field_sale_order__pl_credit_state
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_sales_order_filter_pl_credit_hold
+msgid "Credit Approval"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit Approval Required"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__approved
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Credit Approved"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,field_description:pl_credit_hold.field_mail_activity__pl_credit_hold
+msgid "Credit Hold Approval"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,field_description:pl_credit_hold.field_sale_order__pl_credit_reason
+msgid "Credit Hold Reason"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold approved by %s."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold approved by Sales Manager %s."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold condition cleared before confirmation."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold rejected by %s."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold rejected by Sales Manager %s."
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__rejected
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Credit Rejected"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"Exceeds credit limit by %(excess)s (current debt %(credit)s + order "
+"%(order)s = %(total)s > limit %(limit)s)."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Has %(count)s overdue invoice(s) totaling %(amount)s (%(invoices)s)."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Has %(count)s overdue invoice(s) totaling %(amount)s."
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,help:pl_credit_hold.field_mail_activity__pl_credit_hold
+msgid ""
+"Marks To-Do activities created by pl_credit_hold so they can be deduplicated "
+"and closed on approval or rejection."
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__none
+msgid "None"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Only Sales Managers can approve or reject credit holds."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Only quotations pending credit approval can be approved or rejected."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Order %(order)s for %(partner)s requires credit approval:"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"Order %(order)s has been placed on credit hold pending Sales Manager "
+"approval.\n"
+"%(reason)s"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Order cancelled."
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"Order confirmed directly by Sales Manager %(user)s despite credit hold "
+"condition:"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Order placed on credit hold pending Sales Manager approval:"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__pending
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_sales_order_filter_pl_credit_hold
+msgid "Pending Credit Approval"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Reject Credit"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model:ir.model,name:pl_credit_hold.model_sale_order
+msgid "Sales Order"
+msgstr ""
+
+#. module: pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "This order is on credit hold pending Sales Manager approval."
+msgstr ""

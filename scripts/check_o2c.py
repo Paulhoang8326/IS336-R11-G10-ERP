@@ -4,17 +4,19 @@
 Nhân bản pl_moc thành pl_o2c_check rồi làm lần lượt:
 
 0. Module: kiểm tra đã cài sale_management, purchase_stock, sale_stock, account, product_expiry,
-   pl_fefo_pick, pl_delivery_route. In danh sách module pl_moc đang thiếu (chỉ đọc, không cài gì lên pl_moc),
-   cài phần thiếu trên bản nhân bản. Chạy lại seed_import.py lên bản nhân bản: phải không còn cảnh báo,
-   Sales Settings phải để Invoicing Policy = Delivered quantities.
+   pl_fefo_pick, pl_delivery_route, pl_credit_hold. In danh sách module pl_moc đang thiếu (chỉ đọc, không cài
+   gì lên pl_moc), cài phần thiếu trên bản nhân bản. Chạy lại seed_import.py lên bản nhân bản: phải không còn
+   cảnh báo, Sales Settings phải để Invoicing Policy = Delivered quantities.
 1. Mua hàng: đơn mua 1 mã dầu ăn Wilmar, xác nhận, nhận hàng với lô mới và hạn dùng.
    Kiểm tra: hàng vào ô kệ của dãy Wilmar theo quy tắc cất hàng, không nằm ở PL/Stock.
 2. Bán hàng: 3 đơn cùng mã, Delivery Date 08:00 ngày mốc, cho 3 khách lấy từ seed:
    X trả ngay (tạp hóa), Y có hạn thanh toán (căn tin KCN), Z có hạn mức nợ (minimart) và đã có sẵn một hóa
    đơn chưa thu, đủ để đơn mới vượt hạn mức.
-   Kiểm tra: phiếu xuất Ready đủ hàng, lô được giữ còn hạn dùng lúc giao không dưới mức tối thiểu của khách
-   (pl_fefo_pick); với Z, báo giá có cảnh báo vượt hạn mức (sale.order.partner_credit_warning), X và Y không có.
-   Odoo 18 Community chỉ cảnh báo, không chặn: đơn Z vẫn xác nhận được, script chỉ ghi nhận.
+   Kiểm tra: NVKD xác nhận X, Y ra ngay sale (pl_credit_state = none, không cảnh báo); với Z, báo giá có cảnh
+   báo vượt hạn mức (sale.order.partner_credit_warning) và khi NVKD xác nhận, pl_credit_hold giữ đơn ở trạng
+   thái chờ duyệt công nợ (draft/sent, pl_credit_state = pending, có lý do và To-Do activity cho quản lý); sau
+   khi Quản lý bán hàng bấm Duyệt, đơn Z thành sale (pl_credit_state = approved); cả 3 phiếu xuất Ready đủ
+   hàng, lô được giữ còn hạn dùng lúc giao không dưới mức tối thiểu của khách (pl_fefo_pick).
 3. Lập tuyến: kế hoạch giao hàng ngày mốc (pl_delivery_route), Compute Routes, Confirm.
    Kiểm tra: 3 phiếu của X, Y, Z nằm trong chuyến, đã ghi chuyến vào phiếu.
 4. Giao hàng: X giao đủ; Y giao thiếu, tạo backorder; Z giao thiếu, không tạo backorder.
@@ -45,20 +47,23 @@ import argparse
 import datetime as dt
 import getpass
 import os
+import secrets
 import subprocess
 import sys
 import xmlrpc.client
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 
 from chung import DB_CHINH, URL, Odoo, QuanLyDb, cai_module, goi, ket_noi, kiem, utc  # noqa: E402
 from seed_import import GIO_DAT_HANG, GIO_VN, doc_csv  # noqa: E402
+from setup_sales import NV_KINH_DOANH, QL_BAN_HANG, TAI_KHOAN as TAI_KHOAN_BAN, tai_khoan as tao_tk_ban  # noqa: E402
 
 DB_CHECK = "pl_o2c_check"
 MODULES = ["sale_management", "purchase_stock", "sale_stock", "account", "product_expiry",
-           "pl_fefo_pick", "pl_delivery_route"]
+           "pl_fefo_pick", "pl_delivery_route", "pl_credit_hold"]
 SEED = ROOT / "seed" / "demo"
 NCC = "NCC01"  # Wilmar
 LOT_MUA = "LO2CCHECK"
@@ -260,16 +265,32 @@ class O2C:
         goi(od, "account.move", "action_post", [hd])
         return od("account.move", "read", [hd], fields=["name", "amount_residual"])[0]
 
+    def chuan_bi_vai_ban(self):
+        """Đảm bảo tài khoản NVKD và Quản lý bán hàng tồn tại trên bản nhân bản với mật khẩu tạm."""
+        od = self.od
+        mk = {}
+        for login in TAI_KHOAN_BAN:
+            tao_tk_ban(od, self.url, self.db, login)
+            u = od.search_read("res.users", [("login", "=", login), ("active", "=", True)], ["id"])
+            kiem(u, f"không có tài khoản {login}")
+            mk[login] = secrets.token_urlsafe(16)
+            od("res.users", "write", [u[0]["id"]], {"password": mk[login]})
+        return (
+            Odoo(self.url, self.db, NV_KINH_DOANH, mk[NV_KINH_DOANH]),
+            Odoo(self.url, self.db, QL_BAN_HANG, mk[QL_BAN_HANG]),
+        )
+
     def buoc_2(self):
         od, sp = self.od, self.sp
         self.chon_khach()
+        nv, ql = self.chuan_bi_vai_ban()
         lo = {l["id"]: l for l in od.search_read("stock.lot", [("product_id", "=", sp["id"])],
                                                  ["name", "expiration_date"])}
         chung_tu = []
         for vai in "XYZ":
             kh = self.kh[vai]
             dat, giao = THUNG[vai]
-            so_id = od("sale.order", "create", {
+            so_id = nv("sale.order", "create", {
                 "partner_id": kh["id"], "warehouse_id": self.kho_id,
                 "date_order": utc(self.ngay_moc, GIO_DAT_HANG), "commitment_date": utc(self.ngay_moc, GIO_DAT_HANG),
                 "order_line": [(0, 0, {"product_id": sp["id"], "product_uom_qty": dat * sp["n"],
@@ -284,8 +305,35 @@ class O2C:
                 print(f"  Công nợ có sẵn của {kh['ref']}: {no_cu['name']} {no_cu['amount_residual']:,.0f} đ, "
                       f"hạn mức {kh['credit_limit']:,.0f} đ")
             canh_bao = od("sale.order", "read", [so_id], fields=["partner_credit_warning"])[0]["partner_credit_warning"]
-            goi(od, "sale.order", "action_confirm", [so_id])
-            so = od("sale.order", "read", [so_id], fields=["name", "state", "amount_total", "picking_ids"])[0]
+            goi(nv, "sale.order", "action_confirm", [so_id])
+            if vai == "Z":
+                kiem(canh_bao, f"{so['name']} (Z) không có cảnh báo vượt hạn mức (partner_credit_warning trống)")
+                print(f"  partner_credit_warning: {canh_bao.splitlines()[0]}")
+                so_giu = od("sale.order", "read", [so_id],
+                            fields=["name", "state", "pl_credit_state", "pl_credit_reason", "picking_ids"])[0]
+                kiem(so_giu["state"] in ("draft", "sent"),
+                     f"{so_giu['name']} (Z) không bị giữ khi NVKD xác nhận: {so_giu['state']}")
+                kiem(so_giu["pl_credit_state"] == "pending",
+                     f"{so_giu['name']} (Z) pl_credit_state={so_giu['pl_credit_state']}, cần pending")
+                kiem(bool(so_giu["pl_credit_reason"]), f"{so_giu['name']} (Z) thiếu pl_credit_reason")
+                kiem(not so_giu["picking_ids"], f"{so_giu['name']} (Z) đang chờ duyệt nhưng đã sinh phiếu xuất")
+                acts = od.search_read("mail.activity",
+                                      [("res_model", "=", "sale.order"), ("res_id", "=", so_id),
+                                       ("pl_credit_hold", "=", True)], ["user_id"])
+                kiem(ql.uid in {a["user_id"][0] for a in acts}, f"{so_giu['name']} (Z) thiếu activity cho {QL_BAN_HANG}")
+                print(f"  pl_credit_hold giữ {so_giu['name']} ({so_giu['state']}, pending): {so_giu['pl_credit_reason']}")
+                goi(ql, "sale.order", "action_pl_credit_approve", [so_id])
+                so = od("sale.order", "read", [so_id],
+                        fields=["name", "state", "amount_total", "picking_ids", "pl_credit_state"])[0]
+                kiem(so["pl_credit_state"] == "approved",
+                     f"{so['name']} (Z) pl_credit_state={so['pl_credit_state']} sau khi Quản lý duyệt")
+                print(f"  {QL_BAN_HANG} đã duyệt {so['name']}: {so['state']}, approved")
+            else:
+                kiem(not canh_bao, f"{so['name']} ({vai}) có cảnh báo hạn mức: {canh_bao}")
+                so = od("sale.order", "read", [so_id],
+                        fields=["name", "state", "amount_total", "picking_ids", "pl_credit_state"])[0]
+                kiem(so["pl_credit_state"] == "none",
+                     f"{so['name']} ({vai}) pl_credit_state={so['pl_credit_state']}, cần none")
             kiem(so["state"] == "sale", f"{so['name']} ({vai}) đang {so['state']}")
             phieu = od.search_read("stock.picking", [("sale_id", "=", so_id), ("picking_type_code", "=", "outgoing")],
                                    ["name", "state", "scheduled_date"])
@@ -310,12 +358,8 @@ class O2C:
                 print(f"  giữ lô {l['name']} {m['quantity'] / sp['n']:g} thùng, còn {con:.1f}% lúc giao")
                 kiem(con >= pct, f"{p['name']} ({vai}) giữ lô {l['name']} còn {con:.1f}% < {pct}%")
             if vai == "Z":
-                kiem(canh_bao, f"{so['name']} (Z) không có cảnh báo vượt hạn mức (partner_credit_warning trống)")
-                print(f"  partner_credit_warning: {canh_bao.splitlines()[0]}")
-                print(f"  Odoo không chặn: {so['name']} vẫn xác nhận, trạng thái {so['state']}")
-                chung_tu.append(f"Z {so['name']} {p['name']} (cảnh báo hạn mức, nợ cũ {no_cu['name']})")
+                chung_tu.append(f"Z {so['name']} {p['name']} (giữ -> QL duyệt, nợ cũ {no_cu['name']})")
             else:
-                kiem(not canh_bao, f"{so['name']} ({vai}) có cảnh báo hạn mức: {canh_bao}")
                 chung_tu.append(f"{vai} {so['name']} {p['name']}")
         return "; ".join(chung_tu)
 

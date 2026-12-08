@@ -1,0 +1,223 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pl_credit_hold
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 18.0-20260926\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 00:00+0000\n"
+"PO-Revision-Date: 2026-12-09 00:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"%(held_count)s order(s) placed on credit hold pending Sales Manager approval "
+"(%(held)s)."
+msgstr ""
+"%(held_count)s đơn hàng đã được giữ chờ Quản lý bán hàng duyệt công nợ (%(held)s)."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"%(held_count)s order(s) placed on credit hold pending Sales Manager approval "
+"(%(held)s). %(confirmed_count)s order(s) confirmed."
+msgstr ""
+"%(held_count)s đơn hàng đã được giữ chờ Quản lý bán hàng duyệt công nợ (%(held)s). "
+"%(confirmed_count)s đơn hàng đã xác nhận."
+
+#. module: pl_credit_hold
+#: model:ir.model,name:pl_credit_hold.model_mail_activity
+msgid "Activity"
+msgstr "Hoạt động"
+
+#. module: pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Approve Credit"
+msgstr "Duyệt"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Confirmed directly by Sales Manager."
+msgstr "Quản lý bán hàng đã xác nhận trực tiếp."
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,field_description:pl_credit_hold.field_sale_order__pl_credit_state
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_sales_order_filter_pl_credit_hold
+msgid "Credit Approval"
+msgstr "Duyệt công nợ"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit Approval Required"
+msgstr "Chờ duyệt công nợ"
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__approved
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Credit Approved"
+msgstr "Đã duyệt công nợ"
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,field_description:pl_credit_hold.field_mail_activity__pl_credit_hold
+msgid "Credit Hold Approval"
+msgstr "Duyệt giữ đơn công nợ"
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,field_description:pl_credit_hold.field_sale_order__pl_credit_reason
+msgid "Credit Hold Reason"
+msgstr "Lý do giữ đơn công nợ"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold approved by %s."
+msgstr "Đã duyệt công nợ bởi %s."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold approved by Sales Manager %s."
+msgstr "Quản lý bán hàng %s đã duyệt công nợ cho đơn hàng."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold condition cleared before confirmation."
+msgstr "Điều kiện giữ công nợ đã được giải tỏa trước khi xác nhận."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold rejected by %s."
+msgstr "Đã từ chối công nợ bởi %s."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Credit hold rejected by Sales Manager %s."
+msgstr "Quản lý bán hàng %s đã từ chối duyệt công nợ cho đơn hàng."
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__rejected
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Credit Rejected"
+msgstr "Từ chối công nợ"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"Exceeds credit limit by %(excess)s (current debt %(credit)s + order "
+"%(order)s = %(total)s > limit %(limit)s)."
+msgstr ""
+"Vượt hạn mức công nợ %(excess)s (nợ hiện tại %(credit)s + đơn này %(order)s = "
+"%(total)s > hạn mức %(limit)s)."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Has %(count)s overdue invoice(s) totaling %(amount)s (%(invoices)s)."
+msgstr "Có %(count)s hóa đơn quá hạn với tổng số tiền %(amount)s (%(invoices)s)."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Has %(count)s overdue invoice(s) totaling %(amount)s."
+msgstr "Có %(count)s hóa đơn quá hạn với tổng số tiền %(amount)s."
+
+#. module: pl_credit_hold
+#: model:ir.model.fields,help:pl_credit_hold.field_mail_activity__pl_credit_hold
+msgid ""
+"Marks To-Do activities created by pl_credit_hold so they can be deduplicated "
+"and closed on approval or rejection."
+msgstr ""
+"Đánh dấu hoạt động To-Do do pl_credit_hold tạo để tránh trùng lặp và đóng khi duyệt hoặc từ chối."
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__none
+msgid "None"
+msgstr "Không"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Only Sales Managers can approve or reject credit holds."
+msgstr "Chỉ Quản lý bán hàng mới có quyền duyệt hoặc từ chối giữ đơn công nợ."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Only quotations pending credit approval can be approved or rejected."
+msgstr "Chỉ xử lý được các báo giá đang ở trạng thái chờ duyệt công nợ."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Order %(order)s for %(partner)s requires credit approval:"
+msgstr "Đơn hàng %(order)s của %(partner)s cần duyệt công nợ:"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"Order %(order)s has been placed on credit hold pending Sales Manager "
+"approval.\n"
+"%(reason)s"
+msgstr ""
+"Đơn hàng %(order)s đã được giữ chờ Quản lý bán hàng duyệt công nợ.\n"
+"%(reason)s"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Order cancelled."
+msgstr "Đơn hàng đã bị hủy."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid ""
+"Order confirmed directly by Sales Manager %(user)s despite credit hold "
+"condition:"
+msgstr ""
+"Quản lý bán hàng %(user)s đã xác nhận trực tiếp dù đơn vi phạm điều kiện công nợ:"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_order.py:0
+msgid "Order placed on credit hold pending Sales Manager approval:"
+msgstr "Đơn hàng được giữ chờ Quản lý bán hàng duyệt công nợ:"
+
+#. module: pl_credit_hold
+#: model:ir.model.fields.selection,name:pl_credit_hold.selection__sale_order__pl_credit_state__pending
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_sales_order_filter_pl_credit_hold
+msgid "Pending Credit Approval"
+msgstr "Chờ duyệt công nợ"
+
+#. module: pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "Reject Credit"
+msgstr "Từ chối"
+
+#. module: pl_credit_hold
+#: model:ir.model,name:pl_credit_hold.model_sale_order
+msgid "Sales Order"
+msgstr "Đơn bán hàng"
+
+#. module: pl_credit_hold
+#: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
+msgid "This order is on credit hold pending Sales Manager approval."
+msgstr "Đơn hàng đang được giữ chờ Quản lý bán hàng duyệt công nợ."

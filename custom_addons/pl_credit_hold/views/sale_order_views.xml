@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_pl_credit_hold" model="ir.ui.view">
+        <field name="name">sale.order.form.pl_credit_hold</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@id='action_confirm']" position="before">
+                <button
+                    name="action_pl_credit_approve"
+                    string="Approve Credit"
+                    type="object"
+                    class="btn-primary"
+                    groups="sales_team.group_sale_manager"
+                    invisible="pl_credit_state != 'pending' or state not in ('draft', 'sent')"
+                />
+                <button
+                    name="action_pl_credit_reject"
+                    string="Reject Credit"
+                    type="object"
+                    class="btn-secondary"
+                    groups="sales_team.group_sale_manager"
+                    invisible="pl_credit_state != 'pending' or state not in ('draft', 'sent')"
+                />
+            </xpath>
+            <xpath expr="//div[hasclass('alert-warning')][field[@name='partner_credit_warning']]" position="after">
+                <div
+                    class="alert alert-warning"
+                    role="alert"
+                    invisible="pl_credit_state != 'pending'"
+                >
+                    This order is on credit hold pending Sales Manager approval.
+                </div>
+            </xpath>
+            <xpath expr="//sheet/div[@name='button_box']" position="after">
+                <widget
+                    name="web_ribbon"
+                    title="Pending Credit Approval"
+                    bg_color="text-bg-warning"
+                    invisible="pl_credit_state != 'pending'"
+                />
+                <widget
+                    name="web_ribbon"
+                    title="Credit Approved"
+                    bg_color="text-bg-success"
+                    invisible="pl_credit_state != 'approved'"
+                />
+                <widget
+                    name="web_ribbon"
+                    title="Credit Rejected"
+                    bg_color="text-bg-danger"
+                    invisible="pl_credit_state != 'rejected'"
+                />
+            </xpath>
+            <xpath expr="//group[@name='order_details']/field[@name='payment_term_id']" position="after">
+                <field
+                    name="pl_credit_state"
+                    widget="badge"
+                    decoration-warning="pl_credit_state == 'pending'"
+                    decoration-success="pl_credit_state == 'approved'"
+                    decoration-danger="pl_credit_state == 'rejected'"
+                    invisible="pl_credit_state == 'none'"
+                />
+                <field
+                    name="pl_credit_reason"
+                    invisible="not pl_credit_reason"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_order_list_pl_credit_hold" model="ir.ui.view">
+        <field name="name">sale.order.list.pl_credit_hold</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.sale_order_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field
+                    name="pl_credit_state"
+                    widget="badge"
+                    optional="show"
+                    decoration-warning="pl_credit_state == 'pending'"
+                    decoration-success="pl_credit_state == 'approved'"
+                    decoration-danger="pl_credit_state == 'rejected'"
+                />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_sales_order_filter_pl_credit_hold" model="ir.ui.view">
+        <field name="name">sale.order.search.pl_credit_hold</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_sales_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='activities_overdue']" position="before">
+                <separator/>
+                <filter
+                    string="Pending Credit Approval"
+                    name="pl_credit_pending"
+                    domain="[('pl_credit_state', '=', 'pending')]"
+                />
+            </xpath>
+            <xpath expr="//group/filter[@name='order_month']" position="after">
+                <filter
+                    string="Credit Approval"
+                    name="group_pl_credit_state"
+                    domain="[]"
+                    context="{'group_by': 'pl_credit_state'}"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>
