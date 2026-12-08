@@ -45,6 +45,7 @@ Tồn đầu ngày mốc, theo lô và hạn dùng, nằm trong ô của dãy đ
 
 - Mỗi mã có 2 hoặc 3 lô thường, hạn dùng khác nhau. Hai lô: lô cũ còn 36–60% hạn dùng, lô mới còn 70–95%. Ba lô: còn 36–48%, 52–70%, 75–95%. Lô thường nào cũng còn trên 35%, đạt mức thấp nhất của khách (tạp hóa, quán ăn 30%); lô mới nhất đạt mọi mức. Lô cũ có thể dưới mức của minimart (50%) hay khách sạn, căn tin (60%), để thử chọn lô khi giao.
 - Riêng các lô thường đã đủ hàng cho mọi đơn trong ngày (kể cả đơn quá tải), dư thêm 3–12 thùng mỗi mã. Đủ tính theo từng mức khách: mỗi đơn lấy đủ được từ các lô đạt mức của khách đó, dù đơn nào được giữ hàng trước. Mã nào thiếu thì `gen_seed.py` chuyển bớt thùng từ lô cũ sang lô mới nhất.
+- 15 mã nhóm A có quy tắc tồn Min/Max (`reorder_rules.csv`): tồn đầu kỳ không dưới Min, để màn hình *Replenishment* trống khi mới dựng database. Phần thiếu `gen_seed.py` thêm vào lô thường mới nhất của mã (số thùng chẵn), nên các lô khác và mọi file khác không đổi. Với bộ hiện tại cả 15 mã đều được bù, tổng thêm 17.492 đơn vị.
 - Thêm 5 lô cận date (còn 5–30 ngày tới hạn) và 2 lô đã hết hạn 3–30 ngày, mỗi lô 1–3 thùng, ở 7 mã khác nhau. Mã có lô thêm thì chỉ có 2 lô thường, nên vẫn tối đa 3 lô.
 - Lô cận date và lô hết hạn không giao cho khách nào: dưới mức thấp nhất (30%) nên `pl_fefo_pick` không giữ cho đơn bán. Xử lý bằng cảnh báo hạn dùng của Odoo hoặc hủy hàng (scrap).
 - Aquafina 1500 ml (`NCC02-0002`, mã PepsiCo hạn dùng dài nhất, 18 tháng) có đúng 3 lô, hết hạn sau ngày mốc 7, 11 và 17 tháng (210, 330, 510 ngày), tức còn khoảng 39%, 61% và 94% hạn dùng. Với ngày mốc 29/10/2026 là các hạn 27/05/2027, 24/09/2027 và 22/03/2028. Kịch bản demo: tạp hóa (30%) lấy lô gần hạn nhất; minimart (50%), khách sạn, căn tin (60%) không lấy được lô đó mà phải lấy lô thứ hai.
@@ -93,7 +94,8 @@ seed/
     ├── vi_tri.csv
     ├── ton_kho.csv
     ├── xe.csv
-    └── don_ban.csv
+    ├── don_ban.csv
+    └── reorder_rules.csv
 ~~~
 
 File CSV mã UTF-8, dòng đầu là tên cột. Sửa bằng Excel thì lưu dạng *CSV UTF-8*; số kiểu `12.000` hay `11,5` vẫn đọc đúng. Dưới đây "đơn vị lẻ" là chai, gói, hộp... và N là số đơn vị lẻ trong một thùng.
@@ -101,7 +103,7 @@ File CSV mã UTF-8, dòng đầu là tên cột. Sửa bằng Excel thì lưu d�
 | File | Cột | Cần biết |
 | --- | --- | --- |
 | `san_pham.csv` | `ma_sp`, `ten`, `ma_ncc`, `nhom_hang`, `dvt`, `so_dvt_moi_thung`, `kg_moi_thung`, `ma_vach_le`, `ma_vach_thung`, `gia_nhap`, `gia_ban`, `vat_pct`, `han_dung_thang`, `uoc_luong` | Giữ nguyên cột của danh mục. `so_dvt_moi_thung` là N. Cân nặng tính cho một thùng, giá tính cho một đơn vị lẻ. `uoc_luong` liệt kê các cột là số ước lượng |
-| `nha_cung_cap.csv` | `ma_ncc`, `ten`, `han_thanh_toan_ngay` | Chép nguyên từ danh mục |
+| `nha_cung_cap.csv` | `ma_ncc`, `ten`, `han_thanh_toan_ngay`, `lead_time_ngay` | Chép nguyên từ danh mục. `lead_time_ngay`: số ngày từ lúc đặt đến lúc NCC giao (Wilmar 3, PepsiCo 2, Ajinomoto 4, DKSH 5, Marico 4, Energizer 7), giả định |
 | `khach_hang.csv` | `ma_kh`, `ten`, `nhom_khach`, `dia_chi`, `phuong`, `thanh_pho`, `vi_do`, `kinh_do`, `han_thanh_toan_ngay`, `han_muc_no`, `han_dung_toi_thieu_pct` | Hạn thanh toán 0 là trả ngay. Ô trống nghĩa là không có hạn mức nợ, không yêu cầu hạn dùng (bộ hiện tại mọi khách đều có hạn dùng tối thiểu) |
 | `bang_gia.csv` | `nhom_khach`, `ma_sp`, `gia_ban`, `so_luong_toi_thieu` | Số lượng tính bằng đơn vị lẻ: thùng 12 chai, mua từ 1 thùng thì ghi 12 |
 | `kho.csv` | `ma_kho`, `ten`, `dia_chi`, `thanh_pho`, `vi_do`, `kinh_do` | Đúng một dòng |
@@ -109,6 +111,7 @@ File CSV mã UTF-8, dòng đầu là tên cột. Sửa bằng Excel thì lưu d�
 | `ton_kho.csv` | `ma_sp`, `ma_vi_tri`, `so_lo`, `ngay_sx`, `han_dung`, `so_luong` | Mỗi dòng là một lô, `ma_vi_tri` là mã ô. `so_luong` tính bằng đơn vị lẻ, luôn là số thùng chẵn. Ngày dạng `YYYY-MM-DD`. `ngay_sx` chưa nạp vào Odoo |
 | `xe.csv` | `ma_xe`, `loai_xe`, `tai_trong_kg`, `ma_kho` | `ma_kho` là kho xe xuất phát |
 | `don_ban.csv` | `so_don`, `ngay`, `ma_kh`, `ma_sp`, `so_luong`, `dvt` | Mỗi dòng là một mặt hàng của một đơn. `dvt` là `thung` hoặc `le` |
+| `reorder_rules.csv` | `ma_sp`, `ten_sp`, `ma_ncc`, `ten_ncc`, `ban_tb_ngay`, `lead_time_ngay`, `min`, `max`, `boi_so` | Quy tắc tồn Min/Max của 15 mã nhóm A, số lượng tính bằng đơn vị lẻ. `lead_time_ngay` chép từ NCC, không đặt riêng. Cách tính ở [p2p_check.md](p2p_check.md#quy-tắc-tồn-minmax) |
 
 ## Đổi số liệu
 
@@ -145,11 +148,12 @@ Dành cho ai sửa `scripts/seed_import.py` hoặc viết module dùng dữ li�
 | `vi_tri.csv` | Vị trí `stock.location`: dãy là con của `PL/Stock`, ô là con của dãy. Ô *Barcode* là mã vị trí |
 | `ton_kho.csv` | Lô `stock.lot` có hạn dùng, cùng tồn đầu kỳ (`stock.quant`) ở ô kệ. Chỉ nhập tồn cho lô mới tạo: chạy lại script không cộng thêm tồn cho lô đã có. Chưa nạp `ngay_sx` |
 | (cấu hình kho) | `PL/Stock` xuất theo FEFO (*Removal Strategy*), áp dụng cho mọi ô bên dưới. Mỗi sản phẩm một quy tắc cất hàng (`stock.putaway.rule`): nhập vào `PL/Stock` thì gợi ý dãy của nhà cung cấp, cụ thể là ô nhập gần nhất của mã đó trong dãy (*Last Used*) |
-| `nha_cung_cap.csv` | Đối tác `res.partner`, ô *Reference* là mã NCC, kèm hạn thanh toán |
+| `nha_cung_cap.csv` | Đối tác `res.partner`, ô *Reference* là mã NCC, kèm hạn thanh toán. `lead_time_ngay` vào *Delivery Lead Time* (`delay`) của mọi giá nhập NCC (`product.supplierinfo`) của nhà cung cấp đó |
 | `san_pham.csv` | Sản phẩm `product.template` theo dõi theo lô và hạn dùng, có thuế theo `vat_pct`, cân nặng một đơn vị lẻ, *Invoicing Policy* = *Delivered quantities* (`invoice_policy = delivery`), *Control Policy* = *On received quantities* (`purchase_method = receive`). Thêm quy cách "Thùng N" (`product.packaging`) và giá nhập theo nhà cung cấp (`product.supplierinfo`) |
 | `bang_gia.csv` | Bảng giá `product.pricelist` "Giá sỉ - <nhóm>", mỗi dòng CSV là một dòng giá cố định |
 | `khach_hang.csv` | Đối tác `res.partner`, ô *Reference* là mã KH, nhãn theo nhóm, hạn thanh toán, bảng giá, hạn mức nợ. Hạn dùng tối thiểu vào trường `pl_min_shelf_life_pct` khi đã cài `pl_fefo_pick`, chưa cài thì bỏ qua |
 | `don_ban.csv` | Báo giá `sale.order` chưa xác nhận, xuất từ Kho Phan Lâm, ô *Customer Reference* là số đơn. Dòng mua theo thùng đổi ra số đơn vị lẻ và gắn quy cách thùng |
+| `reorder_rules.csv` | Quy tắc tồn `stock.warehouse.orderpoint` tại `PL/Stock`, *Trigger* = *Manual*, route *Buy*, `product_min_qty`, `product_max_qty`, `qty_multiple` theo file. Script cảnh báo khi lead time trong file khác *Delivery Lead Time* của sản phẩm, hoặc sản phẩm không có route *Buy* hay giá nhập NCC |
 | `xe.csv` | Xe giao hàng `pl.vehicle`, mã xe là `ma_xe`, kho xuất phát theo `ma_kho`. Chỉ nạp khi đã cài module `pl_delivery_route` ([delivery_route.md](delivery_route.md)), chưa cài thì bỏ qua |
 
 Script nhận ra bản ghi đã có qua mã (*Reference*, *Internal Reference*, mã kho, *Barcode* vị trí, số lô, *Customer Reference*), chỉ sửa trường khác với CSV và không xóa gì. Ngoài ra script bật các cài đặt lô hàng, quy cách đóng gói, bảng giá, nhiều vị trí kho, hạn mức nợ, đặt *Invoicing Policy* mặc định trong Sales Settings là lập hóa đơn theo số lượng đã giao, đặt *Bill Control* trong Purchase Settings là lập hóa đơn nhà cung cấp theo số lượng thực nhận, và tăng số chữ số thập phân của cân nặng từ 2 lên 4 để tổng cân nặng đơn trong Odoo khớp với file.

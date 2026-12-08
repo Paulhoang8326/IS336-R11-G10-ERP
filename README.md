@@ -45,6 +45,7 @@ IS336-R11-G10-ERP/
 │   ├── pl_delivery_route/       # kế hoạch giao hàng: xếp phiếu xuất lên xe, sắp tuyến, Maps, lô phiếu, phiếu xếp hàng
 │   ├── pl_fefo_pick/            # giữ hàng cho đơn bán chỉ từ lô còn đủ hạn dùng tối thiểu của khách
 │   ├── pl_product_barcode/      # nút Generate Barcode sinh EAN-13 nội bộ
+│   ├── pl_purchase_replenish/   # NV mua hàng (Purchase / User) dùng màn hình Replenishment, tạo RFQ từ quy tắc Min/Max
 │   └── pl_scan_mobile/          # trang quét /scan cho điện thoại: nhận hàng, soạn hàng, kiểm kê
 ├── oca/                         # submodule OCA nhánh 18.0, bind mount read-only
 │   ├── account-financial-reporting/
