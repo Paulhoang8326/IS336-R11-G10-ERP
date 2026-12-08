@@ -49,11 +49,12 @@ sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
 from seed_import import Odoo, doc_csv, so  # noqa: E402
 from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
+from setup_sales import TAI_KHOAN as TAI_KHOAN_BAN  # noqa: E402
 
 MODULE = [
     "stock", "purchase_stock", "sale_stock", "sale_management", "product_expiry", "pl_base", "pl_fefo_pick",
     "pl_delivery_route", "stock_barcodes", "pl_barcode_camera", "pl_product_barcode", "pl_scan_mobile",
-    "pl_purchase_replenish",
+    "pl_purchase_replenish", "pl_credit_hold",
 ]
 # Dấu của database do script này dựng: chỉ database có dấu mới được xóa để dựng lại.
 DAU = "pl_rebuild.build_db"
@@ -167,13 +168,16 @@ def cau_hinh_kho(build):
 
 
 def cau_hinh_barcode(build):
-    buoc(4, "Cấu hình quét mã vạch, duyệt đơn mua")
+    buoc(4, "Cấu hình quét mã vạch, duyệt đơn mua, tài khoản bán hàng")
     out = chay_script("setup_barcode.py", build)
     if "tùy chọn tạo mới" not in out:
         dung("setup_barcode.py không in kết quả cấu hình")
     out = chay_script("setup_purchase.py", build)
     if "Duyệt đơn mua:" not in out:
         dung("setup_purchase.py không in kết quả cấu hình")
+    out = chay_script("setup_sales.py", build)
+    if "ql_ban_hang:" not in out:
+        dung("setup_sales.py không in kết quả cấu hình")
 
 
 # ---------------------------------------------------------------- Bước 5
@@ -268,7 +272,7 @@ def kiem_tra(od, seed):
         f"{dung_rr}" + ("" if dung_rr == len(op) else f" ({len(op) - dung_rr} lạ)"))
     ghi("Quy tắc tồn cần đặt hàng (Replenishment)", 0, sum(o["qty_to_order"] > 0 for o in op))
 
-    for login, (ten, _, xmlids, _) in TAI_KHOAN.items():
+    for login, (ten, _, xmlids, _) in {**TAI_KHOAN, **TAI_KHOAN_BAN}.items():
         u = od.search_read("res.users", [("login", "=", login)], ["groups_id"])
         ghi(f"Tài khoản {ten} ({login}) đúng nhóm", "có", "có" if u and set(u[0]["groups_id"]) == nhom_mong_doi(
             od, xmlids) else ("sai nhóm" if u else "không có"))

@@ -43,7 +43,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from portal_spike import JsonRpc, OdooLoi, Phien, doc_env, mat_khau_master  # noqa: E402
+from portal_spike import JsonRpc, OdooLoi, Phien, cap_portal, doc_env, mat_khau_master  # noqa: E402
 
 DB_GOC = "pl_moc"
 DB_CHECK = "pl_portal_check"
@@ -382,6 +382,15 @@ def main():
     try:
         ad = Phien(JsonRpc(args.url, DB_CHECK), "admin", pw_admin)
         kiem(ad.uid, "admin không đăng nhập được bản nhân bản")
+        # Nếu pl_moc mới dựng lại bằng rebuild_main_db.py (chưa chạy portal_spike.py), cấp quyền portal
+        # cho 2 khách demo ngay trên bản nhân bản để kiểm tra mà không đụng pl_moc.
+        for khoa in ("KHACH_SAN", "TAP_HOA"):
+            login = demo[f"PORTAL_DEMO_{khoa}_LOGIN"]
+            if not ad.sr("res.users", [("login", "=", login)], ["id"]):
+                ref = demo[f"PORTAL_DEMO_{khoa}_REF"]
+                p = ad.sr("res.partner", [("ref", "=", ref), ("parent_id", "=", False)], ["id", "ref", "email"])
+                kiem(p, f"không có khách demo {ref} trên {DB_CHECK}")
+                cap_portal(ad, p[0], demo[f"PORTAL_DEMO_{khoa}_PASSWORD"])
         env_api = {
             "PORT": str(CONG), "ODOO_URL": args.url, "ODOO_DB": DB_CHECK, "WEB_DIST": "",
             "LOGIN_RATE_LIMIT": str(GIOI_HAN_LOGIN), "LOGIN_RATE_TTL_SECONDS": "300", "NODE_ENV": "test",
