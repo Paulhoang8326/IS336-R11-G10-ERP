@@ -10,8 +10,9 @@
    (docs/phan_quyen.md, mục "Bảo mật"), để mật khẩu các tài khoản tạo sau phải đủ dài. setup_barcode.py:
    gán Barcode option group cho các Operation Type của kho và cấu hình tùy chọn quét (docs/barcode.md). setup_purchase.py: duyệt mọi đơn mua (two_step, ngưỡng 0), tài khoản
    Giám đốc và NV mua hàng (docs/p2p_check.md, mục "Duyệt đơn mua"). setup_sales.py: tài khoản bán hàng.
+   setup_roles.py: tài khoản kế toán, thủ kho, điều phối giao hàng (docs/phan_quyen.md).
 5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy, duyệt đơn
-   mua và nhóm quyền của hai tài khoản mua hàng, lead time NCC, quy tắc tồn khớp reorder_rules.csv và màn hình
+   mua và nhóm quyền của các tài khoản nghiệp vụ, lead time NCC, quy tắc tồn khớp reorder_rules.csv và màn hình
    Replenishment không có gì cần đặt, độ dài mật khẩu và các rule nhật ký.
 6. Rà soát database chính cũ (chỉ đọc): những gì có trong DB cũ mà không đến từ seed. Danh sách khác rỗng
    thì in ra và hỏi trước khi đi tiếp (trừ khi có --yes).
@@ -29,7 +30,8 @@ dấu thì script dừng, không xóa.
 
 Mật khẩu như scripts/seminar3: admin lấy từ ODOO_PASSWORD, master từ ODOO_MASTER_PASSWORD hoặc
 config/odoo.conf. Mật khẩu hai tài khoản mua hàng: GIAM_DOC_PASSWORD, NV_MUA_HANG_PASSWORD (không có thì tài
-khoản được tạo chưa có mật khẩu; có mà ngắn hơn 10 ký tự thì bước 4 dừng). Xem docs/seed.md, mục "Dựng lại
+khoản được tạo chưa có mật khẩu; có mà ngắn hơn 10 ký tự thì bước 4 dừng), tương tự cho QL_BAN_HANG_PASSWORD,
+NV_KINH_DOANH_PASSWORD, KE_TOAN_PASSWORD, THU_KHO_PASSWORD, DIEU_PHOI_PASSWORD. Xem docs/seed.md, mục "Dựng lại
 database chính".
 """
 
@@ -51,6 +53,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
 from seed_import import Odoo, doc_csv, so  # noqa: E402
 from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
+from setup_roles import TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
 from setup_sales import TAI_KHOAN as TAI_KHOAN_BAN  # noqa: E402
 from setup_security import MK_TOI_THIEU, NHAT_KY  # noqa: E402
 from setup_security import kiem_tra as kiem_bao_mat  # noqa: E402
@@ -172,7 +175,7 @@ def cau_hinh_kho(build):
 
 
 def cau_hinh_barcode(build):
-    buoc(4, "Cấu hình bảo mật, quét mã vạch, duyệt đơn mua, tài khoản bán hàng")
+    buoc(4, "Cấu hình bảo mật, quét mã vạch, duyệt đơn mua, tài khoản nghiệp vụ")
     # Bảo mật trước: mật khẩu các tài khoản tạo sau đó phải qua kiểm tra độ dài tối thiểu.
     out = chay_script("setup_security.py", build)
     if "Mật khẩu tối thiểu:" not in out:
@@ -186,6 +189,9 @@ def cau_hinh_barcode(build):
     out = chay_script("setup_sales.py", build)
     if "ql_ban_hang:" not in out:
         dung("setup_sales.py không in kết quả cấu hình")
+    out = chay_script("setup_roles.py", build)
+    if "dieu_phoi:" not in out:
+        dung("setup_roles.py không in kết quả cấu hình")
 
 
 # ---------------------------------------------------------------- Bước 5
@@ -280,7 +286,7 @@ def kiem_tra(od, seed):
         f"{dung_rr}" + ("" if dung_rr == len(op) else f" ({len(op) - dung_rr} lạ)"))
     ghi("Quy tắc tồn cần đặt hàng (Replenishment)", 0, sum(o["qty_to_order"] > 0 for o in op))
 
-    for login, (ten, _, xmlids, _) in {**TAI_KHOAN, **TAI_KHOAN_BAN}.items():
+    for login, (ten, _, xmlids, _) in {**TAI_KHOAN, **TAI_KHOAN_BAN, **TAI_KHOAN_VAI_TRO}.items():
         u = od.search_read("res.users", [("login", "=", login)], ["groups_id"])
         ghi(f"Tài khoản {ten} ({login}) đúng nhóm", "có", "có" if u and set(u[0]["groups_id"]) == nhom_mong_doi(
             od, xmlids) else ("sai nhóm" if u else "không có"))
