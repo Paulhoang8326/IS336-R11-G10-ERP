@@ -62,6 +62,8 @@ Chạy lại bao nhiêu lần cũng được: thứ đã có thì không tạo t
 
 Script đặt hóa đơn lập theo số lượng đã giao: bật *Invoice what is delivered* trong Sales Settings và ghi *Invoicing Policy* = *Delivered quantities* cho từng sản phẩm của seed (đổi setting không sửa sản phẩm đã có). Database nạp trước khi có phần này thì chạy lại script một lần: dòng *Cài đặt* cập nhật 1, dòng *Sản phẩm* cập nhật 150; lần sau không đổi gì nữa. Xem [seed_data.md](seed_data.md#dữ-liệu-vào-odoo-ở-đâu) và [o2c_check.md](o2c_check.md).
 
+**Cảnh báo cận date.** Sản phẩm có hạn dùng được đặt *Alert Time* = 30 ngày (tab *Inventory*, mục *Dates*), nên mỗi lô có *Alert Date* = hạn dùng − 30 ngày. Odoo chỉ tính *Alert Date* lúc tạo lô hoặc đổi hạn dùng, nên với database nạp trước khi có phần này, script ghi lại *Alert Date* cho lô đã có (dòng *Ngày cảnh báo lô*); lần sau không đổi gì. Lô đã tới ngày cảnh báo lọc ra bằng bộ lọc *Expiration Alerts* ở *Inventory > Products > Lots/Serial Numbers* (lô hiện nhãn đỏ *Expiration Alert*) và ở *Inventory > Operations > Physical Inventory*. Mỗi ngày cron *Product Expiry Alert* tạo activity cho lô còn tồn đã tới ngày cảnh báo.
+
 ## Bước 3. Kiểm tra
 
 | Menu | Thấy gì |
@@ -70,6 +72,7 @@ Script đặt hóa đơn lập theo số lượng đã giao: bật *Invoice what
 | Inventory > Configuration > Locations | 6 dãy kệ `PL/Stock/Dãy A - Wilmar` đến `Dãy F`, mỗi nhãn một dãy; 240 ô `A-01-1`... trong các dãy. `PL/Stock` có *Removal Strategy* FEFO |
 | Inventory > Configuration > Putaway Rules | 150 quy tắc, mỗi sản phẩm vào dãy của nhà cung cấp |
 | Inventory > Reporting > Stock | 150 mã, 377 lô có hạn dùng, nằm trong ô của dãy đúng nhãn |
+| Inventory > Products > Lots/Serial Numbers, bộ lọc *Expiration Alerts* | Các lô có hạn dùng còn dưới 30 ngày, *Alert Date* = hạn dùng − 30 ngày |
 | Sales > Products > Products | 150 sản phẩm, mã dạng `NCC01-0005`, tab *Sales* có *Invoicing Policy* = *Delivered quantities* |
 | Sales > Configuration > Settings > Invoicing | *Invoicing Policy* chọn *Invoice what is delivered* |
 | Sales > Orders > Customers | 300 khách, gắn nhãn theo nhóm (Tạp hóa, Minimart...) |
@@ -132,7 +135,7 @@ Mật khẩu như [scripts/seminar3/README.md](../scripts/seminar3/README.md#t�
 | 2. Seed | `seed_import.py --orders` | Có cảnh báo |
 | 3. Kho | `setup_warehouse.py` | Script lỗi |
 | 4. Cấu hình | `setup_security.py` trước tiên (mật khẩu tối thiểu 10 ký tự, nhật ký tạo/sửa/xóa của 6 model), rồi `setup_barcode.py`: gán *Picking IN/OUT/Internal options* cho 3 loại thao tác, sửa tùy chọn quét của nhập, xuất, kiểm kê; tạo tài khoản máy quét `may_quet_kho` (mật khẩu từ `MAY_QUET_PASSWORD`); `setup_purchase.py`, `setup_sales.py`; chạy lại không đổi gì thêm | Thiếu `stock_barcodes`, mật khẩu trong biến môi trường ngắn hơn 10 ký tự |
-| 5. Kiểm tra | 1 kho `PL`, 6 dãy, 240 ô; 150 sản phẩm *Invoicing Policy* = *Delivered quantities*; lô và tồn từng lô đúng ô, đúng số lượng trong `ton_kho.csv`; 300 khách đều có hạn dùng tối thiểu; 81 báo giá chưa xác nhận; 4 xe; Sales Settings *Invoice what is delivered*; mật khẩu tối thiểu 10 ký tự và 6 rule nhật ký đang *Subscribed* | Sai điều nào |
+| 5. Kiểm tra | 1 kho `PL`, 6 dãy, 240 ô; 150 sản phẩm *Invoicing Policy* = *Delivered quantities*; lô và tồn từng lô đúng ô, đúng số lượng trong `ton_kho.csv`; 300 khách đều có hạn dùng tối thiểu; 81 báo giá chưa xác nhận; 4 xe; Sales Settings *Invoice what is delivered*; 150 sản phẩm *Alert Time* 30 ngày, mọi lô *Alert Date* = hạn dùng − 30 ngày, bộ lọc *Expiration Alerts* ra đúng số lô của `ton_kho.csv` đã tới ngày cảnh báo; mật khẩu tối thiểu 10 ký tự và 6 rule nhật ký đang *Subscribed* | Sai điều nào |
 | 6. Rà soát | Đọc `pl_moc` cũ (không ghi gì), in những gì không đến từ seed: module, user, đơn bán/mua, phiếu kho, hóa đơn, bút toán, kho, loại thao tác, vị trí, route, quy tắc, và Settings khác giữa hai database | Danh sách khác rỗng: in ra rồi hỏi |
 | 7. Thay | Backup `pl_moc` bằng `scripts/backup.sh` (Windows: `backup.ps1`) vào `backups/`, đổi tên `pl_moc` thành `pl_moc_old_<yyyymmdd_hhmm>`, đổi tên `pl_moc_new` thành `pl_moc` | Hỏi xác nhận, trả lời khác `y` |
 

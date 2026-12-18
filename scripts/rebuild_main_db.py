@@ -13,7 +13,8 @@
    setup_roles.py: tài khoản kế toán, thủ kho, điều phối giao hàng (docs/phan_quyen.md).
 5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy, duyệt đơn
    mua và nhóm quyền của các tài khoản nghiệp vụ, lead time NCC, quy tắc tồn khớp reorder_rules.csv và màn hình
-   Replenishment không có gì cần đặt, độ dài mật khẩu và các rule nhật ký.
+   Replenishment không có gì cần đặt, Alert Time 30 ngày và alert_date của lô, số lô cận date lọc được bằng
+   "Expiration Alerts", độ dài mật khẩu và các rule nhật ký.
 6. Rà soát database chính cũ (chỉ đọc): những gì có trong DB cũ mà không đến từ seed. Danh sách khác rỗng
    thì in ra và hỏi trước khi đi tiếp (trừ khi có --yes).
 7. Thay database chính: backup DB cũ bằng scripts/backup.sh (Windows: backup.ps1), đổi tên DB cũ thành
@@ -51,7 +52,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 
 from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
-from seed_import import Odoo, doc_csv, so  # noqa: E402
+from seed_import import CANH_BAO_NGAY, GIO_VN, Odoo, doc_csv, ngay_canh_bao, so  # noqa: E402
 from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
 from setup_roles import TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
 from setup_sales import TAI_KHOAN as TAI_KHOAN_BAN  # noqa: E402
@@ -247,6 +248,7 @@ def kiem_tra(od, seed):
     ghi("Tổng tồn", f"{sum(sl for _, sl in mong.values()):,.0f}", f"{sum(q['quantity'] for q in quant):,.0f}")
     ghi("Lô sai ô hoặc sai số lượng so với ton_kho.csv", 0, len(sai) + khong_lo)
     ghi("Lô ở cấp dãy, PL/Stock hoặc ngoài ô", 0, ngoai_o)
+    kiem_can_date(od, seed, ghi)
 
     ma_kh = [r["ma_kh"] for r in seed["khach_hang"]]
     khach = od.search_read("res.partner", [("customer_rank", ">", 0), ("parent_id", "=", False)],
@@ -306,6 +308,24 @@ def kiem_tra(od, seed):
     if hong:
         dung(f"database mới sai {len(hong)} điều: {'; '.join(hong)}. Không thay database chính")
     print("Bước 5: PASS")
+
+
+def kiem_can_date(od, seed, ghi):
+    """Cận date: Alert Time của sản phẩm, alert_date của lô, và bộ lọc "Expiration Alerts" của màn hình
+    Lots/Serial Numbers (product_expiry) lọc ra đúng các lô của ton_kho.csv có hạn dùng - 30 ngày đã qua."""
+    sp = od.search_read("product.template", [("use_expiration_date", "=", True)], ["alert_time", "expiration_time"])
+    ghi(f"Sản phẩm có hạn dùng, Alert Time = {CANH_BAO_NGAY} ngày", len(sp),
+        sum(p["alert_time"] == CANH_BAO_NGAY for p in sp if p["expiration_time"]))
+    lo = od.search_read("stock.lot", [("expiration_date", "!=", False)], ["expiration_date", "alert_date"])
+    ghi(f"Lô có alert_date = hạn dùng - {CANH_BAO_NGAY} ngày", len(lo),
+        sum(x["alert_date"] == ngay_canh_bao(x["expiration_date"], CANH_BAO_NGAY) for x in lo))
+    bay_gio = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    mong = sum(1 for r in seed["ton_kho"] if r["han_dung"] and dt.datetime.fromisoformat(r["han_dung"])
+               - dt.timedelta(hours=GIO_VN, days=CANH_BAO_NGAY) <= bay_gio)
+    arch = od("stock.lot", "get_views", [[False, "search"]])["views"]["search"]["arch"]
+    thuc = (od("stock.lot", "search_count", [("alert_date", "<=", f"{bay_gio:%Y-%m-%d %H:%M:%S}")])
+            if 'name="expiration_alerts"' in arch else "không có bộ lọc")
+    ghi("Lô cận date lọc bằng Expiration Alerts", mong, thuc)
 
 
 # ---------------------------------------------------------------- Bước 6
