@@ -74,7 +74,7 @@ IS336-R11-G10-ERP/
 │   ├── setup_barcode.py         # cấu hình quét mã vạch: ô → sản phẩm → lô, chặn quét nhầm lô; tài khoản máy quét
 │   ├── setup_purchase.py        # duyệt mọi đơn mua (Giám đốc), tài khoản giam_doc, nv_mua_hang
 │   ├── setup_sales.py           # cấu hình tài khoản bán hàng (ql_ban_hang, nv_kinh_doanh) cho luồng duyệt công nợ
-│   ├── setup_roles.py           # tài khoản ke_toan, thu_kho, dieu_phoi (mật khẩu từ biến môi trường)
+│   ├── setup_roles.py           # tài khoản ke_toan, thu_kho, dieu_phoi, quan_ly_kho (mật khẩu từ biến môi trường)
 │   ├── setup_security.py        # mật khẩu tối thiểu 10 ký tự, nhật ký auditlog cho 6 model
 │   ├── setup_portal.py          # user kỹ thuật portal_api và portal/backend/.env
 │   ├── portal_spike.py          # thăm dò dữ liệu cho portal, cấp tài khoản portal cho 3 khách demo
@@ -83,6 +83,7 @@ IS336-R11-G10-ERP/
 │   ├── bao_cao.py               # mở báo cáo OCA (tuổi nợ) qua phiên web, dùng trong check_roles, seed_history
 │   ├── rebuild_main_db.py       # dựng lại pl_moc từ seed hiện tại, giữ bản cũ và backup
 │   ├── check_credit_hold.py     # chạy thử pl_credit_hold (8 case duyệt công nợ) trên bản nhân bản của pl_moc
+│   ├── check_warehouse_flow.py  # luồng kho theo vai trò: nhận có HSD, soạn, giao thiếu, quyền Validate và Apply
 │   ├── check_roles.py           # đăng nhập từng vai trò: việc của mình làm được, việc ngoài quyền bị chặn
 │   ├── check_po_approval.py     # Giám đốc duyệt đơn mua, NV mua hàng không tự duyệt được
 │   ├── check_reorder.py         # quy tắc tồn Min/Max, Replenishment tạo RFQ

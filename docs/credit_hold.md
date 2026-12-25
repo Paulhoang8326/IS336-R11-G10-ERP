@@ -92,6 +92,8 @@ Unit test có thêm: nhiều đơn liên tiếp và nhiều đơn một lần c�
 
 **Đã chạy** ngày 18/12/2026 trên bản nhân bản của `pl_moc_new` (dựng bằng `rebuild_main_db.py --skip-swap`): 8/8 case pass. Case 8: khách KH0145 hạn mức 5.000.000 đ, ba đơn 7 thùng 1.918.728 đ; hai đơn đầu `sale`, đơn thứ ba bị giữ với lý do "nợ hiện tại 0 + đơn đã xác nhận chưa xuất hóa đơn 3.837.456 + đơn này 1.918.728 = 5.756.184 > hạn mức 5.000.000". Unit test: 26 test pass.
 
+**Với bộ đơn của ngày mốc**, ngày 25/12/2026 trên bản nhân bản: gán 81 báo giá cho `nv_kinh_doanh` rồi xác nhận lần lượt, 76 đơn thành *Sales Order*, **5 đơn bị giữ** vì vượt hạn mức (`DB20261029-006`, `-016`, `-032`, `-046`, `-081`). Mỗi khách trong bộ này chỉ có một đơn nên phần `credit_to_invoice` chưa làm thêm đơn nào bị giữ. Với từng đơn, công nợ dự kiến được so với cách tính độc lập (hóa đơn đã post + các đơn khác đã xác nhận + đơn này), trước và sau khi xác nhận: không lệch đơn nào, tức đơn đang xét chỉ được tính một lần. Admin và quản lý bán hàng xác nhận thì cả 81 đơn qua thẳng.
+
 ## Đơn giản hóa trong phạm vi đồ án
 
 - **Không có ngày ân hạn (grace period)**: hóa đơn quá hạn ngay khi `invoice_date_due < hôm nay` (đến hạn đúng hôm nay chưa tính quá hạn).

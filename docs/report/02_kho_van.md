@@ -20,6 +20,8 @@ TODO: cần bổ sung - nguồn trích dẫn cho định nghĩa lô, FEFO, FIFO 
 | `pl_fefo_pick` | Mỗi khách có *Min. Shelf Life at Delivery (%)*. Khi giữ hàng, chỉ xét lô còn đủ mức này vào ngày giao, trong đó vẫn lấy lô hết hạn sớm nhất |
 | Mức theo nhóm khách | Tạp hóa, quán ăn 30%; minimart 50%; khách sạn, căn tin khu công nghiệp 60% |
 | Chặn khi giao | *Validate* phiếu có lô không đủ hạn thì báo lỗi |
+| Khi nhận hàng | `/scan` bắt nhập hạn in trên bao bì, cảnh báo lô dưới 70%, từ chối lô hết hạn |
+| Cảnh báo cận date | Khi lô còn 40% hạn dùng, trước mức 30% của khách dễ nhất. Dựng theo ngày mốc 25/12/2026: 43 trên 377 lô |
 
 Ví dụ đã chạy 25/12/2026, nước mắm `NCC01-0054`, giao 26/12/2026, cùng ô `A-03-2`:
 
@@ -34,9 +36,9 @@ Cách viết module và công thức: [fefo_pick.md](../fefo_pick.md).
 **Giới hạn**
 
 - Tổng hạn dùng lấy theo sản phẩm, vì lô chưa có ngày sản xuất.
-- Nhận lô qua `/scan` thì hạn tự tính, không nhập hạn in trên bao bì. Hạn sai thì FEFO sai.
-- Mức 70% hạn dùng khi nhận hàng do người kiểm, hệ thống không kiểm.
-- Ngày cảnh báo cận date trên `pl_moc` đang trùng ngày hết hạn, nên chưa có cảnh báo sớm.
+- Hạn dùng do người nhận gõ. Gõ sai thì FEFO sai; trang chỉ bắt được ngày đã qua, dưới 70% hoặc dài hơn hạn dùng của sản phẩm.
+- Cảnh báo 70% chỉ có ở `/scan`, không có khi nhận trên form của Odoo.
+- `pl_moc` chưa nâng cấp nên ngày cảnh báo cận date trên đó vẫn trùng ngày hết hạn.
 
 ## 2. Mã vạch trong vận hành kho
 
@@ -52,7 +54,7 @@ TODO: cần bổ sung - nguồn trích dẫn về EAN-13 (tài liệu GS1) và v
 
 - App *Barcode* của Odoo chỉ có ở bản Enterprise. Nhóm dùng module OCA `stock_barcodes`.
 - Thứ tự quét bắt buộc khi nhập, xuất, kiểm kê: ô kệ → sản phẩm → lô. Quét sai bước hoặc sai lô thì không ghi gì.
-- `pl_scan_mobile`: trang `/scan` cho điện thoại, có nhận hàng, soạn hàng xuất, kiểm kê.
+- `pl_scan_mobile`: trang `/scan` cho điện thoại, có nhận hàng, soạn hàng xuất, kiểm kê. Soạn hàng không trừ tồn.
 - `pl_barcode_camera`: quét bằng camera trong app *Barcodes*. `pl_product_barcode`: sinh mã EAN-13 nội bộ.
 - Trên `pl_moc`: 150 sản phẩm, 146 quy cách thùng và các ô kệ đều có mã.
 
@@ -62,7 +64,6 @@ Cấu hình, cách dùng trên iPhone và kết quả thử: [barcode.md](../bar
 
 - Mã sản phẩm trong dữ liệu demo là mã nội bộ, không phải mã in trên bao bì thật.
 - Camera cần HTTPS và cùng mạng Wi-Fi với máy chủ. Không quét được thì gõ mã.
-- `/scan` tự hoàn tất phiếu khi quét đủ, xem [quyết định 1](00_doi_chieu.md#1-thời-điểm-validate-phiếu-xuất).
 - `/scan` không hiện ô gợi ý khi nhận hàng và chưa hỗ trợ chuyển ô nội bộ.
 - Chưa đo thời gian và tỷ lệ sai trước và sau khi quét. TODO: cần bổ sung - số liệu đo thực tế nếu muốn nêu lợi ích bằng con số.
 

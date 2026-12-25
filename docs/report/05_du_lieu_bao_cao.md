@@ -52,7 +52,7 @@ Menu: *Inventory > Products > Lots / Serial Numbers*. Model `stock.lot`.
 | Lot/Serial Number (`name`) | `L` + ngày sản xuất dạng `yymmdd` |
 | Product (`product_id`) | Một lô chỉ thuộc một sản phẩm |
 | Expiration Date (`expiration_date`) | Ngày hết hạn, FEFO dựa vào mốc này |
-| Best before, Removal, Alert Date (`use_date`, `removal_date`, `alert_date`) | Trên `pl_moc`, *Alert Date* đang trùng ngày hết hạn |
+| Best before, Removal, Alert Date (`use_date`, `removal_date`, `alert_date`) | *Alert Date* là ngày lô còn 40% hạn dùng. `pl_moc` chưa nâng cấp nên còn trùng ngày hết hạn |
 | Remaining Shelf Life (%) (`pl_remaining_shelf_life_pct`) | Trường nhóm thêm, tính theo hôm nay |
 
 ### Xe (4)
@@ -67,7 +67,7 @@ Dùng cho: bảng đặc tả dữ liệu ở 3.2 đến 3.7.
 | --- | --- | --- | --- | --- |
 | Báo giá, đơn bán | `sale.order` | `S00084` | Quotation, Quotation Sent, Sales Order, Cancelled | Khách, *Delivery Date* (`commitment_date`), bảng giá, dòng hàng, `pl_credit_state`, `pl_credit_reason` |
 | Đơn mua | `purchase.order` | `P00001` | RFQ, RFQ Sent, To Approve, Purchase Order, Cancelled | NCC, *Expected Arrival*, dòng hàng, *Source Document* |
-| Phiếu nhập, phiếu xuất | `stock.picking` | `PL/IN/00001`, `PL/OUT/00001` | Draft, Waiting, Ready, Done, Cancelled | Đối tác, *Scheduled Date*, chuyến (`pl_trip_id`), thứ tự điểm (`pl_stop_sequence`) |
+| Phiếu nhập, phiếu xuất | `stock.picking` | `PL/IN/00001`, `PL/OUT/00001` | Draft, Waiting, Ready, Done, Cancelled | Đối tác, *Scheduled Date*, chuyến (`pl_trip_id`), thứ tự điểm (`pl_stop_sequence`), trạng thái soạn (`pl_pick_state`), người soạn, giờ soạn (`pl_pick_user_id`, `pl_pick_date`) |
 | Dòng chi tiết phiếu | `stock.move.line` | | | Sản phẩm, lô, ô đi, ô đến, số lượng |
 | Tồn theo ô, lô | `stock.quant` | | | Số lượng, đã giữ, *Counted Quantity* |
 | Kế hoạch giao, chuyến | `pl.delivery.plan`, `pl.delivery.trip` | `DP/2026/0001` | Draft, Routed, Confirmed | Ngày, kho, xe, điểm dừng, tải, km |
@@ -79,7 +79,7 @@ Hiện `pl_moc` có 81 báo giá, 150 bút toán tồn đầu kỳ và chưa có
 
 ## 3. Báo cáo xem được
 
-Dùng cho: 4.6. Menu đọc từ `pl_moc`. Cột "Ai thấy" đo bằng cách đăng nhập từng tài khoản trên bản nhân bản, xét cả menu cha. Không kể `portal_api`.
+Dùng cho: 4.6. Menu đọc từ `pl_moc`. Cột "Ai thấy" đo bằng cách đăng nhập từng tài khoản trên bản nhân bản, xét cả menu cha. Không kể `portal_api`. Bảng đo trên `pl_moc` hiện tại. Sau khi nâng cấp, `quan_ly_kho` thấy mọi menu kho, `ke_toan` thấy menu hóa đơn và công nợ, `thu_kho`, `dieu_phoi` thấy lô, kiểm kê và kế hoạch giao: [bao_cao.md](../bao_cao.md).
 
 | Báo cáo | Menu | Trả lời câu hỏi | Ai thấy | Dữ liệu trên `pl_moc` |
 | --- | --- | --- | --- | --- |
@@ -100,9 +100,17 @@ Dùng cho: 4.6. Menu đọc từ `pl_moc`. Cột "Ai thấy" đo bằng cách đ
 
 Bản in: *Loading Sheet* của chuyến, *Delivery Slip*, *Picking Operations*, *Purchase Order*, hóa đơn PDF.
 
-**Chưa có trên `pl_moc`**: báo cáo tuổi nợ (Aged Receivable), bản đối chiếu công nợ, bảng cân đối kế toán. Hai báo cáo đầu có trong module OCA chưa cài.
+**Có sau khi nâng cấp**: tuổi nợ (*Aged Partner Balance*), *Open Items*, *General Ledger*, *Trial Balance*, ở *Invoicing > Reporting > OCA accounting reports*. Vẫn chưa có: bản đối chiếu công nợ gửi khách, bảng cân đối kế toán.
 
-**Xem hàng cận date thế nào.** Bộ lọc *Expiration Alerts* hiện chỉ ra lô đã hết hạn, 7 lô tính tới 25/12/2026. Muốn thấy lô sắp hết hạn thì mở danh sách lô, sắp theo *Expiration Date*.
+**Xem hàng cận date thế nào.** Bộ lọc *Expiration Alerts* ở danh sách lô, *Inventory > Products > Lots / Serial Numbers*. Lô vào danh sách khi còn 40% hạn dùng.
+
+Số lô theo % hạn dùng còn lại, database dựng theo ngày mốc 25/12/2026 (377 lô):
+
+| Đã hết hạn | 0–30% | 30–40% | 40–50% | 50–60% | 60–70% | Từ 70% |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | 5 | 36 | 87 | 51 | 46 | 150 |
+
+Ba nhóm đầu là 43 lô đang cảnh báo, bằng 11% số lô và 5,8% giá trị tồn (168.419.700 đ). Trên `pl_moc` chưa nâng cấp, bộ lọc chỉ ra lô đã hết hạn.
 
 ## Chỉ số kho vận
 

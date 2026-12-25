@@ -114,20 +114,41 @@ Module `pl_scan_mobile` thêm trang `/scan` cho máy quét dùng chung của kho
 
 Bố cục: nửa trên là camera tràn viền với khung quét mã vạch (chữ nhật ngang, góc mảnh, vạch ngắm đỏ, vùng ngoài phủ tối nhẹ), nút quay lại, *Thoát*, *Gõ mã* và ô thông tin phiếu nổi trên hình. Nửa dưới là tấm nền sáng cuộn riêng: câu nhắc bước tiếp theo, mã cần quét, thanh bước (ô → sản phẩm → lô → số lượng) và danh sách hàng chia dòng như bảng.
 
-Trang chỉ gom các bước lại cho điện thoại. Phía server vẫn gọi đúng các màn hình quét của `stock_barcodes` như app *Barcodes*, nên thứ tự quét và kiểm tra ô, sản phẩm, lô là cấu hình của `setup_barcode.py` (mục trên), lô còn đủ hạn là của `pl_fefo_pick`.
+Phía server gọi đúng các màn hình quét của `stock_barcodes` như app *Barcodes*, nên thứ tự quét và kiểm tra ô, sản phẩm, lô là cấu hình của `setup_barcode.py` (mục trên), lô còn đủ hạn là của `pl_fefo_pick`. Module thêm hai việc: phiếu xuất soạn xong chỉ ghi *đã soạn*, và nhận lô mới phải nhập hạn dùng.
 
 | Mục | Làm gì |
 | --- | --- |
 | Màn hình đầu | 3 ô: **Nhận hàng**, **Soạn hàng xuất** (kèm số phiếu đang chờ), **Kiểm kê**. Quét mã in trên phiếu giấy (ví dụ `PL/OUT/00012`) là vào thẳng phiếu |
-| Nhận hàng | Quét ô kệ cất → sản phẩm → số lô (lô mới thì tạo) → nhập số lượng (có nút cộng 1 thùng). Nhận đủ thì phiếu tự hoàn tất. Thiếu thì bấm *Hoàn tất phiếu*, chọn tạo phiếu bổ sung cho phần còn thiếu hoặc bỏ |
-| Soạn hàng xuất | Trang nhắc ô, sản phẩm, lô FEFO đang giữ ("Cần: L251223"). Quét ô → sản phẩm → lô; lô khác báo *Sai lô*, không ghi gì. Lấy đủ mọi dòng thì phiếu tự hoàn tất (xem lưu ý dưới bảng) |
+| Nhận hàng | Quét ô kệ cất → sản phẩm → số lô → hạn dùng in trên bao bì (chỉ lô mới) và số lượng (có nút cộng 1 thùng). Nhận đủ thì phiếu tự hoàn tất. Thiếu thì bấm *Hoàn tất phiếu*, chọn tạo phiếu bổ sung cho phần còn thiếu hoặc bỏ |
+| Soạn hàng xuất | Trang nhắc ô, sản phẩm, lô FEFO đang giữ ("Cần: L251223"). Quét ô → sản phẩm → lô; lô khác báo *Sai lô*, không ghi gì. Lấy đủ mọi dòng thì phiếu được ghi **đã soạn**, chờ giao. Thiếu thì bấm *Kết thúc soạn* > *Kết thúc, ghi soạn thiếu* |
 | Kiểm kê | Quét ô → sản phẩm (hoặc thùng) → lô → nhập số đếm. Ô giữ nguyên để đếm tiếp. Trang chỉ ghi số đếm; quản lý kho áp chênh lệch trên Odoo (*Inventory > Physical Inventory*, *Apply*) |
 
-Lưu ý khi dùng:
+**Soạn hàng xuất.** Soạn không phải *Validate*: tồn kho và số đã giao trên đơn chưa đổi. Phiếu vẫn *Ready*, vẫn nằm trong chuyến và Batch Transfer.
 
-- **Soạn hàng xuất**: hoàn tất phiếu là *Validate* thật. Tồn kho giảm và đơn bán ghi đã giao ngay lúc soạn xong, trước khi xe đi. Phiếu Done không còn vào kế hoạch giao hàng, nên phải lập tuyến và *Confirm* kế hoạch trước rồi mới soạn. Khách nhận thiếu thì làm phiếu trả (*Return*).
-- **Nhận hàng**: trang không có bước nhập hạn dùng. Lô mới lấy hạn = ngày dự kiến của phiếu + *Expiration Time* của sản phẩm; hạn in trên bao bì khác thì sửa trên Odoo. Trang cũng không hiện ô kệ gợi ý và nhận bất kỳ ô nào được quét.
-- **Kiểm kê**: trang không có nút *Apply*, nhưng Odoo không chặn `may_quet_kho` áp chênh lệch ở màn hình *Physical Inventory*. Việc chỉ quản lý được áp là quy định, chưa phải ràng buộc của hệ thống.
+| Trạng thái trên phiếu (*Picking Status*) | Khi nào | Trên `/scan` | Trên Odoo |
+| --- | --- | --- | --- |
+| *Picking in Progress* | Đã quét được dòng đầu, chưa kết thúc | Còn trong danh sách, nhãn *Đang soạn* | Chưa *Validate* được. Kết thúc bằng `/scan` hoặc nút *Finish Picking* |
+| *Picked Short* | Kết thúc khi còn thiếu | Còn trong danh sách, nhãn *Soạn thiếu*; mở lại để lấy tiếp | *Quantity* là số đã lấy, nhỏ hơn *Demand* |
+| *Picked* | Lấy đủ | Không còn trong danh sách | *Quantity* bằng *Demand* |
+
+- Khi xe về, điều phối mở phiếu trên Odoo, sửa *Quantity* bằng số khách thực nhận, *Validate*, chọn *Create Backorder* hoặc *No Backorder*. Lúc này mới trừ tồn và ghi đã giao. Dòng có nhiều lô thì sửa ở chi tiết dòng để chọn đúng lô khách trả lại; sửa thẳng *Quantity* thì Odoo bớt lô được giữ sau cùng.
+- Phiếu đã soạn không tự giữ thêm hàng mới về. Đơn bán tăng số lượng sau khi soạn thì phiếu chuyển lại thành *Picked Short*.
+- Nút *Pick Again* bỏ số đã lấy, đưa phiếu về danh sách chờ soạn.
+- Chỉ điều phối và quản lý kho *Validate* được phiếu giao khách ([phan_quyen.md](phan_quyen.md#nút-cần-nhóm-riêng)).
+
+**Nhận hàng.** Lô mới phải nhập hạn dùng in trên bao bì, thiếu thì không ghi.
+
+| Trường hợp | Trang làm gì |
+| --- | --- |
+| Còn từ 70% hạn dùng | Ghi bình thường |
+| Dưới 70% | Cảnh báo đỏ kèm % còn lại. Phải bấm *Vẫn nhận lô này*; phiếu nhập ghi lại ai đã nhận |
+| Dài hơn hạn dùng của sản phẩm | Hỏi lại, thường là gõ nhầm năm |
+| Đã hết hạn | Không nhận |
+| Lô đã có trong hệ thống | Hiện hạn đang lưu, không cho ghi đè. Bao bì ghi khác thì báo quản lý kho sửa trên Odoo |
+
+% còn lại = số ngày còn lại / *Expiration Time* của sản phẩm. Mức 70% là hằng số `MUC_NHAN_PCT` trong `custom_addons/pl_scan_mobile/services/han_dung.py`. Trang chưa hiện ô kệ gợi ý và nhận bất kỳ ô nào được quét. Quy tắc này chỉ có ở `/scan`; nhận trên form phiếu của Odoo thì tự nhập *Expiration Date*, không có cảnh báo.
+
+**Kiểm kê.** Trang chỉ ghi số đếm. *Apply* chỉ quản lý kho làm được; người khác không thấy nút, gọi qua API cũng bị từ chối.
 
 Camera không đọc được thì bấm *Gõ mã* ở góc dưới trái camera, thanh nhập mở ở đáy. Chạm *Thoát* để đăng xuất.
 
@@ -182,10 +203,14 @@ python3 scripts/check_scan_mobile.py --keep   # giữ pl_scan_check để mở /
 | --- | --- | --- |
 | 0 | `setup_barcode.py` hai lần; đăng nhập form `/web/login` bằng `may_quet_kho` | Vào thẳng `/scan`; tài khoản không sửa được đơn bán, đơn mua, không vào kế toán |
 | 1. Nhận hàng | Đơn mua 2 thùng. Quét mã phiếu mở phiếu; sản phẩm trước ô bị từ chối; ô → sản phẩm → lô mới → 1 thùng; Hoàn tất, chọn tạo phiếu bổ sung | Phiếu done, lô mới 1 thùng ở ô vừa quét, phiếu bổ sung còn 1 thùng |
-| 2. Soạn hàng | Đơn bán 1 thùng. Trang nhắc ô và lô FEFO; sản phẩm trước ô bị từ chối; lô khác cùng ô báo *Sai lô*; lô không có bị từ chối; lô đúng | Quét nhầm không ghi gì; quét đúng lô thì phiếu tự hoàn tất; tồn lô giữ giảm 1 thùng, lô sai không đổi |
+| 2. Soạn hàng | Đơn bán 1 thùng. Trang nhắc ô và lô FEFO; sản phẩm trước ô bị từ chối; lô khác cùng ô báo *Sai lô* và nhắc quét lại số lô; lô không có bị từ chối; lô đúng | Quét nhầm không ghi gì; quét đúng thì phiếu *đã soạn*, vẫn *Ready*, tồn hai lô không đổi, số đã giao 0 |
 | 3. Kiểm kê | Ô → sản phẩm → lô → số đếm thiếu 2 | Số đếm ghi vào quant, tồn chưa đổi (chờ Apply) |
 
-Ngày 2026-12-05 trên bản nhân bản của `pl_moc`: PASS cả 4 bước. Mở thử `/scan` trên trình duyệt ở cỡ màn hình điện thoại (gõ mã thay cho camera): đăng nhập vào thẳng trang quét, soạn hàng nhắc đúng lô, quét lô không có báo đỏ, quét đúng lô thì phiếu tự hoàn tất. Cùng ngày, quét bằng camera iPhone thật trên bản nhân bản `pl_scan_demo` (qua `caddy`): quét được.
+Từ ngày 2026-12-25 bước 1 có thêm nhập hạn dùng, và bước 2 đổi kỳ vọng: trước đây quét đủ thì phiếu xuất Done và trừ tồn, nay chỉ ghi đã soạn. Chạy lại ngày 2026-12-25: PASS cả 4 bước.
+
+`scripts/check_warehouse_flow.py` kiểm phần còn lại của luồng kho bằng đúng tài khoản từng vai trò, trên bản nhân bản `pl_warehouse_check`: soạn đủ và soạn thiếu, giao thiếu có và không backorder, hai lô khác hạn, quyền *Validate* và *Apply* qua từng đường gọi API. Kết quả: [report/00_doi_chieu.md](report/00_doi_chieu.md#kết-quả-kiểm-tra-sau-khi-sửa).
+
+Kết quả cũ, ngày 2026-12-05 trên bản nhân bản của `pl_moc`: PASS cả 4 bước. Mở thử `/scan` trên trình duyệt ở cỡ màn hình điện thoại (gõ mã thay cho camera): đăng nhập vào thẳng trang quét, soạn hàng nhắc đúng lô, quét lô không có báo đỏ, quét đúng lô thì phiếu tự hoàn tất. Cùng ngày, quét bằng camera iPhone thật trên bản nhân bản `pl_scan_demo` (qua `caddy`): quét được.
 
 Lần kiểm trước, ngày 2026-10-16 trên `erp_smoke` (macOS, Odoo 18.0-20260926): cài `pl_barcode_camera` không lỗi. Hộp thoại mở được từ menu chính và từ màn hình quét của `WH/IN/00001`. Nhập mã sản phẩm qua ô *Enter a barcode...* làm số lượng của phiếu tăng từ 0/5 lên 1/5. Ở menu chính, một mã không gắn action nào báo "No action found". Phần đọc mã từ video chưa kiểm được trong lần này, vì trình duyệt dùng để test chặn camera.
 

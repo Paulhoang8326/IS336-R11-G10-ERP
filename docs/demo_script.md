@@ -23,20 +23,20 @@ Giao diện Odoo để tiếng Anh, nên tên menu và nút ghi bằng tiếng A
 
 ### Tài khoản
 
-Mật khẩu các tài khoản nội bộ là `DEMO_PASSWORD` trong `.env` (chỉ áp dụng trên `pl_demo`). Mật khẩu khách portal nằm trong `portal/backend/.env.example` (khối `PORTAL_DEMO_*`).
+Mật khẩu các tài khoản nội bộ là `DEMO_PASSWORD` trong `.env` (chỉ áp dụng trên `pl_demo`). Mật khẩu khách portal nằm trong `portal/backend/.env` (khối `PORTAL_DEMO_*`, ngoài Git).
 
 | Vai | Đăng nhập | Dùng ở bước |
 | --- | --- | --- |
 | NV mua hàng | `nv_mua_hang` | 1 |
 | Giám đốc | `giam_doc` | 2 |
-| Thủ kho | `may_quet_kho` trên `/scan`, `thu_kho` trên Odoo | 3, 10, 11 |
+| Thủ kho | `may_quet_kho` trên `/scan`, `thu_kho` trên Odoo | 3, 10 |
 | Kế toán | `ke_toan` | 4, 12, 13 |
 | Khách (khách sạn Ngọc Hân) | `kh0250@portal-demo.test` trên portal `http://localhost:3000` | 5 |
 | NV kinh doanh (NVKD) | `nv_kinh_doanh` | 5, 6, 7, 8 |
 | Quản lý bán hàng | `ql_ban_hang` | 7 |
-| Điều phối | `dieu_phoi` | 9 |
+| Điều phối | `dieu_phoi` | 9, 11 |
 
-`thu_kho`, `dieu_phoi`, `ke_toan` chỉ có trên `pl_demo`, do `make_demo_db.py` tạo.
+`thu_kho`, `dieu_phoi`, `ke_toan` do `setup_roles.py` tạo; `pl_moc` chưa có thì `make_demo_db.py` tạo trên `pl_demo`.
 
 ### Tab mở sẵn
 
@@ -46,7 +46,7 @@ Mỗi trình duyệt giữ một phiên Odoo cho mỗi tên máy, và `localhost
 | --- | --- | --- | --- |
 | A. Chrome | `http://localhost:8069` | `nv_kinh_doanh` | Sales > Orders > Quotations |
 | B. Chrome | `http://127.0.0.1:8069` | `nv_mua_hang` → `giam_doc` → `ke_toan` | Inventory > Operations > Procurement > Replenishment |
-| C. Chrome ẩn danh | `http://localhost:8069` | `thu_kho` → `dieu_phoi` → `thu_kho`, sau đó `ql_ban_hang` ở bước 7 | Inventory > Delivery Planning > Delivery Plans |
+| C. Chrome ẩn danh | `http://localhost:8069` | `dieu_phoi` (bước 9) → `thu_kho` (bước 10) → `dieu_phoi` (bước 11), sau đó `ql_ban_hang` ở bước 7 | Inventory > Delivery Planning > Delivery Plans |
 | D. Safari hoặc điện thoại | `http://localhost:8069/scan` (điện thoại: `https://<máy>.local:8443/scan`) | `may_quet_kho` | Màn hình 3 ô của `/scan` |
 | E. Safari, tab thứ hai | `http://localhost:3000` | `kh0250@portal-demo.test` | Trang đặt hàng của portal |
 
@@ -88,24 +88,23 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
 #### Bước 2. Giám đốc duyệt PO (30 giây)
 
 - **Vai**: Giám đốc, `giam_doc` (cửa sổ B, đăng nhập lại).
-- **Menu**: Purchase > Orders > Purchase Orders, lọc *To Approve*.
+- **Menu**: Purchase > Orders > Requests for Quotation, lọc *To Approve*.
 - **Thao tác**: mở `P00001`, bấm **Approve Order**.
 - **Kết quả phải thấy**: `P00001` thành **Purchase Order**, nút Receipt hiện 1 phiếu `PL/IN/00001` Ready `[2a]`.
 - **Thuyết minh**: "Ngưỡng duyệt đặt 0 đồng: mọi PO, kể cả đơn nhỏ, đều qua Giám đốc."
 
 #### Bước 3. Nhận hàng: quét lô, ghi HSD, cất vào ô kệ (1 phút 45 giây)
 
-- **Vai**: Thủ kho, `may_quet_kho` trên `/scan` (cửa sổ D), rồi `thu_kho` (cửa sổ C).
+- **Vai**: Thủ kho, `may_quet_kho` trên `/scan` (cửa sổ D).
 - **Menu**: `/scan` > **Nhận hàng** > `PL/IN/00001` (hoặc quét mã phiếu).
 - **Thao tác**:
   1. Quét (hoặc *Gõ mã*) mã sản phẩm `2990000000545` trước: trang báo sai bước.
-  2. Quét ô `A-03-2` → sản phẩm `2990000000545` → số lô `L` + ngày nhận dạng `yymmdd` (ví dụ `L261210`) → nhập số lượng 720.
-  3. Trên Odoo (`thu_kho`): Inventory > Products > Lots / Serial Numbers, mở lô vừa nhận, sửa **Expiration Date** theo HSD in trên thùng, Save.
+  2. Quét ô `A-03-2` → sản phẩm `2990000000545` → số lô `L` + ngày nhận dạng `yymmdd` (ví dụ `L261210`) → chọn HSD in trên thùng → nhập số lượng 720 → **Nhận**.
 - **Kết quả phải thấy**:
   - Phiếu nhập gợi ý ô `A-03-2` thuộc Dãy A - Wilmar theo quy tắc cất hàng; quét sản phẩm trước ô bị từ chối `[3a]`.
-  - Sau khi quét lô, trang nhắc nhập số lượng, gợi ý 720; nhập 720 thì phiếu tự hoàn tất, `PL/IN/00001` Done `[3b]`.
-  - Lô mới nằm ở `PL/Stock/Dãy A - Wilmar/A-03-2`, 720 chai; Odoo tự điền HSD = ngày nhận dự kiến trên phiếu + 720 ngày `[3c]`.
-  - Sửa xong: lô có HSD theo nhãn, Removal Date tính lại để FEFO dùng `[3d]`.
+  - Sau khi quét lô, trang đòi HSD in trên bao bì và số lượng, gợi ý 720; nhập đủ thì phiếu tự hoàn tất, `PL/IN/00001` Done `[3b]`.
+  - Lô mới nằm ở `PL/Stock/Dãy A - Wilmar/A-03-2`, 720 chai `[3c]`.
+  - Lô lưu đúng HSD trên nhãn, có Removal Date để FEFO dùng `[3d]`.
 - **Thuyết minh**: "Quét theo thứ tự ô → sản phẩm → lô, quét sai bước bị chặn. Hàng đi thẳng vào ô kệ theo quy tắc cất hàng của dãy Wilmar. HSD là dữ liệu FEFO dùng ở bước xuất."
 
 #### Bước 4. Hóa đơn NCC theo số thực nhận, trả tiền (1 phút 15 giây)
@@ -181,18 +180,18 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
 - **Kết quả phải thấy**:
   - Loading Sheet in ra PDF theo thứ tự xếp lên xe (điểm giao cuối xếp trước) `[10a]`.
   - Mọi dòng soạn hàng của các phiếu kịch bản lấy từ một ô kệ cụ thể, không phải `PL/Stock` chung `[10b]`.
-  - `/scan` nhắc ô `A-06-2`, rồi nhắc lô `L260709`; quét `L260417` báo **Sai lô**, không ghi gì; quét `L260709` thì phiếu tự hoàn tất `[10c]`.
+  - `/scan` nhắc ô `A-06-2`, rồi nhắc lô `L260709`; quét `L260417` báo **Sai lô**, không ghi gì; quét `L260709` thì phiếu báo **đã soạn, chờ giao**. Trên Odoo phiếu vẫn Ready, Picking Status = Picked, tồn chưa trừ `[10c]`.
 - **Thuyết minh**: "Loading Sheet cho thứ tự xếp xe và lô; ô nguồn nằm ở Batch Transfer và trên máy quét. Máy quét không cho lấy nhầm lô cận date cho khách sạn."
 
 #### Bước 11. Giao hàng, ngoại lệ thiếu hàng (1 phút)
 
-- **Vai**: Thủ kho, `thu_kho` (cửa sổ C).
+- **Vai**: Điều phối, `dieu_phoi` (cửa sổ C, đăng nhập lại).
 - **Menu**: Inventory > Operations > Transfers > Deliveries.
-- **Thao tác**: mở phiếu minimart (`PL/OUT/00082`), **Validate**. Mở phiếu tạp hóa (`PL/OUT/00084`): dòng Tea+ chỉ giữ được 216/288, **Validate**, chọn **Create Backorder**.
+- **Thao tác**: mở phiếu khách sạn đã soạn (`PL/OUT/00085`), **Validate**. Mở phiếu minimart (`PL/OUT/00082`), **Validate**. Mở phiếu tạp hóa (`PL/OUT/00084`): dòng Tea+ chỉ giữ được 216/288, **Validate**, chọn **Create Backorder**.
 - **Kết quả phải thấy**:
-  - Phiếu minimart Done, không có backorder `[11a]`.
+  - Phiếu khách sạn và minimart Done, không có backorder; tồn trừ lúc này. Thủ kho không Validate được phiếu giao khách `[11a]`.
   - Phiếu tạp hóa: Odoo hỏi backorder; Done với 1 thùng bột nếp + 9/12 thùng Tea+; backorder `PL/OUT/00086` còn 3 thùng Tea+ chờ hàng `[11b]`.
-- **Thuyết minh**: "Giao phần đang có, phần thiếu thành phiếu bổ sung, đơn bán vẫn theo dõi được số còn nợ khách."
+- **Thuyết minh**: "Soạn xong chưa trừ tồn. Xe về, điều phối ghi số khách thực nhận rồi mới Validate. Giao phần đang có, phần thiếu thành phiếu bổ sung, đơn bán vẫn theo dõi được số còn nợ khách."
 
 ### D. Thu tiền
 
@@ -265,9 +264,9 @@ Chạy `python3 scripts/check_demo.py`, cuối output có mục *Điều kiểm 
 | 1 | 1c | `P00001` To Approve, chưa có phiếu nhập | `button_confirm` bằng `nv_mua_hang`: `state = to approve`, `picking_ids` rỗng |
 | 2 | 2a | Purchase Order, 1 phiếu nhập Ready | `button_approve` bằng `giam_doc`: `state = purchase`, đúng 1 phiếu `assigned` |
 | 3 | 3a | Gợi ý ô dãy A, quét sản phẩm trước ô bị chặn | `location_dest_id` của dòng nhập là ô con của dãy `PL-A`; `/scan/api/quet` mã sản phẩm trước ô trả lỗi |
-| 3 | 3b | Nhắc số lượng 720, nhập đủ thì tự Done | Qua API `/scan` bằng `may_quet_kho`: sau khi quét lô `nhap_so_luong = True`, `goi_y_sl = 720`; `so_luong` 720 trả `xong`, phiếu `done` |
-| 3 | 3c | Lô ở ô `A-03-2`, 720, HSD tự điền | `stock.quant` của lô mới đúng ô và số lượng; `expiration_date` = ngày dự kiến của phiếu + `expiration_time` (lệch tối đa 1 ngày) |
-| 3 | 3d | Sửa HSD theo nhãn | `thu_kho` ghi `expiration_date` = HSD nhãn; đọc lại đúng ngày, có `removal_date` |
+| 3 | 3b | Đòi HSD và số lượng 720, nhập đủ thì tự Done | Qua API `/scan` bằng `may_quet_kho`: sau khi quét lô `nhap_so_luong = True`, `goi_y_sl = 720`, `han.nhap = True`; `so_luong` 720 kèm HSD trả `xong`, phiếu `done` |
+| 3 | 3c | Lô ở ô `A-03-2`, 720 | `stock.quant` của lô mới đúng ô và số lượng |
+| 3 | 3d | Lô lưu đúng HSD trên nhãn | `expiration_date` của lô = HSD nhãn, có `removal_date` |
 | 4 | 4a | Hóa đơn NCC = số đã nhận | `action_create_invoice` bằng `ke_toan`, post: `in_invoice` posted, số lượng = `qty_received` = 720, `amount_untaxed` = 720 × đơn giá |
 | 4 | 4b | Paid từ sổ Bank | `account.payment.register` sổ bank: `payment_state` paid (hoặc in_payment), `amount_residual = 0` |
 | 5 | 5a | Portal Chờ duyệt; báo giá nháp, Source Portal, việc cho NVKD | API portal (`POST /api/orders`) trả 201, nhãn *Chờ duyệt*; `sale.order` draft, `origin = Portal`, `user_id` = NV kinh doanh, có `mail.activity` *Duyệt đơn từ portal* của NV kinh doanh |
@@ -283,9 +282,9 @@ Chạy `python3 scripts/check_demo.py`, cuối output có mục *Điều kiểm 
 | 9 | 9d | Confirmed, batch mỗi chuyến, phiếu có xe và số điểm | `action_confirm`: `state = confirmed`, mỗi chuyến có `batch_id`; phiếu có `pl_trip_id`, `pl_stop_sequence`, `batch_id` |
 | 10 | 10a | Loading Sheet in ra PDF | `thu_kho` đăng nhập web, tải `/report/pdf/pl_delivery_route.report_loading_sheet/<chuyến>`: nội dung PDF |
 | 10 | 10b | Dòng soạn hàng lấy từ ô kệ cụ thể | `location_id` của mọi dòng giữ hàng là ô lá dưới `PL/Stock`, không phải `PL/Stock` |
-| 10 | 10c | `/scan` nhắc ô `A-06-2`, lô `L260709`; nhầm `L260417` báo Sai lô; đúng lô thì Done | API `/scan` bằng `may_quet_kho`: `buoc.can` lần lượt là ô và lô; quét lô gần nhất có "Sai lô"; quét đúng trả `xong`, phiếu `done` |
-| 11 | 11a | Minimart Done, không backorder | `button_validate` bằng `thu_kho`: không hỏi backorder, `done`, không có phiếu con |
-| 11 | 11b | Tạp hóa hỏi backorder, giao 1 + 9/12 thùng, backorder còn 3 thùng Tea+ | Validate bằng `thu_kho` trả hộp thoại backorder, chọn Create Backorder: phiếu `done`, số giao bột nếp 12, Tea+ 216; đúng 1 backorder mở còn 72 Tea+ |
+| 10 | 10c | `/scan` nhắc ô `A-06-2`, lô `L260709`; nhầm `L260417` báo Sai lô; đúng lô thì đã soạn | API `/scan` bằng `may_quet_kho`: `buoc.can` lần lượt là ô và lô; quét lô gần nhất có "Sai lô"; quét đúng trả `xong`, `da_soan`, phiếu vẫn `assigned` |
+| 11 | 11a | Khách sạn, minimart Done, không backorder; thủ kho bị chặn | `button_validate` bằng `thu_kho` báo lỗi quyền; bằng `dieu_phoi`: không hỏi backorder, `done`, không có phiếu con |
+| 11 | 11b | Tạp hóa hỏi backorder, giao 1 + 9/12 thùng, backorder còn 3 thùng Tea+ | Validate bằng `dieu_phoi` trả hộp thoại backorder, chọn Create Backorder: phiếu `done`, số giao bột nếp 12, Tea+ 216; đúng 1 backorder mở còn 72 Tea+ |
 | 12 | 12a | Hóa đơn tạp hóa theo số giao, Tea+ 9 thùng | Create Invoice (*Regular invoice*) bằng `ke_toan`, post: mỗi dòng số lượng = `qty_delivered`; dòng Tea+ = 216 |
 | 12 | 12b | Hóa đơn minimart 120 chai | Như 12a cho đơn minimart |
 | 13 | 13a | Tạp hóa Paid bằng tiền mặt | `account.payment.register` sổ cash bằng `ke_toan`: `payment_state = paid`, `amount_residual = 0` |

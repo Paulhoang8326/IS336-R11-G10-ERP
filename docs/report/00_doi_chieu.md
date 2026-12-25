@@ -2,6 +2,45 @@
 
 Dùng cho: rà lại chương 1, 3, 4 của báo cáo và các sơ đồ BPMN trước khi viết tiếp. Nội dung để đưa vào báo cáo nằm ở các file 01 đến 06 cùng thư mục.
 
+## Cập nhật sau khi sửa hệ thống
+
+Các bảng "12 giả thuyết" và "Chỗ lệch khác" bên dưới ghi hiện trạng của `main` (`7ff3fb8`), giữ nguyên làm bằng chứng. Sau đó nhóm đã sửa hệ thống trên nhánh `fix/warehouse-flow`, ngày 25/12/2026. Bảng này là trạng thái mới, dùng để vẽ BPMN và viết báo cáo.
+
+**Nhánh chưa vào `main`, và `pl_moc` chưa được nâng cấp.** Muốn chụp ảnh theo luồng mới thì phải nâng cấp `pl_moc` hoặc dựng bản demo từ nhánh này trước.
+
+| Dòng cũ | Trước | Nay | Còn phải sửa ở báo cáo, BPMN |
+| --- | --- | --- | --- |
+| 1, 24 | `/scan` Validate ngay khi soạn xong | Soạn chỉ ghi *Picked* hoặc *Picked Short*. Điều phối ghi số khách nhận rồi Validate | Trình tự đã khớp. Ghi rõ người Validate là **điều phối**, thêm trạng thái đã soạn |
+| 2, 36 | Phiếu soạn xong rời kế hoạch và batch | Phiếu vẫn Ready, giữ chuyến và batch tới khi Validate | Không |
+| 3 | Nhận lô mới không nhập được HSD | Bắt buộc nhập HSD; dưới 70% phải xác nhận; hết hạn thì từ chối; lô đã có không bị ghi đè | 3.4: mô tả bước nhập HSD và cảnh báo. Mức 70% nay hệ thống cảnh báo, người nhận quyết định |
+| 9 | Chưa có báo cáo tuổi nợ, nhật ký | Cài khi nâng cấp hoặc dựng mới: *Aged Partner Balance*, `auditlog` | Sửa tên "Aged Receivable" thành *Aged Partner Balance* |
+| 25 | Hạn mức chưa cộng đơn chưa xuất hóa đơn | Đã cộng, đơn đang xét chỉ tính một lần | 3.2: nêu đủ công thức |
+| 31 | Ngày cảnh báo trùng ngày hết hạn | Cảnh báo khi lô còn 40% hạn dùng | 3.4.2.2 dòng 5: "còn 40% hạn dùng" |
+| 37, 41, 44 | Thiếu tài khoản kế toán, thủ kho, điều phối, quản lý kho | Có `ke_toan`, `thu_kho`, `dieu_phoi`, `quan_ly_kho`. Chỉ điều phối và quản lý kho lập kế hoạch giao | Dùng đúng tên vai trò ở các lane |
+| 40 | Ai trong kho cũng Apply được kiểm kê | Chỉ quản lý kho, chặn ở server | Đã khớp BPMN |
+
+Vẫn như cũ, phải sửa báo cáo và BPMN: các dòng 4 đến 8, 10 đến 23, 26 đến 30, 32 đến 35, 39, 42, 43, 45 đến 51. Trong đó dòng 30 (`/scan` không hiện ô gợi ý) và dòng 29 (phiếu nhập tự hoàn tất khi nhận đủ) là cố ý giữ.
+
+### Kết quả kiểm tra sau khi sửa
+
+Chạy ngày 25/12/2026 trên bộ Docker tách riêng, dữ liệu khôi phục từ backup của `pl_moc`, đăng nhập đúng tài khoản từng vai trò. `pl_moc` không bị ghi.
+
+| Ca | Kết quả |
+| --- | --- |
+| Đặt 10, soạn 10, khách nhận 8, *No Backorder* | Đạt. Soạn xong tồn 30, chưa đổi. Validate xong tồn 22, không có backorder, hóa đơn 8 |
+| Soạn thiếu 4/12, giao có backorder | Đạt. Giao đúng 4 của lô đã lấy; backorder giữ đúng 8 của lô còn lại; giao tiếp đủ 12 |
+| Phiếu đã soạn vẫn trong chuyến và Batch Transfer | Đạt, cả phiếu đủ và phiếu thiếu |
+| Hai lô khác HSD, lô hết hạn trước nhập sau | Đạt. Lần xuất sau lấy lô hết hạn trước |
+| Máy quét, thủ kho, NV mua hàng Validate phiếu giao khách | Bị từ chối ở cả 6 đường gọi. Điều phối, quản lý kho được |
+| Thủ kho Validate phiếu nhập, phiếu trả nhà cung cấp | Được |
+| Máy quét, thủ kho Apply kiểm kê | Bị từ chối ở cả 4 đường gọi, số đếm vẫn giữ. Quản lý kho được |
+| Đơn đang xét tính một lần trong hạn mức | Đạt với cả 81 đơn ngày mốc; 5 đơn bị giữ |
+| Lô đang cảnh báo, database dựng theo ngày mốc 25/12/2026 | 43 trên 377 lô (11%), 5,8% giá trị tồn |
+
+Script: `scripts/check_warehouse_flow.py` và mọi `scripts/check_*.py` khác đều PASS. Ngoài ra đã bấm thử trên trình duyệt, với database thử: nhận hàng có cảnh báo hạn, soạn đủ, soạn thiếu, điều phối sửa số lượng rồi Validate, thủ kho bị từ chối. Chưa thử lại bằng camera iPhone thật.
+
+Ba kỳ vọng của test cũ đã đổi, do luồng đổi: `check_scan_mobile.py` (soạn xong phiếu chưa Done, tồn chưa trừ; lô mới phải có HSD), `check_roles.py` (thủ kho không còn hoàn tất phiếu giao khách, việc này chuyển cho điều phối), `check_demo.py` (bước 3, 10, 11 theo hai điều trên).
+
 ## Cách kiểm
 
 - Ngày kiểm: 25/12/2026, trên nhánh `docs/report-notes`, tạo từ `main` tại commit `7ff3fb8`.
@@ -143,7 +182,7 @@ Các ý khác khớp: hóa đơn theo số đã giao, ghi thanh toán xong thì 
 
 ## Cần nhóm quyết định
 
-Đề xuất chỉ là ý kiến, nhóm chọn. Chưa việc nào được làm.
+Ngày 25/12/2026 nhóm đã chọn và làm xong trên nhánh `fix/warehouse-flow`: quyết định 1 (phương án B), 3 (phương án B, trừ phần hiện ô gợi ý), 4 (phương án B) và 5 (phương án A, gộp vào nhánh này, chưa vào `main`). Còn lại chờ nhóm chọn: 2, 6, 7, 8. Phần mô tả dưới đây giữ nguyên để nêu lý do.
 
 ### 1. Thời điểm Validate phiếu xuất
 

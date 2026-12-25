@@ -2,14 +2,14 @@
 
 Mỗi nghiệp vụ mua, kho, bán, công nợ xem ở đâu và ai xem được. Báo cáo kế toán dùng module OCA `account_financial_report` (cài bởi `rebuild_main_db.py`), còn lại là báo cáo sẵn của Odoo 18 Community. Dữ liệu để báo cáo có số liệu: [Dữ liệu lịch sử](#dữ-liệu-lịch-sử).
 
-Cột **Ai xem** tính từ quyền thật trên `pl_moc_new` (18/12/2026): tài khoản thấy menu khi thuộc nhóm của menu đó và của mọi menu cha. `admin` thấy tất cả nên không ghi lại. Vai trò và nhóm: [phan_quyen.md](phan_quyen.md).
+Cột **Ai xem** tính từ quyền thật trên `pl_moc_new` (18/12/2026): tài khoản thấy menu khi thuộc nhóm của menu đó và của mọi menu cha. `admin` thấy tất cả nên không ghi lại. `quan_ly_kho` (thêm ngày 25/12/2026) là Inventory / Administrator nên thấy mọi menu kho. Vai trò và nhóm: [phan_quyen.md](phan_quyen.md).
 
 ## Mua hàng
 
 | Báo cáo | Menu | Dùng để | Ai xem |
 | --- | --- | --- | --- |
 | Purchase Analysis | *Purchase > Reporting > Purchase* | Giá trị mua theo NCC, sản phẩm, tháng; số lượng đặt, đã nhận, đã lên hóa đơn (pivot, biểu đồ) | `giam_doc` |
-| Đơn mua | *Purchase > Orders > Purchase Orders*, bộ lọc *To Approve*, *Waiting Bills* | Đơn chờ Giám đốc duyệt, đơn đã nhận chưa có hóa đơn NCC | `giam_doc`, `nv_mua_hang`, `ke_toan` |
+| Đơn mua | *Purchase > Orders > Requests for Quotation*, bộ lọc *To Approve*; *Purchase > Orders > Purchase Orders*, bộ lọc *Waiting Bills* | Đơn chờ Giám đốc duyệt, đơn đã nhận chưa có hóa đơn NCC | `giam_doc`, `nv_mua_hang`, `ke_toan` |
 | Replenishment | *Inventory > Operations > Procurement > Replenishment* | Mã dưới Min, số gợi ý đặt theo quy tắc Min/Max | `nv_mua_hang` |
 | Hóa đơn NCC | *Invoicing > Vendors > Bills* | Hóa đơn NCC theo hạn trả, còn nợ NCC | `ke_toan` |
 | Công nợ phải trả | *Invoicing > Reporting > OCA accounting reports > Aged Partner Balance* (chọn tài khoản phải trả) | Nợ NCC theo tuổi | `ke_toan` |
@@ -21,7 +21,7 @@ Cột **Ai xem** tính từ quyền thật trên `pl_moc_new` (18/12/2026): tài
 | Stock | *Inventory > Reporting > Stock* | Tồn theo sản phẩm, ô, lô; tồn tại một ngày | chỉ Inventory / Administrator |
 | Moves History, Moves Analysis | *Inventory > Reporting > Moves History*, *Moves Analysis* | Nhập, xuất từng dòng theo ngày, lô, ô | chỉ Inventory / Administrator |
 | Valuation | *Inventory > Reporting > Valuation* | Giá trị tồn (FIFO) | chỉ Inventory / Administrator |
-| Lô và hạn dùng | *Inventory > Products > Lots/Serial Numbers*, bộ lọc *Expiration Alerts* | Lô cận date (còn dưới 30 ngày), hạn dùng, ngày cảnh báo | `thu_kho`, `dieu_phoi`, `nv_mua_hang`, `may_quet_kho` |
+| Lô và hạn dùng | *Inventory > Products > Lots/Serial Numbers*, bộ lọc *Expiration Alerts* | Lô cận date (còn dưới 40% hạn dùng của sản phẩm), hạn dùng, ngày cảnh báo | `thu_kho`, `dieu_phoi`, `nv_mua_hang`, `may_quet_kho` |
 | Kiểm kê | *Inventory > Operations > Adjustments > Physical Inventory*, bộ lọc *Expiration Alerts* | Tồn từng ô, lô; đếm và chênh lệch | `thu_kho`, `dieu_phoi`, `nv_mua_hang`, `may_quet_kho` |
 | Kế hoạch giao hàng, phiếu xếp hàng | *Inventory > Delivery Planning > Delivery Plans*; trên chuyến bấm *Print* (Loading Sheet) | Chuyến theo xe, tải, km, thứ tự điểm giao | xem: `thu_kho`, `dieu_phoi`, `nv_mua_hang`, `may_quet_kho`; lập: `dieu_phoi` |
 
