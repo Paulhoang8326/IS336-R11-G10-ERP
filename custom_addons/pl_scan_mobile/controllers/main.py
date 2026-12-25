@@ -162,7 +162,7 @@ class ScanMobile(http.Controller):
                 "ten": p.name,
                 "doi_tac": p.partner_id.display_name or "",
                 "nguon": p.origin or "",
-                "ngay": fields.Datetime.context_timestamp(p, p.scheduled_date).strftime("%d/%m %H:%M"),
+                "ngay": self._gio(p.scheduled_date).strftime("%d/%m %H:%M"),
                 "so_sp": len(p.move_ids.product_id),
                 "soan": SOAN.get(p.pl_pick_state, ""),
                 "thieu": p.pl_pick_state == "short",
@@ -354,9 +354,13 @@ class ScanMobile(http.Controller):
     def _mui_gio(self):
         return pytz.timezone(request.env.user.tz or "Asia/Ho_Chi_Minh")
 
+    def _gio(self, luc):
+        """Datetime UTC của Odoo > giờ địa phương. Tài khoản máy quét thường không khai múi giờ."""
+        return pytz.utc.localize(luc).astimezone(self._mui_gio())
+
     def _ngay(self, luc):
         """Datetime UTC của Odoo > ngày theo giờ địa phương."""
-        return pytz.utc.localize(luc).astimezone(self._mui_gio()).date()
+        return self._gio(luc).date()
 
     def _han_da_khai(self, w):
         """Hạn đang lưu của lô vừa quét: của lô đã có, hoặc đã nhập ở lần nhận trước trên cùng phiếu. Không có thì None."""

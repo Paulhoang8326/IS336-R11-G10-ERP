@@ -53,6 +53,7 @@ DB_CLEAN = "pl_demo_clean"
 # Không bao giờ ghi đè hay xóa các database này.
 DB_CAM = {DB_CHINH, "phanlam_seminar3", "phanlam_seminar3_clean"}
 SEED = ROOT / "seed" / "demo"
+TEN_CONG_TY = "Công ty Phan Lâm"  # hiện trên hóa đơn, phiếu xếp hàng, /scan; database mới dựng để "My Company"
 THAM_SO = "pl_demo.kich_ban"
 MAY_QUET = "may_quet_kho"
 # Kế toán, thủ kho, điều phối: đúng tên và nhóm quyền của setup_roles.py, tạo trên pl_demo nếu pl_moc chưa có.
@@ -132,7 +133,7 @@ def tai_khoan_demo(od, mat_khau):
         u = od("res.users", "search", [("login", "=", login), ("active", "=", True)])
         kiem(u, f"không có tài khoản {login} trên pl_demo (chạy setup_purchase.py, setup_sales.py, setup_barcode.py "
                 f"trên {DB_CHINH})")
-        od("res.users", "write", u, {"password": mat_khau})
+        od("res.users", "write", u, {"password": mat_khau, "tz": "Asia/Ho_Chi_Minh"})  # giờ trên bản in, /scan
         uid[login] = u[0]
     return uid
 
@@ -207,6 +208,7 @@ def nap_kich_ban(od, hom_nay, ngay_giao, mat_khau, seed=SEED):
     kiem(len(kho) == 1, f"cần đúng 1 kho, có {len(kho)}")
     print(f"Kho {kho[0]['code']}: nhập {kho[0]['reception_steps']}, xuất {kho[0]['delivery_steps']} (giữ như {DB_CHINH})")
 
+    od("res.company", "write", od("res.company", "search", [], limit=1), {"name": TEN_CONG_TY})
     n = doi_han_dung(od, so_ngay)
     print(f"1. Dời hạn dùng {n} lô thêm {so_ngay} ngày")
     n = xac_nhan_don_trong_ngay(od, ngay_giao, seed)
