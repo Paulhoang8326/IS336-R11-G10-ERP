@@ -21,15 +21,15 @@ TODO: cần bổ sung - nguồn trích dẫn cho định nghĩa lô, FEFO, FIFO 
 | Mức theo nhóm khách | Tạp hóa, quán ăn 30%; minimart 50%; khách sạn, căn tin khu công nghiệp 60% |
 | Chặn khi giao | *Validate* phiếu có lô không đủ hạn thì báo lỗi |
 | Khi nhận hàng | `/scan` bắt nhập hạn in trên bao bì, cảnh báo lô dưới 70%, từ chối lô hết hạn |
-| Cảnh báo cận date | Khi lô còn 40% hạn dùng, trước mức 30% của khách dễ nhất. Dựng theo ngày mốc 25/12/2026: 43 trên 377 lô |
+| Cảnh báo cận date | Khi lô còn 40% hạn dùng, trước mức 30% của khách dễ nhất. Trên `pl_demo` tại ngày 26/12/2026: 41 trên 377 lô |
 
-Ví dụ đã chạy 25/12/2026, nước mắm `NCC01-0054`, giao 26/12/2026, cùng ô `A-03-2`:
+Ví dụ lần chạy 26/12/2026 trên `pl_demo`, bột nếp `NCC01-0064`, giao 28/12/2026, cùng ô `A-06-2`:
 
 | Lô | Còn lúc giao | Tạp hóa (30%) | Khách sạn (60%) |
 | --- | --- | --- | --- |
-| `L250925` | 36,5% | Được giữ | Bỏ qua |
-| `L251214` | 47,6% | Đạt, nhưng xếp sau | Bỏ qua |
-| `L260910` | 85,1% | Đạt, nhưng xếp sau | Được giữ |
+| `L260616` | 45,7% | Được giữ | Bỏ qua |
+| `L260907` | 68,8% | Đạt, nhưng xếp sau | Được giữ |
+| `L261208` | 94,4% | Đạt, nhưng xếp sau | Đạt, nhưng xếp sau |
 
 Cách viết module và công thức: [fefo_pick.md](../fefo_pick.md).
 
@@ -64,6 +64,7 @@ Cấu hình, cách dùng trên iPhone và kết quả thử: [barcode.md](../bar
 
 - Mã sản phẩm trong dữ liệu demo là mã nội bộ, không phải mã in trên bao bì thật.
 - Camera cần HTTPS và cùng mạng Wi-Fi với máy chủ. Không quét được thì gõ mã.
+- Bộ đọc mã có sẵn trong Odoo (ZXing 0.20) không đọc được Code 128 khi bên trái nhãn có vùng tối. Để nhãn trên nền sáng.
 - `/scan` chưa hỗ trợ chuyển ô nội bộ.
 - Chưa đo thời gian và tỷ lệ sai trước và sau khi quét. TODO: cần bổ sung - số liệu đo thực tế nếu muốn nêu lợi ích bằng con số.
 
@@ -81,14 +82,14 @@ TODO: cần bổ sung - nguồn trích dẫn cho khái niệm bin, putaway.
 
 - Một kho `PL`, 6 dãy A đến F theo nhà cung cấp, 240 ô. Mã ô dạng `A-03-2`: dãy, kệ, tầng.
 - 172 quy tắc: 150 theo từng sản phẩm, xét trước; 22 theo nhóm hàng, dùng cho sản phẩm thêm sau.
-- Phiếu nhập trên Odoo tự điền ô theo quy tắc. Đã chạy 25/12: nước mắm gợi ý ô `A-03-2`.
+- Phiếu nhập trên Odoo tự điền ô theo quy tắc. Lần chạy 26/12: nước mắm gợi ý ô `A-03-2`.
 - `/scan` hiện đúng ô đó trước bước quét ô. Quét ô khác thì báo khác gợi ý, vẫn cho cất, vì ô gợi ý có thể đã đầy.
 
 Sơ đồ ô và cách sinh: [seed_data.md](../seed_data.md#kho-và-xe).
 
 **Giới hạn**
 
-- Quy tắc cố định, không xét ô còn chỗ hay không.
+- Quy tắc trỏ tới dãy của nhà cung cấp, trong dãy thì gợi ý ô dùng gần nhất của sản phẩm (*Last Used*). Không xét ô còn chỗ hay không. Cất sang ô khác thì lần sau Odoo gợi ý theo ô mới.
 - Thực tế công ty có 3 kho ở 2 địa điểm, đồ án gộp thành 1 kho.
 - Ô gợi ý chỉ là gợi ý: hệ thống báo khi cất khác ô nhưng không chặn.
 
@@ -112,7 +113,7 @@ TODO: cần bổ sung - nguồn trích dẫn cho CVRP, thuật toán Clarke-Wrig
 - Mỗi chuyến tối đa 25 điểm (sửa được).
 - Đầu ra: chuyến của từng xe, thứ tự điểm, km, link Google Maps, Batch Transfer, phiếu xếp hàng.
 
-Kết quả ngày 17/11/2026 với bộ demo 81 phiếu: 4 xe, 80 điểm, 5.939,3 kg, 58,4 km. Một phiếu 3.019,8 kg không xếp được vì nặng hơn xe lớn nhất. Bảng đầy đủ: [delivery_route.md](../delivery_route.md#đã-kiểm-tra).
+Lần chạy 26/12/2026 trên `pl_demo`, 85 phiếu giao ngày 28/12: 4 xe, 84 điểm, 6.869,8 kg, 61,0 km. Thêm một phiếu 3.019,8 kg thì phiếu đó không xếp được vì nặng hơn xe lớn nhất. Bảng đầy đủ: [delivery_route.md](../delivery_route.md#đã-kiểm-tra).
 
 **Giới hạn**
 
