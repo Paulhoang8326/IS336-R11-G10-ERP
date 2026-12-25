@@ -50,7 +50,7 @@ TODO: cần bổ sung - nguồn và bảng giá có ngày tra cứu (Odoo Online
 
 ## 3. Module đã cài
 
-Dùng cho: 2.2.3, 4.2. Đọc từ `pl_moc` ngày 25/12/2026: 82 module, gồm cả module phụ thuộc. `pl_moc` chưa nâng cấp theo nhánh `fix/warehouse-flow`.
+Dùng cho: 2.2.3, 4.2. Đọc từ `pl_moc` ngày 26/12/2026, sau khi nâng cấp: 90 module, gồm cả module phụ thuộc.
 
 | Phân hệ | Module chính | Dùng để |
 | --- | --- | --- |
@@ -58,10 +58,12 @@ Dùng cho: 2.2.3, 4.2. Đọc từ `pl_moc` ngày 25/12/2026: 82 module, gồm c
 | Mua hàng | `purchase`, `purchase_stock` | RFQ, đơn mua, duyệt, Min/Max |
 | Kho | `stock`, `stock_account`, `stock_picking_batch`, `product_expiry` | Tồn theo ô, lô, hạn dùng, định giá, gom phiếu theo chuyến |
 | Kế toán | `account`, `l10n_vn` | Hóa đơn, thanh toán, hệ thống tài khoản Việt Nam. Trên Community, app tên là *Invoicing* |
+| Báo cáo kế toán (OCA) | `account_financial_report` | Tuổi nợ, sổ cái, cân đối phát sinh |
+| Bảo mật | `auditlog` (OCA), `auth_password_policy` | Nhật ký thay đổi, độ dài mật khẩu tối thiểu |
 | Mã vạch (OCA) | `stock_barcodes`, `stock_move_line_qty_picked`, `web_widget_numeric_step` | Màn hình quét |
 | Khác | `portal`, `auth_totp`, `spreadsheet_dashboard` | Tài khoản khách, xác thực hai lớp, dashboard |
 
-Nhánh `fix/warehouse-flow` cài thêm khi nâng cấp hoặc dựng mới: `account_financial_report` (tuổi nợ), `auditlog` (nhật ký), `auth_password_policy` (độ dài mật khẩu). Có mã nguồn nhưng không cài: `partner_statement`.
+Có mã nguồn nhưng không cài: `partner_statement`.
 
 ## 4. Cấu hình
 
@@ -78,9 +80,9 @@ Dùng cho: 3.1.2, 4.2.
 | Duyệt đơn mua | Hai bước, ngưỡng 0 đ | `setup_purchase.py` |
 | Thứ tự quét | Ô → sản phẩm → lô | `setup_barcode.py` |
 | Min/Max | 15 mã, *Manual* | `seed_import.py` |
-| Cảnh báo cận date | 40% hạn dùng (trên nhánh, `pl_moc` chưa có) | `seed_import.py` |
-| Mật khẩu tối thiểu, nhật ký | 10 ký tự; 6 loại dữ liệu (trên nhánh, `pl_moc` chưa có) | `setup_security.py` |
-| Tài khoản kế toán, thủ kho, điều phối, quản lý kho | Trên nhánh, `pl_moc` chưa có | `setup_roles.py` |
+| Cảnh báo cận date | Khi lô còn 40% hạn dùng | `seed_import.py` |
+| Mật khẩu tối thiểu, nhật ký | 10 ký tự; 6 loại dữ liệu | `setup_security.py` |
+| Tài khoản kế toán, thủ kho, điều phối, quản lý kho | `ke_toan`, `thu_kho`, `dieu_phoi`, `quan_ly_kho` | `setup_roles.py` |
 | Tài khoản bán hàng, mua hàng, máy quét, portal | Xem [04_bao_mat.md](04_bao_mat.md#1-tài-khoản-và-vai-trò) | `setup_sales.py`, `setup_purchase.py`, `setup_barcode.py`, `setup_portal.py` |
 
 Cấu hình đặt bằng script nên dựng lại được. `scripts/rebuild_main_db.py` dựng database mới từ đầu, kiểm tra, rồi mới thay bản cũ ([seed.md](../seed.md#dựng-lại-database-chính)).
@@ -126,8 +128,8 @@ Dùng cho: 4.1, 4.4.
 
 | Phần | Trạng thái | Nội dung |
 | --- | --- | --- |
-| CI trên GitHub Actions | **Đã chạy thật**, xanh trên `main`, lần gần nhất 08/12/2026 | Kiểm cú pháp, manifest, unit test; dựng Odoo và PostgreSQL thật, cài và cập nhật mọi module của nhóm |
+| CI trên GitHub Actions | **Đã chạy thật**, xanh trên `main`, lần gần nhất 26/12/2026 | Kiểm cú pháp, manifest, unit test; dựng Odoo và PostgreSQL thật, cài và cập nhật mọi module của nhóm |
 | Deploy tự động | **Chỉ có code** | Mọi lần chạy đều bị bỏ qua vì chưa có VPS |
 | Script kiểm tra nghiệp vụ | **Đã chạy tay**, kết quả và ngày ghi trong từng tài liệu | `check_o2c.py`, `check_p2p.py`, `check_fefo.py`, `check_route.py`, `check_barcode.py`, `check_scan_mobile.py`, `check_reorder.py`, `check_po_approval.py`, `check_credit_hold.py`, `check_portal.py`, `check_roles.py`, `check_warehouse_flow.py`, `check_demo.py` |
 
-Các script `check_*` nhân bản `pl_moc`, chạy thử trên bản đó rồi xóa. CI chưa chạy các script này vì cần dữ liệu demo. Ngày 25/12/2026 chạy lại toàn bộ trên nhánh `fix/warehouse-flow`: đều PASS ([kết quả](00_doi_chieu.md#kết-quả-kiểm-tra-sau-khi-sửa)).
+Các script `check_*` nhân bản `pl_moc`, chạy thử trên bản đó rồi xóa. CI chưa chạy các script này vì cần dữ liệu demo. Ngày 25/12/2026 chạy lại toàn bộ trên nhánh `fix/warehouse-flow`: đều PASS ([kết quả](00_doi_chieu.md#kết-quả-kiểm-tra-sau-khi-sửa)). Nhánh này đã vào `main` ngày 26/12/2026.

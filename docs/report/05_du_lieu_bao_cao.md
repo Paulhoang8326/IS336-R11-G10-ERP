@@ -52,7 +52,7 @@ Menu: *Inventory > Products > Lots / Serial Numbers*. Model `stock.lot`.
 | Lot/Serial Number (`name`) | `L` + ngày sản xuất dạng `yymmdd` |
 | Product (`product_id`) | Một lô chỉ thuộc một sản phẩm |
 | Expiration Date (`expiration_date`) | Ngày hết hạn, FEFO dựa vào mốc này |
-| Best before, Removal, Alert Date (`use_date`, `removal_date`, `alert_date`) | *Alert Date* là ngày lô còn 40% hạn dùng. `pl_moc` chưa nâng cấp nên còn trùng ngày hết hạn |
+| Best before, Removal, Alert Date (`use_date`, `removal_date`, `alert_date`) | *Alert Date* là ngày lô còn 40% hạn dùng. |
 | Remaining Shelf Life (%) (`pl_remaining_shelf_life_pct`) | Trường nhóm thêm, tính theo hôm nay |
 
 ### Xe (4)
@@ -79,28 +79,29 @@ Dùng cho: bảng đặc tả dữ liệu ở 3.2 đến 3.7.
 
 ## 3. Báo cáo xem được
 
-Dùng cho: 4.6. Menu đọc từ `pl_moc`. Cột "Ai thấy" đo bằng cách đăng nhập từng tài khoản trên bản nhân bản, xét cả menu cha. Không kể `portal_api`. Bảng đo trên `pl_moc` hiện tại. Sau khi nâng cấp, `quan_ly_kho` thấy mọi menu kho, `ke_toan` thấy menu hóa đơn và công nợ, `thu_kho`, `dieu_phoi` thấy lô, kiểm kê và kế hoạch giao: [bao_cao.md](../bao_cao.md).
+Dùng cho: 4.6. Menu đọc từ `pl_moc`. Cột "Ai thấy" tính theo quyền của từng tài khoản, xét cả menu cha, không kể `portal_api`; đọc từ `pl_moc` ngày 26/12/2026. Mô tả từng báo cáo: [bao_cao.md](../bao_cao.md).
 
 | Báo cáo | Menu | Trả lời câu hỏi | Ai thấy | Dữ liệu trên `pl_moc` |
 | --- | --- | --- | --- | --- |
-| Tồn theo sản phẩm | *Inventory > Reporting > Stock* | Còn bao nhiêu, đã giữ bao nhiêu | `admin` | Có |
-| Tồn theo ô, lô | *Inventory > Reporting > Locations* | Hàng nằm ở đâu | `admin` | Có |
-| Giá trị tồn | *Inventory > Reporting > Valuation* | Tồn đáng giá bao nhiêu | `admin` | Có |
-| Lịch sử di chuyển | *Inventory > Reporting > Moves History* | Lô này từ đâu tới, đi đâu | `admin` | Chỉ có tồn đầu kỳ |
-| Phân tích di chuyển | *Inventory > Reporting > Moves Analysis* | Lượng nhập, xuất theo thời gian | `admin` | Chỉ có tồn đầu kỳ |
-| Lô và hạn dùng | *Inventory > Products > Lots / Serial Numbers* | Lô nào sắp hết hạn, còn bao nhiêu % | `nv_mua_hang`, `may_quet_kho`, `admin` | Có |
-| Hàng cần đặt | *Inventory > Operations > Procurement > Replenishment* | Mã nào dưới Min | `nv_mua_hang`, `admin` | Trống, chưa mã nào dưới Min |
-| Kế hoạch giao | *Inventory > Delivery Planning > Delivery Plans* | Mỗi xe chở gì, bao nhiêu km | `nv_mua_hang`, `may_quet_kho`, `admin` | Trống |
+| Tồn theo sản phẩm | *Inventory > Reporting > Stock* | Còn bao nhiêu, đã giữ bao nhiêu | `quan_ly_kho`, `admin` | Có |
+| Tồn theo ô, lô | *Inventory > Reporting > Locations* | Hàng nằm ở đâu | `quan_ly_kho`, `admin` | Có |
+| Giá trị tồn | *Inventory > Reporting > Valuation* | Tồn đáng giá bao nhiêu | `quan_ly_kho`, `admin` | Có |
+| Lịch sử di chuyển | *Inventory > Reporting > Moves History* | Lô này từ đâu tới, đi đâu | `quan_ly_kho`, `admin` | Chỉ có tồn đầu kỳ |
+| Phân tích di chuyển | *Inventory > Reporting > Moves Analysis* | Lượng nhập, xuất theo thời gian | `quan_ly_kho`, `admin` | Chỉ có tồn đầu kỳ |
+| Lô và hạn dùng | *Inventory > Products > Lots / Serial Numbers* | Lô nào sắp hết hạn, còn bao nhiêu % | `thu_kho`, `dieu_phoi`, `quan_ly_kho`, `nv_mua_hang`, `may_quet_kho`, `admin` | Có |
+| Hàng cần đặt | *Inventory > Operations > Procurement > Replenishment* | Mã nào dưới Min | `nv_mua_hang`, `quan_ly_kho`, `admin` | Trống, chưa mã nào dưới Min |
+| Kế hoạch giao | *Inventory > Delivery Planning > Delivery Plans* | Mỗi xe chở gì, bao nhiêu km | `thu_kho`, `dieu_phoi`, `quan_ly_kho`, `nv_mua_hang`, `may_quet_kho`, `admin` | Trống |
 | Phân tích bán hàng | *Sales > Reporting > Sales* | Bán theo khách, hàng, thời gian | `ql_ban_hang`, `admin` | Chỉ có báo giá |
 | Phân tích mua hàng | *Purchase > Reporting > Purchase* | Mua theo NCC, hàng | `giam_doc`, `admin` | Trống |
-| Phân tích hóa đơn | *Invoicing > Reporting > Management > Invoice Analysis* | Doanh thu, hóa đơn theo khách | `admin` | Trống |
-| Hóa đơn quá hạn | *Invoicing > Customers > Invoices*, lọc *Overdue* | Ai đang nợ quá hạn | `admin` | Trống |
-| Bút toán | *Invoicing > Accounting > Journal Entries* | Hạch toán của từng chứng từ | `admin` | 150 bút toán đầu kỳ |
+| Phân tích hóa đơn | *Invoicing > Reporting > Management > Invoice Analysis* | Doanh thu, hóa đơn theo khách | `ke_toan`, `admin` | Trống |
+| Hóa đơn quá hạn | *Invoicing > Customers > Invoices*, lọc *Overdue* | Ai đang nợ quá hạn | `ke_toan`, `admin` | Trống |
+| Bút toán | *Invoicing > Accounting > Journal Entries* | Hạch toán của từng chứng từ | `ke_toan`, `admin` | 150 bút toán đầu kỳ |
+| Tuổi nợ | *Invoicing > Reporting > OCA accounting reports > Aged Partner Balance* | Khách nợ bao nhiêu, quá hạn bao lâu | `ke_toan`, `admin` | Trống |
 | Dashboard | *Dashboards* | Tổng hợp bán hàng, kho, hóa đơn | Tùy dashboard | Gần như trống |
 
 Bản in: *Loading Sheet* của chuyến, *Delivery Slip*, *Picking Operations*, *Purchase Order*, hóa đơn PDF.
 
-**Có sau khi nâng cấp**: tuổi nợ (*Aged Partner Balance*), *Open Items*, *General Ledger*, *Trial Balance*, ở *Invoicing > Reporting > OCA accounting reports*. Vẫn chưa có: bản đối chiếu công nợ gửi khách, bảng cân đối kế toán.
+Cùng menu *OCA accounting reports* còn có *Open Items*, *General Ledger*, *Trial Balance*. Chưa có: bản đối chiếu công nợ gửi khách, bảng cân đối kế toán.
 
 **Xem hàng cận date thế nào.** Bộ lọc *Expiration Alerts* ở danh sách lô, *Inventory > Products > Lots / Serial Numbers*. Lô vào danh sách khi còn 40% hạn dùng.
 
@@ -110,7 +111,7 @@ Số lô theo % hạn dùng còn lại trên `pl_demo`, tính tại ngày 26/12/
 | --- | --- | --- | --- | --- | --- | --- |
 | 2 | 5 | 34 | 88 | 50 | 48 | 150 |
 
-Ba nhóm đầu là 41 lô đang cảnh báo, bằng 11% số lô và 5,7% giá trị tồn (166.391.100 đ trên 2.919.932.300 đ). Trên `pl_moc` chưa nâng cấp, bộ lọc chỉ ra lô đã hết hạn.
+Ba nhóm đầu là 41 lô đang cảnh báo, bằng 11% số lô và 5,7% giá trị tồn (166.391.100 đ trên 2.919.932.300 đ). Trên `pl_moc` bộ lọc ra 120 lô vì dữ liệu ở đó theo ngày mốc 29/10/2026; báo cáo không dùng số này.
 
 ## Chỉ số kho vận
 
