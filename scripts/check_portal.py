@@ -16,8 +16,9 @@ Nhân bản pl_moc thành pl_portal_check, chạy API (portal/backend/dist) tr�
 5. Chéo khách: khách tạp hóa gọi đơn / PDF hóa đơn của khách sạn → 404; danh sách của tạp hóa không có đơn đó.
 6. Giới hạn đăng nhập: sai mật khẩu liên tục → 429.
 
-Cần: Odoo đang chạy, đã chạy scripts/setup_portal.py (portal/backend/.env) và scripts/portal_spike.py (tài khoản
-demo trong portal/backend/.env.example), đã `npm install` trong portal/backend. Script tự build API.
+Cần: Odoo đang chạy, đã chạy scripts/setup_portal.py (portal/backend/.env) và scripts/portal_spike.py (mã khách,
+login demo trong portal/backend/.env.example), đã `npm install` trong portal/backend. Mật khẩu 2 khách demo do
+script này đặt ngẫu nhiên trên bản nhân bản. Script tự build API.
 
     python scripts/check_portal.py
     python scripts/check_portal.py --keep     # giữ pl_portal_check để xem trên giao diện
@@ -366,7 +367,7 @@ def main():
     demo = doc_env(API_DIR / ".env.example")
     if not cfg.get("ODOO_PASSWORD") or not cfg.get("JWT_SECRET"):
         sys.exit("Thiếu portal/backend/.env: chạy python scripts/setup_portal.py trước")
-    if not all(demo.get(f"PORTAL_DEMO_{k}_{t}") for k in ("KHACH_SAN", "TAP_HOA") for t in ("REF", "LOGIN", "PASSWORD")):
+    if not all(demo.get(f"PORTAL_DEMO_{k}_{t}") for k in ("KHACH_SAN", "TAP_HOA") for t in ("REF", "LOGIN")):
         sys.exit("Thiếu tài khoản demo trong portal/backend/.env.example: chạy python scripts/portal_spike.py trước")
 
     pw_admin = os.environ.get("ODOO_PASSWORD") or getpass.getpass("Mật khẩu Odoo của admin: ")
@@ -382,15 +383,13 @@ def main():
     try:
         ad = Phien(JsonRpc(args.url, DB_CHECK), "admin", pw_admin)
         kiem(ad.uid, "admin không đăng nhập được bản nhân bản")
-        # Nếu pl_moc mới dựng lại bằng rebuild_main_db.py (chưa chạy portal_spike.py), cấp quyền portal
-        # cho 2 khách demo ngay trên bản nhân bản để kiểm tra mà không đụng pl_moc.
+        # Cấp quyền portal (nếu pl_moc chưa có) và đặt mật khẩu ngẫu nhiên cho 2 khách demo ngay trên bản nhân
+        # bản, nên không cần biết mật khẩu thật và không đụng pl_moc.
         for khoa in ("KHACH_SAN", "TAP_HOA"):
-            login = demo[f"PORTAL_DEMO_{khoa}_LOGIN"]
-            if not ad.sr("res.users", [("login", "=", login)], ["id"]):
-                ref = demo[f"PORTAL_DEMO_{khoa}_REF"]
-                p = ad.sr("res.partner", [("ref", "=", ref), ("parent_id", "=", False)], ["id", "ref", "email"])
-                kiem(p, f"không có khách demo {ref} trên {DB_CHECK}")
-                cap_portal(ad, p[0], demo[f"PORTAL_DEMO_{khoa}_PASSWORD"])
+            ref = demo[f"PORTAL_DEMO_{khoa}_REF"]
+            p = ad.sr("res.partner", [("ref", "=", ref), ("parent_id", "=", False)], ["id", "ref", "email"])
+            kiem(p, f"không có khách demo {ref} trên {DB_CHECK}")
+            demo[f"PORTAL_DEMO_{khoa}_LOGIN"], demo[f"PORTAL_DEMO_{khoa}_PASSWORD"] = cap_portal(ad, p[0], None)[:2]
         env_api = {
             "PORT": str(CONG), "ODOO_URL": args.url, "ODOO_DB": DB_CHECK, "WEB_DIST": "",
             "LOGIN_RATE_LIMIT": str(GIOI_HAN_LOGIN), "LOGIN_RATE_TTL_SECONDS": "300", "NODE_ENV": "test",
