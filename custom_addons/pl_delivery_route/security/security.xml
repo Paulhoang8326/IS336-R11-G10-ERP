@@ -7,6 +7,6 @@
         <field name="name">Điều phối giao hàng</field>
         <field name="category_id" ref="base.module_category_inventory_inventory"/>
         <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
-        <field name="comment">Tạo, lập tuyến, xác nhận và xóa kế hoạch giao hàng, chuyến, điểm giao.</field>
+        <field name="comment">Tạo, lập tuyến, xác nhận và xóa kế hoạch giao hàng, chuyến, điểm giao. Ghi số khách thực nhận và Validate phiếu giao khách.</field>
     </record>
 </odoo>
