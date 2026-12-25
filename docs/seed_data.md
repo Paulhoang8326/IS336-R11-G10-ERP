@@ -9,10 +9,10 @@ Sản phẩm và nhà cung cấp lấy từ danh mục của công ty (`seed/dan
 | Khách hàng | 2.500 | 300 |
 | Đơn mỗi ngày | 400–500 | 80, thêm 1 đơn quá tải |
 | Xe | 10 | 4 |
-| Kho | 2 | 1 |
+| Kho | 3 (ở 2 địa điểm) | 1 |
 | Mã hàng | 795 | 150 |
 
-Thực tế công ty có 2 điểm kho; đồ án gộp thành 1 kho để đơn giản hóa phạm vi.
+Thực tế công ty có 3 kho ở 2 địa điểm; đồ án gộp thành 1 kho (`PL`) để đơn giản hóa phạm vi.
 
 ## Kho và xe
 
@@ -49,7 +49,7 @@ Tồn đầu ngày mốc, theo lô và hạn dùng, nằm trong ô của dãy đ
 - Thêm 5 lô cận date (còn 5–30 ngày tới hạn) và 2 lô đã hết hạn 3–30 ngày, mỗi lô 1–3 thùng, ở 7 mã khác nhau. Mã có lô thêm thì chỉ có 2 lô thường, nên vẫn tối đa 3 lô.
 - Lô cận date và lô hết hạn không giao cho khách nào: dưới mức thấp nhất (30%) nên `pl_fefo_pick` không giữ cho đơn bán. Xử lý bằng cảnh báo hạn dùng của Odoo hoặc hủy hàng (scrap).
 - Aquafina 1500 ml (`NCC02-0002`, mã PepsiCo hạn dùng dài nhất, 18 tháng) có đúng 3 lô, hết hạn sau ngày mốc 7, 11 và 17 tháng (210, 330, 510 ngày), tức còn khoảng 39%, 61% và 94% hạn dùng. Với ngày mốc 29/10/2026 là các hạn 27/05/2027, 24/09/2027 và 22/03/2028. Kịch bản demo: tạp hóa (30%) lấy lô gần hạn nhất; minimart (50%), khách sạn, căn tin (60%) không lấy được lô đó mà phải lấy lô thứ hai.
-- Số lô là `L` + ngày sản xuất dạng `yymmdd`. Cột `ngay_sx` trong `ton_kho.csv` chưa nạp vào Odoo vì Odoo chưa có trường ngày sản xuất; sẽ nạp khi có module `pl_stock_lot`.
+- Số lô là `L` + ngày sản xuất dạng `yymmdd`. Cột `ngay_sx` trong `ton_kho.csv` chưa nạp vào Odoo vì Odoo chưa có trường ngày sản xuất; sẽ nạp khi có module `pl_stock_lot` (dự kiến, chưa viết).
 - Kho xuất theo FEFO: lô hết hạn sớm nhất được lấy trước. Odoo chuẩn (`product_expiry`) không giữ lô có hạn dùng trước ngày của phiếu xuất. Ngày đó là lúc xác nhận đơn, không phải ngày mốc, nên muốn lô cận date và lô hết hạn đúng như trên thì ngày mốc phải là ngày demo. Giữ hạn dùng tối thiểu theo nhóm khách là việc của module `pl_fefo_pick` ([fefo_pick.md](fefo_pick.md)): chỉ giữ lô còn đủ hạn dùng tính đến ngày giao dự kiến của phiếu.
 
 ## Khách hàng

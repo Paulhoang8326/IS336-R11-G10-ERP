@@ -118,7 +118,7 @@ Server checkout ở trạng thái detached HEAD và không được sửa file �
 
 ## Giới hạn
 
-- Workflow chưa chạy thật trên GitHub và VPS; lần đầu bật cần theo dõi log ở tab Actions.
+- Tính tới 25/12/2026, `CI` đã chạy thật trên GitHub và xanh trên `main` (lần gần nhất 08/12/2026). `Deploy` chưa chạy lần nào: mọi lần đều *skipped* vì chưa đặt `DEPLOY_ENABLED`, và nhóm chưa có VPS. Lần đầu bật cần theo dõi log ở tab Actions.
 - CI chỉ kiểm tra cài và update module, chưa chạy test Odoo (`--test-enable`) hay các script `scripts/check_*.py`, vì các script đó cần dữ liệu `pl_moc`.
 - Không có môi trường staging; mọi commit qua CI trên `main` đi thẳng lên production. Thêm required reviewer cho environment `production` nếu muốn duyệt trước.
 - Rollback chưa tự động.

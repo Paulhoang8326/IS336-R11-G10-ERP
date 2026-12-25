@@ -102,7 +102,7 @@ Cùng ngày: `check_route.py` và `scripts/seminar3/check_flow.py` vẫn pass; `
 
 ## Giới hạn
 
-- Tổng hạn dùng lấy theo *Expiration Time* của sản phẩm, vì lô chưa có ngày sản xuất. Lô có tổng hạn dùng khác của mã (nhà cung cấp đổi hạn dùng) thì % còn lại lệch. Khi có module `pl_stock_lot` ghi ngày sản xuất thì nên tính theo hạn dùng - ngày sản xuất của chính lô.
+- Tổng hạn dùng lấy theo *Expiration Time* của sản phẩm, vì lô chưa có ngày sản xuất. Lô có tổng hạn dùng khác của mã (nhà cung cấp đổi hạn dùng) thì % còn lại lệch. Khi có module `pl_stock_lot` (dự kiến, chưa viết) ghi ngày sản xuất thì nên tính theo hạn dùng - ngày sản xuất của chính lô.
 - Quy tắc tính theo ngày giao dự kiến của từng dòng. Đổi *Scheduled Date* sau khi đã giữ hàng thì hàng đã giữ không đổi theo; cần *Unreserve* rồi *Check Availability*.
 - Phiếu xuất của kho nhiều bước nhận hàng từ bước trước (Pick → Out) giữ đúng lô đã lấy ở bước trước; lô đó đã được lọc ở bước Pick.
 - `check_route.py` xác nhận đơn không có *Delivery Date*, nên khi đã cài module, hạn dùng còn lại tính theo ngày chạy script. Chạy càng xa ngày mốc thì càng nhiều lô cũ rớt mức; nếu script báo phiếu chưa Ready thì tạo lại seed với ngày mốc gần hơn.

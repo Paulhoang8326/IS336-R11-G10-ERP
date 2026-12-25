@@ -39,6 +39,7 @@ IS336-R11-G10-ERP/
 ├── config/
 │   ├── odoo.example.conf
 │   └── odoo.conf                # local, ignored
+├── portal/                      # website cho khách đặt hàng, xem đơn, công nợ (NestJS + React), xem portal/README.md
 ├── custom_addons/               # module nhóm, bind mount read-only
 │   ├── pl_base/                 # module nền Phan Lam Base
 │   ├── pl_barcode_camera/       # quét mã vạch bằng camera trong app Barcodes
@@ -67,6 +68,8 @@ IS336-R11-G10-ERP/
 │   ├── seed_import.py           # nạp bộ demo vào Odoo qua XML-RPC
 │   ├── setup_warehouse.py       # cấu hình kho, chạy sau seed_import.py
 │   ├── setup_barcode.py         # cấu hình quét mã vạch: ô → sản phẩm → lô, chặn quét nhầm lô; tài khoản máy quét
+│   ├── setup_purchase.py        # bật duyệt mọi đơn mua, tài khoản Giám đốc và NV mua hàng
+│   ├── setup_portal.py          # tạo tài khoản kỹ thuật portal_api, ghi portal/backend/.env
 │   ├── setup_sales.py           # cấu hình tài khoản bán hàng (ql_ban_hang, nv_kinh_doanh) cho luồng duyệt công nợ
 │   ├── rebuild_main_db.py       # dựng lại pl_moc từ seed hiện tại, giữ bản cũ và backup
 │   ├── check_credit_hold.py     # chạy thử pl_credit_hold (7 case duyệt công nợ) trên bản nhân bản của pl_moc
@@ -74,6 +77,10 @@ IS336-R11-G10-ERP/
 │   ├── check_fefo.py            # chạy thử pl_fefo_pick trên bản nhân bản của pl_moc
 │   ├── check_o2c.py             # chạy thử Order-to-Cash từ mua hàng đến thu tiền trên bản nhân bản của pl_moc
 │   ├── check_p2p.py             # chạy thử Procure-to-Pay: nhận hàng, hóa đơn NCC, trả tiền, ngoại lệ, trên bản nhân bản của pl_moc
+│   ├── check_po_approval.py     # chạy thử luồng Giám đốc duyệt đơn mua trên bản nhân bản của pl_moc
+│   ├── check_reorder.py         # chạy thử quy tắc Min/Max và RFQ từ Replenishment trên bản nhân bản của pl_moc
+│   ├── check_portal.py          # chạy thử API của portal trên bản nhân bản của pl_moc
+│   ├── portal_spike.py          # tạo khách demo có tài khoản portal
 │   ├── check_barcode.py         # chạy thử quét nhập, xuất FEFO, kiểm kê trên bản nhân bản của pl_moc
 │   ├── check_scan_mobile.py     # chạy thử trang quét /scan bằng tài khoản máy quét trên bản nhân bản của pl_moc
 │   └── seminar3/                # database và kịch bản kiểm tra cho seminar 03
@@ -95,7 +102,8 @@ IS336-R11-G10-ERP/
 │   ├── delivery_route.md        # lập kế hoạch giao hàng: cài, dùng, thuật toán
 │   ├── fefo_pick.md             # giữ hàng theo hạn dùng tối thiểu của khách
 │   ├── o2c_check.md             # kiểm tra Order-to-Cash: các bước, kết quả, giới hạn
-│   └── p2p_check.md             # kiểm tra Procure-to-Pay: các bước, ngoại lệ mua hàng, kết quả, giới hạn
+│   ├── p2p_check.md             # kiểm tra Procure-to-Pay: các bước, ngoại lệ mua hàng, kết quả, giới hạn
+│   └── report/                  # nguồn nội dung cho báo cáo đồ án, bắt đầu từ 00_doi_chieu.md
 └── README.md
 ~~~
 
