@@ -5,7 +5,7 @@ import { ErrorBlock, Icon } from '../components/ui';
 import { ME_KEY } from '../lib/session';
 import type { Me } from '../types';
 
-const MIN = 8;
+const MIN = 10;
 
 export function AccountPage({ me }: { me: Me }) {
   const qc = useQueryClient();

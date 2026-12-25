@@ -68,7 +68,7 @@ Bảng trên là quyền theo loại dữ liệu. Hai lớp nữa thu hẹp quy�
 | | Đã có | Đề xuất |
 | --- | --- | --- |
 | Lưu mật khẩu | Odoo lưu dạng băm. Mật khẩu cho script nằm trong `.env`, không đưa lên Git | |
-| Độ dài tối thiểu | Portal: 8 ký tự khi khách đổi mật khẩu. Odoo: chưa đặt | Cài `auth_password_policy`, đặt tối thiểu 10 ký tự (có ở nhánh `feature/security-reports`) |
+| Độ dài tối thiểu | 10 ký tự, cả Odoo (`auth_password_policy`) và portal | |
 | Xác thực hai lớp | Module `auth_totp` đã cài, chưa tài khoản nào bật | Bắt buộc cho `admin`, `giam_doc`, kế toán |
 | Đăng ký tự do | Trang Odoo đang cho tự đăng ký và đặt lại mật khẩu | Tắt đăng ký tự do trước khi mở ra Internet |
 | Chống thử mật khẩu | Portal: 5 lần mỗi phút cho mỗi IP | Thêm giới hạn cho trang đăng nhập Odoo |
