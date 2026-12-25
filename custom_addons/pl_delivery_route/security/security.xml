@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Người lập kế hoạch giao hàng: tạo, lập tuyến, xác nhận, xóa kế hoạch; xác nhận tạo Batch Transfer nên cần
+         quyền kho mức người dùng. Nhân viên kho (Inventory / User) và máy quét chỉ đọc kế hoạch, chuyến, điểm giao.
+         Quản lý kho (Inventory / Administrator) có toàn quyền như nhóm này (ir.model.access.csv). -->
+    <record id="group_delivery_dispatcher" model="res.groups">
+        <field name="name">Điều phối giao hàng</field>
+        <field name="category_id" ref="base.module_category_inventory_inventory"/>
+        <field name="implied_ids" eval="[(4, ref('stock.group_stock_user'))]"/>
+        <field name="comment">Tạo, lập tuyến, xác nhận và xóa kế hoạch giao hàng, chuyến, điểm giao. Ghi số khách thực nhận và Validate phiếu giao khách.</field>
+    </record>
+</odoo>

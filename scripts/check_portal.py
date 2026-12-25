@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kiểm tra portal khách hàng (portal/backend) với Odoo thật, trên bản nhân bản của database chính.
 
-Nhân bản pl_moc thành pl_portal_check, chạy API (portal/backend/dist) trỏ vào bản nhân bản ở cổng riêng, rồi:
+Nhân bản pl_moc (hoặc --src) thành pl_portal_check, chạy API (portal/backend/dist) trỏ vào bản nhân bản ở cổng riêng, rồi:
 
 1. Đăng nhập: chưa đăng nhập gọi API → 401; sai mật khẩu → 401; đúng → 200, cookie httpOnly, /auth/me đúng khách.
 2. Đặt hàng (khách sạn): POST /api/orders → Odoo có sale.order state draft, origin "Portal", đúng NVKD (Salesperson
@@ -16,11 +16,13 @@ Nhân bản pl_moc thành pl_portal_check, chạy API (portal/backend/dist) tr�
 5. Chéo khách: khách tạp hóa gọi đơn / PDF hóa đơn của khách sạn → 404; danh sách của tạp hóa không có đơn đó.
 6. Giới hạn đăng nhập: sai mật khẩu liên tục → 429.
 
-Cần: Odoo đang chạy, đã chạy scripts/setup_portal.py (portal/backend/.env) và scripts/portal_spike.py (tài khoản
-demo trong portal/backend/.env.example), đã `npm install` trong portal/backend. Script tự build API.
+Cần: Odoo đang chạy, đã chạy scripts/setup_portal.py (portal/backend/.env) và scripts/portal_spike.py (mã khách,
+login demo trong portal/backend/.env.example), đã `npm install` trong portal/backend. Mật khẩu 2 khách demo do
+script này đặt ngẫu nhiên trên bản nhân bản. Script tự build API.
 
     python scripts/check_portal.py
     python scripts/check_portal.py --keep     # giữ pl_portal_check để xem trên giao diện
+    python scripts/check_portal.py --src pl_moc_new   # kiểm database vừa dựng, trước khi thay pl_moc
 
 Mật khẩu admin Odoo lấy từ ODOO_PASSWORD (không có thì hỏi); master từ ODOO_MASTER_PASSWORD hoặc config/odoo.conf.
 Sai điều nào thì in FAIL, mã thoát khác 0; database check vẫn bị xóa, trừ khi có --keep.
@@ -44,6 +46,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from portal_spike import JsonRpc, OdooLoi, Phien, cap_portal, doc_env, mat_khau_master  # noqa: E402
+from setup_portal import EMAIL_MAC_DINH, LOGIN as PORTAL_API, NHOM as NHOM_PORTAL_API  # noqa: E402
 
 DB_GOC = "pl_moc"
 DB_CHECK = "pl_portal_check"
@@ -359,14 +362,17 @@ class Check:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", default="http://localhost:8069")
+    ap.add_argument("--src", default=DB_GOC, help="database nhân bản ra bản kiểm tra (mặc định %(default)s)")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
+    if args.src == DB_CHECK:
+        sys.exit(f"--src phải khác {DB_CHECK}")
 
     cfg = doc_env(API_DIR / ".env")
     demo = doc_env(API_DIR / ".env.example")
     if not cfg.get("ODOO_PASSWORD") or not cfg.get("JWT_SECRET"):
         sys.exit("Thiếu portal/backend/.env: chạy python scripts/setup_portal.py trước")
-    if not all(demo.get(f"PORTAL_DEMO_{k}_{t}") for k in ("KHACH_SAN", "TAP_HOA") for t in ("REF", "LOGIN", "PASSWORD")):
+    if not all(demo.get(f"PORTAL_DEMO_{k}_{t}") for k in ("KHACH_SAN", "TAP_HOA") for t in ("REF", "LOGIN")):
         sys.exit("Thiếu tài khoản demo trong portal/backend/.env.example: chạy python scripts/portal_spike.py trước")
 
     pw_admin = os.environ.get("ODOO_PASSWORD") or getpass.getpass("Mật khẩu Odoo của admin: ")
@@ -374,23 +380,30 @@ def main():
     goc = JsonRpc(args.url, None)
     if DB_CHECK in goc.call("db", "list"):
         goc.call("db", "drop", master, DB_CHECK)
-    print(f"Nhân bản {DB_GOC} → {DB_CHECK} ...")
-    goc.call("db", "duplicate_database", master, DB_GOC, DB_CHECK)
+    print(f"Nhân bản {args.src} → {DB_CHECK} ...")
+    goc.call("db", "duplicate_database", master, args.src, DB_CHECK)
 
     api = log = None
     ket_qua = []
     try:
         ad = Phien(JsonRpc(args.url, DB_CHECK), "admin", pw_admin)
         kiem(ad.uid, "admin không đăng nhập được bản nhân bản")
-        # Nếu pl_moc mới dựng lại bằng rebuild_main_db.py (chưa chạy portal_spike.py), cấp quyền portal
-        # cho 2 khách demo ngay trên bản nhân bản để kiểm tra mà không đụng pl_moc.
+        # Database mới dựng bằng rebuild_main_db.py chưa có user kỹ thuật portal_api: tạo trên bản nhân bản với
+        # đúng nhóm như setup_portal.py và mật khẩu đang ghi trong portal/backend/.env.
+        if not ad.sr("res.users", [("login", "=", cfg["ODOO_USER"])], ["id"], context={"active_test": False}):
+            kiem(cfg["ODOO_USER"] == PORTAL_API, f"ODOO_USER trong portal/backend/.env là {cfg['ODOO_USER']}")
+            nhom = [ad.sr("ir.model.data", [("module", "=", x.split(".")[0]), ("name", "=", x.split(".")[1])],
+                          ["res_id"])[0]["res_id"] for x in NHOM_PORTAL_API]
+            ad("res.users", "create", {"name": "Portal API (kỹ thuật)", "login": PORTAL_API, "email": EMAIL_MAC_DINH,
+                                       "password": cfg["ODOO_PASSWORD"], "groups_id": [(6, 0, nhom)]})
+            print(f"Tạo {PORTAL_API} trên {DB_CHECK} (nguồn {args.src} chưa có)")
+        # Cấp quyền portal (nếu pl_moc chưa có) và đặt mật khẩu ngẫu nhiên cho 2 khách demo ngay trên bản nhân
+        # bản, nên không cần biết mật khẩu thật và không đụng pl_moc.
         for khoa in ("KHACH_SAN", "TAP_HOA"):
-            login = demo[f"PORTAL_DEMO_{khoa}_LOGIN"]
-            if not ad.sr("res.users", [("login", "=", login)], ["id"]):
-                ref = demo[f"PORTAL_DEMO_{khoa}_REF"]
-                p = ad.sr("res.partner", [("ref", "=", ref), ("parent_id", "=", False)], ["id", "ref", "email"])
-                kiem(p, f"không có khách demo {ref} trên {DB_CHECK}")
-                cap_portal(ad, p[0], demo[f"PORTAL_DEMO_{khoa}_PASSWORD"])
+            ref = demo[f"PORTAL_DEMO_{khoa}_REF"]
+            p = ad.sr("res.partner", [("ref", "=", ref), ("parent_id", "=", False)], ["id", "ref", "email"])
+            kiem(p, f"không có khách demo {ref} trên {DB_CHECK}")
+            demo[f"PORTAL_DEMO_{khoa}_LOGIN"], demo[f"PORTAL_DEMO_{khoa}_PASSWORD"] = cap_portal(ad, p[0], None)[:2]
         env_api = {
             "PORT": str(CONG), "ODOO_URL": args.url, "ODOO_DB": DB_CHECK, "WEB_DIST": "",
             "LOGIN_RATE_LIMIT": str(GIOI_HAN_LOGIN), "LOGIN_RATE_TTL_SECONDS": "300", "NODE_ENV": "test",

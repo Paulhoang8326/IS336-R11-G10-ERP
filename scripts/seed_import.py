@@ -13,6 +13,7 @@ import argparse
 import csv
 import datetime as dt
 import getpass
+import math
 import os
 import re
 import sys
@@ -41,6 +42,10 @@ CAI_DAT_CHON = {"default_invoice_policy": "delivery", "default_purchase_method":
 HOA_DON_THEO = "delivery"
 HOA_DON_MUA_THEO = "receive"
 DO_CHINH_XAC_KG = 4
+# Cảnh báo cận date khi lô còn 40% hạn dùng: khách dễ nhất cần còn 30% lúc giao, nên còn khoảng 10% hạn dùng để bán
+# trước khi không khách nào nhận. Alert Time của sản phẩm = 40% Expiration Time, lô có alert_date = hạn dùng - Alert Time và
+# lọc ra được bằng bộ lọc "Expiration Alerts" của Lots/Serial Numbers và Physical Inventory (product_expiry).
+CANH_BAO_PCT = 40
 
 
 def so(text, nguyen=False):
@@ -77,7 +82,7 @@ def doc_csv(path):
 
 class Odoo:
     def __init__(self, url, db, user, password):
-        self.db, self.password = db, password
+        self.url, self.db, self.password = url, db, password
         common = xmlrpc.client.ServerProxy(f"{url}/xmlrpc/2/common", allow_none=True)
         self.uid = common.authenticate(db, user, password, {})
         if not self.uid:
@@ -390,6 +395,7 @@ def nap_san_pham(od, tk, san_pham, ncc_ids, digits_kg, lead_time):
         }
         if han_dung:
             vals["expiration_time"] = han_dung * 30
+            vals["alert_time"] = ngay_bao_truoc(han_dung * 30)
         muc_tieu[r["ma_sp"]] = vals
     chi_giu_truong_co(od, tk, "product.template", muc_tieu.values())
     tmpl = dong_bo(od, tk, "Sản phẩm", "product.template", muc_tieu,
@@ -565,6 +571,34 @@ def nap_ton_kho(od, tk, ton_kho, vi_tri_ids, sp):
     if moi:
         od("stock.quant", "create", moi, context={"inventory_mode": True})
     tk.them("Tồn đầu kỳ", len(moi), 0)
+    sua_ngay_canh_bao(od, tk, [k[0] for k in muc_tieu])
+
+
+def ngay_bao_truoc(han_dung_ngay):
+    """Alert Time (số ngày trước hạn) của sản phẩm có tổng hạn dùng `han_dung_ngay`."""
+    return math.ceil(han_dung_ngay * CANH_BAO_PCT / 100)
+
+
+def ngay_canh_bao(han, so_ngay):
+    """alert_date đúng của lô có hạn dùng `han` (chuỗi UTC như Odoo lưu) khi sản phẩm có Alert Time `so_ngay`."""
+    return (dt.datetime.fromisoformat(han) - dt.timedelta(days=so_ngay)).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def sua_ngay_canh_bao(od, tk, product_ids):
+    """Lô đã có từ trước khi sản phẩm có Alert Time giữ alert_date cũ (Odoo chỉ tính lúc tạo lô hoặc đổi hạn dùng):
+    ghi lại alert_date = hạn dùng - Alert Time của sản phẩm."""
+    if "alert_date" not in od.fields("stock.lot"):
+        return
+    canh_bao = {r["id"]: r["alert_time"] for r in od.search_read(
+        "product.product", [("id", "in", sorted(set(product_ids)))], ["alert_time"])}
+    sua = 0
+    for lo in od.search_read("stock.lot", [("product_id", "in", list(canh_bao)), ("expiration_date", "!=", False)],
+                             ["product_id", "expiration_date", "alert_date"]):
+        dung = ngay_canh_bao(lo["expiration_date"], canh_bao[lo["product_id"][0]] or 0)
+        if lo["alert_date"] != dung:
+            od("stock.lot", "write", [lo["id"]], {"alert_date": dung})
+            sua += 1
+    tk.them("Ngày cảnh báo lô", 0, sua)
 
 
 def nap_don_ban(od, tk, don_ban, kh_ids, kho_id, sp):

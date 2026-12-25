@@ -60,14 +60,15 @@ http://127.0.0.1:3000 (đổi bằng `PORTAL_HTTP_PORT` trong `.env` gốc). Ra 
 | `COOKIE_SECURE` | false | `true` khi chạy sau HTTPS |
 | `LOGIN_RATE_LIMIT`, `LOGIN_RATE_TTL_SECONDS` | 5, 60 | Số lần thử đăng nhập mỗi IP trong khoảng thời gian |
 | `TRUST_PROXY` | 0 | Số proxy tin cậy phía trước, để giới hạn đăng nhập theo đúng IP khách |
+| `SESSION_RECHECK_SECONDS` | 60 | Bao lâu backend hỏi lại Odoo xem tài khoản còn quyền portal không |
 | `ORDER_CUTOFF` | 17:00 | Giờ chốt đơn: đặt trước giờ này giao ngày mai, từ giờ này trở đi giao ngày kia |
 | `ORDER_TIMEZONE` | Asia/Ho_Chi_Minh | Múi giờ tính giờ chốt, ngày giao, ngày quá hạn |
 | `DELIVERY_HOUR` | 8 | Giờ ghi vào `commitment_date` của đơn |
 | `DEFAULT_SALESPERSON_LOGIN` | admin | NVKD nhận đơn khi khách chưa có Salesperson; để trống thì đơn không gán NVKD |
 | `WEB_DIST` | | Thư mục build của web để Nest phục vụ (Docker đặt `/app/public`); dev để trống |
 
-`.env.example` còn có khối `PORTAL_DEMO_*`: login và mật khẩu test của 3 khách demo do `scripts/portal_spike.py` tạo,
-dùng cho `scripts/check_portal.py`.
+`.env.example` còn có khối `PORTAL_DEMO_*`: mã khách và login của 3 khách demo, dùng cho `scripts/check_portal.py`. Mật khẩu
+trong file này chỉ là placeholder; mật khẩu test do `scripts/portal_spike.py` tạo nằm trong `portal/backend/.env`, ngoài Git.
 
 ## Cấp tài khoản portal cho khách
 
@@ -95,7 +96,7 @@ Revoke portal hay lưu trữ user trong Odoo có hiệu lực trong khoảng đ�
 | POST | `/api/auth/login` | `{login, password}`: xác thực bằng user portal của khách, đặt cookie. Giới hạn số lần thử |
 | POST | `/api/auth/logout` | Xóa cookie |
 | GET | `/api/auth/me` | Thông tin khách đang đăng nhập |
-| POST | `/api/auth/password` | `{currentPassword, newPassword}`: đổi mật khẩu (tối thiểu 8 ký tự). Các phiên khác của user bị đăng xuất. Chung giới hạn số lần thử với đăng nhập |
+| POST | `/api/auth/password` | `{currentPassword, newPassword}`: đổi mật khẩu (tối thiểu 10 ký tự, bằng mức của Odoo trong `scripts/setup_security.py`). Các phiên khác của user bị đăng xuất. Chung giới hạn số lần thử với đăng nhập |
 | GET | `/api/orders?page=&limit=` | Đơn của khách, kèm trạng thái |
 | GET | `/api/orders/:id` | Chi tiết: dòng hàng, lô và hạn dùng đã giao, phiếu giao, trạng thái và chuyến giao |
 | POST | `/api/orders` | `{lines: [{productId, quantity}], note?}`: tạo báo giá chờ NVKD duyệt |

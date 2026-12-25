@@ -7,12 +7,14 @@ nhập bằng tài khoản dùng chung của máy quét may_quet_kho, không ph�
 0. Cấu hình: chạy scripts/setup_barcode.py (lần hai không đổi gì), có tài khoản may_quet_kho. Đăng nhập bằng form
    /web/login thì được chuyển thẳng tới /scan; trang /scan mở được; tài khoản không sửa được đơn bán, đơn mua,
    không vào được kế toán.
-1. Nhận hàng: đơn mua 2 thùng. Phiếu hiện trong mục Nhận hàng; quét mã phiếu mở phiếu. Quét sản phẩm trước ô bị
-   từ chối; ô → sản phẩm → số lô mới → nhập 1 thùng. Hoàn tất: hỏi phần thiếu, chọn tạo phiếu bổ sung.
+1. Nhận hàng: đơn mua 2 thùng. Phiếu hiện trong mục Nhận hàng; quét mã phiếu mở phiếu. Trang gợi ý đúng ô putaway
+   trên phiếu; quét ô khác vẫn đi tiếp nhưng có báo "khác ô gợi ý". Quét sản phẩm trước ô bị
+   từ chối; ô → sản phẩm → số lô mới → HSD trên bao bì (thiếu thì bị từ chối) → nhập 1 thùng. Hoàn tất: hỏi phần thiếu, chọn tạo phiếu bổ sung.
    Kiểm tra: phiếu done, lô mới 1 thùng ở ô vừa quét, có phiếu bổ sung 1 thùng.
 2. Soạn hàng xuất: đơn bán 1 thùng, Odoo giữ lô hạn gần nhất. Trang nhắc đúng ô, lô đang giữ. Quét sản phẩm trước
    ô bị từ chối; ô → sản phẩm → lô khác cùng ô báo "Sai lô", lô không có bị từ chối, chưa ghi gì; quét đúng lô
-   thì phiếu tự hoàn tất. Kiểm tra: phiếu done, tồn lô giữ giảm 1 thùng, lô sai không đổi.
+   thì phiếu được ghi "đã soạn". Kiểm tra: phiếu vẫn Ready, tồn hai lô không đổi, số đã giao vẫn 0, phiếu không còn
+   trong danh sách chờ soạn. Giao và Validate do check_warehouse_flow.py kiểm.
 3. Kiểm kê: quét sản phẩm trước ô bị từ chối; ô → sản phẩm → lô → số đếm thiếu 2. Kiểm tra: số đếm ghi vào
    quant, tồn chưa đổi (chờ quản lý Áp dụng trên Odoo).
 
@@ -25,6 +27,7 @@ Mật khẩu như scripts/check_barcode.py. Mật khẩu của may_quet_kho trê
 """
 
 import argparse
+import datetime as dt
 import getpass
 import http.cookiejar
 import json
@@ -186,14 +189,39 @@ class ScanMobile(check_barcode.Barcode):
         self.man_hinh = kq["man_hinh"]
         print(f"  {don['name']}, quét mã phiếu {phieu} → mở, nhắc: {kq['buoc']['cau']}")
 
+        # Ô gợi ý phải đúng ô putaway mà Odoo ghi trên phiếu; quét ô khác vẫn được nhưng phải báo, ở cả bước sau.
+        ke_hoach = od.search_read("stock.move.line", [("picking_id", "=", pick)], ["location_dest_id"])
+        o_goi_y = od("stock.location", "read", [ke_hoach[0]["location_dest_id"][0]], fields=["name", "barcode"])[0]
+        kiem(kq["buoc"]["can"] == kq["dong"][0]["o_goi_y"] == o_goi_y["name"] and not kq["khac_o"],
+             f"trước khi quét ô phải gợi ý {o_goi_y['name']}: {kq['buoc']}, {kq['dong']}")
         self.quet_bi_tu_choi(sp["barcode"])
-        self.quet_duoc(sp["o"]["barcode"])
+        ton_kho = od("stock.picking", "read", [pick], fields=["location_dest_id"])[0]["location_dest_id"][0]
+        o_khac = od.search_read("stock.location", [("id", "child_of", ton_kho), ("barcode", "!=", False),
+                                                   ("id", "!=", o_goi_y["id"]), ("child_ids", "=", False)],
+                                ["name", "barcode"])[0]
+        bao = f"Ô {o_khac['name']} khác ô gợi ý {o_goi_y['name']}"
+        kq = self.quet_duoc(o_khac["barcode"])
+        kiem(kq["khac_o"] == bao and kq["thong_bao"] == {"loai": "luu_y", "noi_dung": bao},
+             f"quét ô khác gợi ý phải báo rõ: {kq['khac_o']}, {kq['thong_bao']}")
+        kq = self.quet_duoc(sp["barcode"])
+        kiem(kq["khac_o"] == bao and kq["dang_quet"]["o_dich"] == o_khac["name"],
+             f"ô khác gợi ý vẫn phải đi tiếp được và còn báo: {kq['khac_o']}, {kq['dang_quet']}")
+        kq = may.api("lam_lai", man_hinh=self.man_hinh)
+        kiem(kq["buoc"]["can"] == o_goi_y["name"] and not kq["khac_o"], f"quét lại từ đầu phải gợi ý lại: {kq['buoc']}")
+
+        kq = self.quet_duoc(o_goi_y["barcode"])
+        kiem(not kq["khac_o"] and kq["thong_bao"]["loai"] == "ok", f"quét đúng ô gợi ý không được báo khác: {kq['khac_o']}")
         self.quet_duoc(sp["barcode"])
         kq = self.quet_duoc(LO_MOI)
         kiem(kq["buoc"]["nhap_so_luong"] and kq["dang_quet"]["lo"] == LO_MOI,
              f"sau khi quét lô mới phải nhắc nhập số lượng: {kq['buoc']}, {kq['dang_quet']}")
         kiem(kq["goi_y_sl"] == 2 * sl, f"gợi ý số lượng {kq['goi_y_sl']}, cần {2 * sl:g}")
+        kiem(kq["han"] == {"nhap": True}, f"lô mới phải có ô nhập HSD: {kq['han']}")
         kq = may.api("so_luong", man_hinh=self.man_hinh, so_luong=sl)
+        kiem("HSD" in kq.get("loi", ""), f"lô mới thiếu HSD phải bị từ chối: {kq}")
+        tong = od("product.product", "read", [sp["id"]], fields=["expiration_time"])[0]["expiration_time"]
+        han = (dt.date.today() + dt.timedelta(days=int(tong * 0.9))).isoformat()
+        kq = may.api("so_luong", man_hinh=self.man_hinh, so_luong=sl, han_dung=han)
         kiem(not kq.get("loi") and "xong" not in kq and kq["dong"][0]["da"] == sl,
              f"nhận 1 thùng: {kq.get('loi') or kq.get('dong')}")
         print(f"  nhận {sl:g}: dòng {kq['dong'][0]['da']} / {kq['dong'][0]['can']}")
@@ -210,10 +238,12 @@ class ScanMobile(check_barcode.Barcode):
         con = sum(m["product_uom_qty"] for m in od("stock.move", "read", bo[0]["move_ids"], fields=["product_uom_qty"]))
         kiem(bo[0]["state"] == "assigned" and con == sl, f"phiếu bổ sung {kq['bo_sung']}: {bo[0]['state']}, {con:g}")
         lo = od.search_read("stock.lot", [("name", "=", LO_MOI), ("product_id", "=", sp["id"])], ["expiration_date"])
-        kiem(lo and lo[0]["expiration_date"], f"lô {LO_MOI}: {lo}, cần có hạn dùng")
+        luu = lo and lo[0]["expiration_date"] and dt.datetime.fromisoformat(lo[0]["expiration_date"]) + dt.timedelta(hours=7)
+        kiem(luu and luu.date().isoformat() == han, f"lô {LO_MOI}: {lo}, cần HSD {han}")
+        kiem(o_goi_y["id"] == sp["o"]["id"], f"ô gợi ý {o_goi_y['name']}, tồn đang ở {sp['o']['complete_name']}")
         ton = self.ton_lo(lo[0]["id"], sp["o"]["id"])
         kiem(ton == sl, f"lô {LO_MOI} ở {sp['o']['complete_name']}: {ton:g}, cần {sl:g}")
-        return (f"{don['name']} 2 thùng, quét {phieu}: {sp['o']['barcode']} → {sp['barcode']} → {LO_MOI} → {sl:g}; "
+        return (f"{don['name']} 2 thùng, quét {phieu}: {sp['o']['barcode']} → {sp['barcode']} → {LO_MOI} → HSD {han} → {sl:g}; "
                 f"thiếu 1 thùng sang {kq['bo_sung']}")
 
     # ------------------------------------------------------------------ bước 2
@@ -240,6 +270,9 @@ class ScanMobile(check_barcode.Barcode):
         ds = may.api("danh_sach", loai="xuat")
         p = next((p for p in ds if p["ten"] == phieu), None)
         kiem(p, f"{phieu} không có trong mục Soạn hàng xuất")
+        hen = od("stock.picking", "read", [pick], fields=["scheduled_date"])[0]["scheduled_date"]
+        gio_vn = (dt.datetime.fromisoformat(hen) + dt.timedelta(hours=7)).strftime("%d/%m %H:%M")
+        kiem(p["ngay"] == gio_vn, f"{phieu} hẹn {gio_vn} giờ Việt Nam, trang hiện {p['ngay']}")
         kq = may.api("mo_phieu", picking_id=p["id"])
         kiem(not kq.get("loi"), f"mở {phieu}: {kq.get('loi')}")
         self.man_hinh = kq["man_hinh"]
@@ -252,18 +285,24 @@ class ScanMobile(check_barcode.Barcode):
         kiem(kq["buoc"]["can"] == lo_giu["name"], f"phải nhắc lô FEFO {lo_giu['name']}, đang {kq['buoc']}")
         kq = self.quet_bi_tu_choi(lo_sai["name"])
         kiem("Sai lô" in kq["thong_bao"]["noi_dung"], f"quét lô {lo_sai['name']} phải báo Sai lô: {kq['thong_bao']}")
+        kiem("số lô" in kq["buoc"]["cau"] and kq["buoc"]["can"] == lo_giu["name"],
+             f"sai lô thì phải nhắc quét lại số lô {lo_giu['name']}, đang {kq['buoc']}")
         self.quet_bi_tu_choi(LO_KHONG_CO)
         picked = od.search_read("stock.move.line", [("picking_id", "=", pick), ("qty_picked", ">", 0)], ["lot_id"])
         kiem(not picked, f"sau khi quét nhầm lô, phiếu đã ghi {picked}")
         kq = self.quet_duoc(lo_giu["name"])
-        kiem(kq.get("xong") == phieu, f"quét đúng lô, lấy đủ thì phiếu phải tự hoàn tất: {kq}")
-        tt = od("stock.picking", "read", [pick], fields=["state"])[0]["state"]
-        kiem(tt == "done", f"{phieu} đang {tt}")
+        kiem(kq.get("xong") == phieu and kq.get("da_soan") and not kq["thieu"],
+             f"quét đúng lô, lấy đủ thì phiếu phải được ghi đã soạn: {kq}")
+        tt = od("stock.picking", "read", [pick], fields=["state", "pl_pick_state"])[0]
+        kiem(tt["state"] == "assigned" and tt["pl_pick_state"] == "picked", f"{phieu} đang {tt}")
+        kiem(not any(p["ten"] == phieu for p in may.api("danh_sach", loai="xuat")), f"{phieu} đã soạn mà còn chờ soạn")
+        giao = od.search_read("sale.order.line", [("order_id", "=", so)], ["qty_delivered"])[0]["qty_delivered"]
+        kiem(giao == 0, f"soạn xong đã ghi giao {giao:g}")
         sau_giu, sau_sai = self.ton_lo(lo_giu["lot_id"], sp["o"]["id"]), self.ton_lo(lo_sai["lot_id"], sp["o"]["id"])
-        kiem(ton_giu - sau_giu == sl and sau_sai == ton_sai,
-             f"tồn lô {lo_giu['name']} {ton_giu:g} → {sau_giu:g}, lô {lo_sai['name']} {ton_sai:g} → {sau_sai:g}")
+        kiem(sau_giu == ton_giu and sau_sai == ton_sai,
+             f"soạn chưa được trừ tồn: lô {lo_giu['name']} {ton_giu:g} → {sau_giu:g}, lô {lo_sai['name']} {ton_sai:g} → {sau_sai:g}")
         return (f"{don['name']}, {phieu}: nhắc {lo_giu['name']}; {lo_sai['name']} báo Sai lô, {LO_KHONG_CO} bị từ "
-                f"chối; quét {lo_giu['name']} → tự hoàn tất")
+                f"chối; quét {lo_giu['name']} → đã soạn, tồn chưa đổi")
 
     # ------------------------------------------------------------------ bước 3
 
@@ -321,7 +360,7 @@ def main():
         else:
             ql.xoa(args.db)
             print(f"\nĐã xóa {args.db}")
-    print("PASS: trang quét nhận hàng có phiếu bổ sung, soạn hàng từ chối quét nhầm lô, kiểm kê ghi số đếm")
+    print("PASS: trang quét nhận hàng có phiếu bổ sung, soạn hàng từ chối quét nhầm lô và không trừ tồn, kiểm kê ghi số đếm")
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@
         kiem_ke: [["o", "Ô kệ"], ["sp", "Sản phẩm"], ["lo", "Số lô"], ["sl", "Số đếm"]],
     };
     // trang: "nha" | "ds" | "phieu" | "kiem_ke"
-    const tt = {trang: "nha", loai: null, man_hinh: null, dang_gui: false, ma_cuoi: "", luc_cuoi: 0};
+    const tt = {trang: "nha", loai: null, man_hinh: null, dang_gui: false, ma_cuoi: "", luc_cuoi: 0, han_dung: "", hoi_han: null};
 
     // ------------------------------------------------------------------ gọi server
 
@@ -90,10 +90,13 @@
         const el = $("thong_bao");
         clearTimeout(hen_bao);
         el.className = loai || "";
-        el.innerHTML = noi_dung ? (loai === "loi" ? icon("sai") : loai === "ok" ? icon("dung") : "") + "<span>" + esc(noi_dung) + "</span>" : "";
+        el.innerHTML = noi_dung ? (loai === "loi" || loai === "luu_y" ? icon("sai") : loai === "ok" ? icon("dung") : "") + "<span>" + esc(noi_dung) + "</span>" : "";
         if (noi_dung) {
             // Báo đúng tự ẩn nhanh; báo lỗi để lâu hơn cho kịp đọc, quét mã khác thì thay ngay.
-            hen_bao = setTimeout(() => bao("", ""), loai === "loi" ? 6000 : 2500);
+            hen_bao = setTimeout(() => bao("", ""), loai === "ok" ? 2500 : 6000);
+        }
+        if (loai === "luu_y") {
+            bip(false); // quét được nhưng khác gợi ý: không nháy xanh để người quét nhìn lại
         }
         if (loai === "ok" || loai === "loi") {
             document.body.classList.remove("nhay_ok", "nhay_loi");
@@ -107,9 +110,9 @@
         }
     }
 
-    function nhac(cau, can) {
+    function nhac(cau, can, nhan_can) {
         $("cau").textContent = cau || "";
-        $("can").innerHTML = can ? "<small>Cần quét</small><b>" + esc(can) + "</b>" : "";
+        $("can").innerHTML = can ? "<small>" + esc(nhan_can || "Cần quét") + "</small><b>" + esc(can) + "</b>" : "";
         $("can").hidden = !can;
     }
 
@@ -157,6 +160,7 @@
                       (p) =>
                           '<li><button data-phieu="' + p.id + '"><span class="chu"><b>' + esc(p.ten) + "</b><span>" + esc(p.doi_tac) +
                           "</span><small>" + esc(p.nguon) + " · " + esc(p.ngay) + " · " + p.so_sp + " sản phẩm</small></span>" +
+                          (p.soan ? '<span class="nhan' + (p.thieu ? " thieu" : "") + '">' + esc(p.soan) + "</span>" : "") +
                           icon("mui_ten", "icon_sau") + "</button></li>"
                   )
                   .join("") +
@@ -197,7 +201,7 @@
             .map((t) => '<button type="button" class="phu" data-cong="' + t.sl + '">+ ' + esc(t.ten) + "</button>")
             .join("");
         return (
-            '<form id="f_so_luong" class="so_luong">' +
+            '<form id="f_so_luong" class="so_luong">' + oHan(kq.han) +
             '<label for="o_so_luong" class="an">' + esc(kq.buoc.cau) + "</label>" +
             '<div class="hang"><input id="o_so_luong" type="number" inputmode="decimal" step="any" min="0" value="' +
             esc(kq.goi_y_sl) + '" required/><span class="dvt">' + esc(kq.dang_quet.dvt) + "</span>" +
@@ -207,12 +211,29 @@
         );
     }
 
+    // Hạn dùng khi nhận hàng: lô mới thì phải nhập, lô đã có thì chỉ hiện hạn đang lưu.
+    function oHan(han) {
+        if (!han) {
+            return "";
+        }
+        if (han.nhap) {
+            return (
+                '<label class="han">Hạn dùng in trên bao bì' +
+                '<input id="o_han" type="date" required value="' + esc(tt.han_dung || "") + '"/></label>'
+            );
+        }
+        return (
+            '<p class="han co' + (han.thap ? " thap" : "") + '">HSD đang lưu: <b>' + esc(han.ngay) + "</b>" +
+            (han.pct === null ? "" : " · còn " + han.pct + "%") + "</p>"
+        );
+    }
+
     function vePhieu(kq) {
         tt.trang = "phieu";
         tt.man_hinh = kq.man_hinh;
         const p = kq.phieu;
         dau(p.ten, p.doi_tac + (p.nguon ? " · " + p.nguon : ""), true);
-        nhac(kq.buoc.cau, kq.buoc.can);
+        nhac(kq.buoc.cau, kq.buoc.can, kq.buoc.nhan_can);
         if (kq.thong_bao.noi_dung) {
             bao(kq.thong_bao.loai, kq.thong_bao.noi_dung);
         }
@@ -227,6 +248,7 @@
                     '<li class="' + (du ? "du" : "") + '"><div class="dong_dau"><b>' + esc(d.sp) + "</b><span>" + d.da + " / " +
                     d.can + " " + esc(d.dvt) + '</span></div><div class="tien_do" role="progressbar" aria-valuemin="0" aria-valuemax="' +
                     d.can + '" aria-valuenow="' + d.da + '"><i style="width:' + phan_tram + '%"></i></div>' +
+                    (d.o_goi_y ? '<p class="goi_y_o">Ô gợi ý: <b>' + esc(d.o_goi_y) + "</b></p>" : "") +
                     (ct ? "<ul>" + ct + "</ul>" : "") + "</li>"
                 );
             })
@@ -238,10 +260,31 @@
                 '<button data-bo-sung="1" class="chinh">Tạo phiếu bổ sung</button>' +
                 '<button data-bo-sung="0" class="phu">Không, bỏ phần thiếu</button></div>';
         }
+        if (kq.hoi_soan_thieu) {
+            hoi =
+                '<div class="hoi"><p>Chưa lấy đủ hàng. Kết thúc soạn thiếu? Phiếu được đánh dấu thiếu để điều phối biết.</p>' +
+                '<button data-soan-thieu="1" class="chinh">Kết thúc, ghi soạn thiếu</button>' +
+                '<button data-soan-thieu="0" class="phu">Soạn tiếp</button></div>';
+        }
+        if (kq.hoi_han) {
+            tt.hoi_han = kq;
+            hoi =
+                '<div class="hoi canh_bao" role="alert"><p>' + esc(kq.hoi_han.noi_dung) + "</p>" +
+                '<button data-dong-y-han="0" class="chinh">Sửa hạn dùng</button>' +
+                '<button data-dong-y-han="1" class="phu">Vẫn nhận lô này</button></div>';
+            bip(false);
+        }
         $("noi_dung").innerHTML =
-            hoi + oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy") + thanhBuoc(kq, p.loai) +
+            hoi + (kq.khac_o ? '<p class="khac_o" role="status">' + icon("sai") + "<span>" + esc(kq.khac_o) + ". Vẫn nhận được.</span></p>" : "") +
+            (kq.hoi_han ? "" : oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy")) + thanhBuoc(kq, p.loai) +
             '<h2 class="muc"><span>Hàng trong phiếu</span><span>Đã / Cần</span></h2><ul class="dong">' + dong + "</ul>" +
-            (kq.da_lay && !kq.hoi_bo_sung ? '<button id="nut_hoan_tat" class="hoan_tat">Hoàn tất phiếu</button>' : "");
+            (kq.da_lay && !hoi
+                ? '<button id="nut_hoan_tat" class="hoan_tat">' + (p.loai === "xuat" ? "Kết thúc soạn" : "Hoàn tất phiếu") + "</button>"
+                : "");
+        if (hoi) {
+            // Nút bấm nằm cuối trang, câu hỏi nằm đầu trang: cuộn tới câu hỏi.
+            document.querySelector(".hoi").scrollIntoView({block: "center"});
+        }
         focusSoLuong();
     }
 
@@ -265,6 +308,11 @@
     }
 
     function focusSoLuong() {
+        const han = $("o_han");
+        if (han && !han.value) {
+            han.focus();
+            return;
+        }
         const o = $("o_so_luong");
         if (o) {
             o.focus();
@@ -279,7 +327,10 @@
         }
         if (kq.xong) {
             const loai = tt.loai || "nhap";
-            bao("ok", kq.xong + " đã hoàn tất" + (kq.bo_sung ? ", phần thiếu chuyển sang " + kq.bo_sung : ""));
+            const ket_qua = kq.da_soan
+                ? kq.thieu ? " soạn thiếu, chờ giao" : " đã soạn, chờ giao"
+                : " đã hoàn tất" + (kq.bo_sung ? ", phần thiếu chuyển sang " + kq.bo_sung : "");
+            bao("ok", kq.xong + ket_qua);
             return veDs(loai);
         }
         if (kq.man_hinh.loai === "kiem_ke") {
@@ -353,6 +404,26 @@
             lam(async () => ve(await goi("hoan_tat", {man_hinh: tt.man_hinh})));
         } else if (b.dataset.boSung) {
             lam(async () => ve(await goi("hoan_tat", {man_hinh: tt.man_hinh, phieu_bo_sung: b.dataset.boSung === "1"})));
+        } else if (b.dataset.soanThieu) {
+            lam(async () =>
+                ve(
+                    b.dataset.soanThieu === "1"
+                        ? await goi("hoan_tat", {man_hinh: tt.man_hinh, soan_thieu: true})
+                        : await goi("mo_phieu", {picking_id: tt.man_hinh.picking_id})
+                )
+            );
+        } else if (b.dataset.dongYHan) {
+            const h = tt.hoi_han.hoi_han;
+            if (b.dataset.dongYHan === "1") {
+                tt.han_dung = "";
+                lam(async () =>
+                    ve(await goi("so_luong", {man_hinh: tt.man_hinh, so_luong: h.so_luong, han_dung: h.han_dung, dong_y_han: true}))
+                );
+            } else {
+                // Chưa ghi gì: vẽ lại ô nhập với số vừa gõ.
+                bao("", "");
+                ve(Object.assign({}, tt.hoi_han, {hoi_han: null, goi_y_sl: h.so_luong, thong_bao: {}}));
+            }
         } else if (b.dataset.cong) {
             const o = $("o_so_luong");
             o.value = b.dataset.cong === "xoa" ? "" : (parseFloat(o.value) || 0) + parseFloat(b.dataset.cong);
@@ -362,7 +433,18 @@
     $("noi_dung").addEventListener("submit", (ev) => {
         ev.preventDefault();
         const sl = $("o_so_luong").value;
-        lam(async () => ve(await goi("so_luong", {man_hinh: tt.man_hinh, so_luong: sl})));
+        const han = $("o_han");
+        const tham_so = {man_hinh: tt.man_hinh, so_luong: sl};
+        if (han) {
+            tham_so.han_dung = tt.han_dung = han.value;
+        }
+        lam(async () => {
+            const kq = await goi("so_luong", tham_so);
+            if (!kq.loi && !kq.hoi_han) {
+                tt.han_dung = ""; // đã ghi: lô sau nhập hạn riêng
+            }
+            ve(kq);
+        });
     });
 
     $("nut_lui").addEventListener("click", () => {

@@ -21,3 +21,13 @@ class StockPicking(models.Model):
             tong = sum(m.product_qty * m.product_id.weight for m in picking.move_ids if m.state != "cancel")
             ket_qua[picking.id] = uom_can._compute_quantity(tong, kg, round=False) if uom_can != kg else tong
         return ket_qua
+
+    def button_validate(self):
+        # Báo lỗi quyền ngay, trước khi hiện hộp thoại backorder.
+        self.move_ids.filtered(lambda m: m.state not in ("done", "cancel"))._pl_check_delivery_done_rights()
+        return super().button_validate()
+
+    def write(self, vals):
+        if vals.get("state") == "done":
+            self.move_ids._pl_check_delivery_done_rights()
+        return super().write(vals)

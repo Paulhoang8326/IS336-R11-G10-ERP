@@ -206,7 +206,7 @@ Giới hạn còn lại: khi xuất, quét nhầm ô hay nhầm sản phẩm ch�
 
 Đã kiểm từ máy Mac với `PHONE_HOST=ten-may.local`. Chứng chỉ gốc tải được ở `http://…:8080/root.crt` (`application/x-x509-ca-cert`), và chứng chỉ máy chủ có SAN `DNS:ten-may.local`. Gọi `https://…:8443` bằng IP Wi-Fi `<IP Wi-Fi của máy>`, xác thực bằng chứng chỉ gốc đó: đăng nhập `pl_moc` chuyển về `https://…/odoo` (nhờ `proxy_mode`), giao diện trả 200, websocket nâng cấp được (101). Trang chọn database trả 200. `/web/database/manager`, `/web/database/list`, `/web/database/drop`, `/xmlrpc/2/db` và `/jsonrpc` trả 403.
 
-**Chưa kiểm**: cài chứng chỉ lên iPhone thật và đọc mã bằng camera iPhone. Phần này cần người cầm máy làm theo [barcode.md](barcode.md#quét-bằng-iphone).
+**Chưa kiểm** (tại thời điểm này): cài chứng chỉ lên iPhone thật và đọc mã bằng camera iPhone. Phần này cần người cầm máy làm theo [barcode.md](barcode.md#quét-bằng-iphone). Sau đó nhóm đã quét được bằng iPhone thật, xem [mục dưới](#trang-quét-trên-điện-thoại-pl_scan_mobile).
 
 ## Trang quét trên điện thoại (`pl_scan_mobile`)
 

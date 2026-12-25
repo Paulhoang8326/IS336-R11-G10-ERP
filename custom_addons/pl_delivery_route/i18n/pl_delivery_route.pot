@@ -687,3 +687,34 @@ msgstr ""
 #: code:addons/pl_delivery_route/models/pl_delivery_plan.py:0
 msgid "stop %s"
 msgstr ""
+
+#. module: pl_delivery_route
+#. odoo-python
+#: code:addons/pl_delivery_route/models/stock_move.py:0
+msgid ""
+"Only a delivery dispatcher or an inventory manager can validate a customer "
+"delivery. Warehouse staff pick the goods; the delivery is validated once the"
+" customer has received them."
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model,name:pl_delivery_route.model_stock_move_line
+msgid "Product Moves (Stock Move Line)"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model,name:pl_delivery_route.model_stock_move
+msgid "Stock Move"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:res.groups,comment:pl_delivery_route.group_delivery_dispatcher
+msgid ""
+"Tạo, lập tuyến, xác nhận và xóa kế hoạch giao hàng, chuyến, điểm giao. Ghi "
+"số khách thực nhận và Validate phiếu giao khách."
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:res.groups,name:pl_delivery_route.group_delivery_dispatcher
+msgid "Điều phối giao hàng"
+msgstr ""

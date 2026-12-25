@@ -52,7 +52,9 @@ Vì vậy `seed_import.py` vừa bật *Invoice what is delivered* vừa ghi `in
 
 Trường là `sale.order.partner_credit_warning` (Text, tính, không lưu), hiện thành dải vàng đầu báo giá. `_compute_partner_credit_warning` (`addons/sale/models/sale_order.py`) chỉ tính khi đơn ở trạng thái *Quotation* (`draft`, `sent`) và công ty bật *Sales Credit Limit* (`account_use_credit_limit`, `seed_import.py` đã bật). Nội dung lấy từ `account.move._build_credit_warning_message`: có cảnh báo khi nợ đã post (`credit`) + đơn đã xác nhận chưa xuất hóa đơn (`credit_to_invoice`) + giá trị báo giá này vượt `credit_limit` của khách. Hóa đơn nháp cũng có trường cùng tên `account.move.partner_credit_warning`.
 
-Odoo 18 Community chỉ cảnh báo, không chặn: không có kiểm tra nào trong `action_confirm`. Script đọc cảnh báo trước khi xác nhận (sau khi xác nhận trường trống vì đơn không còn là báo giá), ghi nhận đơn Z vẫn xác nhận được và không coi đó là lỗi.
+Odoo 18 Community chuẩn chỉ cảnh báo, không chặn: không có kiểm tra nào trong `action_confirm`. Script đọc cảnh báo trước khi xác nhận (sau khi xác nhận trường trống vì đơn không còn là báo giá), ghi nhận đơn Z vẫn xác nhận được và không coi đó là lỗi.
+
+**Cập nhật 25/12/2026.** Phần trên và kết quả bên dưới viết trước khi có module `pl_credit_hold` ([credit_hold.md](credit_hold.md)). Nay `pl_moc` đã cài module này: người không phải quản lý bán hàng bấm *Confirm* trên đơn vượt hạn mức hoặc của khách có hóa đơn quá hạn thì đơn bị giữ chờ duyệt. Script chạy bằng admin, có Sales / Administrator, nên theo code của module đơn Z vẫn qua thẳng và chỉ thêm ghi chú trên đơn. Chưa chạy lại `check_o2c.py` sau khi cài module; luồng giữ và duyệt do `scripts/check_credit_hold.py` kiểm.
 
 ## Kết quả
 

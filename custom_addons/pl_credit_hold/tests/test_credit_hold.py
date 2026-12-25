@@ -3,9 +3,11 @@
     python3 -m unittest discover -s custom_addons/pl_credit_hold/tests -v
 
 Kiểm tra:
-- Hàm kiểm tra điều kiện (a) vượt hạn mức công nợ và (b) hóa đơn quá hạn trong services/credit_check.py.
+- Hàm kiểm tra điều kiện (a) vượt hạn mức công nợ và (b) hóa đơn quá hạn trong services/credit_check.py, công nợ
+  dự kiến = credit + credit_to_invoice (đơn đã xác nhận chưa xuất hóa đơn) + đơn hiện tại.
 - Hành vi SaleOrder.action_confirm trong models/sale_order.py (giữ đơn KHÔNG raise exception, xác nhận đơn
-  không vi phạm khi confirm nhiều đơn một lần, quản lý xác nhận thẳng và ghi chatter, duyệt/từ chối).
+  không vi phạm khi confirm nhiều đơn một lần, quản lý xác nhận thẳng và ghi chatter, duyệt/từ chối, nhiều đơn
+  liên tiếp hoặc một lần của cùng khách mà tổng vượt hạn mức, không tính trùng đơn hiện tại).
 
 File không được tests/__init__.py import nên Odoo không tự chạy nó khi cài module.
 """
@@ -260,6 +262,34 @@ class TestCheckCreditLimit(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
+class TestCreditToInvoice(unittest.TestCase):
+    """Công nợ dự kiến = credit + credit_to_invoice (đơn đã xác nhận chưa xuất hóa đơn) + đơn hiện tại."""
+
+    def test_uninvoiced_orders_count_toward_projection(self):
+        res = credit_check.check_credit_limit(True, 10_000_000, 3_000_000, 3_000_000, credit_to_invoice=5_000_000)
+        self.assertTrue(res.exceeded)
+        self.assertEqual(res.projected_credit, 11_000_000)
+        self.assertEqual(res.excess_amount, 1_000_000)
+        self.assertEqual(res.credit_to_invoice, 5_000_000)
+
+    def test_exact_limit_with_uninvoiced_orders_not_exceeded(self):
+        res = credit_check.check_credit_limit(True, 10_000_000, 2_000_000, 3_000_000, credit_to_invoice=5_000_000)
+        self.assertFalse(res.exceeded)
+        self.assertEqual(res.projected_credit, 10_000_000)
+
+    def test_default_keeps_old_behaviour(self):
+        res = credit_check.check_credit_limit(True, 10_000_000, 9_000_000, 2_000_000)
+        self.assertEqual(res.credit_to_invoice, 0.0)
+        self.assertEqual(res.projected_credit, 11_000_000)
+
+    def test_evaluate_passes_credit_to_invoice(self):
+        ev = credit_check.evaluate_credit_hold(
+            True, 10_000_000, 0.0, 4_000_000, [], dt.date(2026, 12, 9), credit_to_invoice=8_000_000
+        )
+        self.assertTrue(ev.blocked)
+        self.assertEqual(ev.credit_limit.excess_amount, 2_000_000)
+
+
 class TestCheckOverdueInvoices(unittest.TestCase):
     TODAY = dt.date(2026, 12, 9)
 
@@ -438,8 +468,10 @@ def _make_company(use_credit_limit=True):
     )
 
 
-def _make_partner(pid, name, credit_limit=0.0, credit=0.0):
-    p = types.SimpleNamespace(id=pid, display_name=name, credit_limit=credit_limit, credit=credit)
+def _make_partner(pid, name, credit_limit=0.0, credit=0.0, credit_to_invoice=0.0):
+    p = types.SimpleNamespace(
+        id=pid, display_name=name, credit_limit=credit_limit, credit=credit, credit_to_invoice=credit_to_invoice
+    )
     p.commercial_partner_id = p
     return p
 
@@ -519,6 +551,67 @@ class TestActionConfirmNoRaise(unittest.TestCase):
         self.assertEqual(o_ok.pl_credit_state, "none")
         self.assertTrue(o_ok.super_confirmed)
         self.assertEqual(result["tag"], "display_notification")
+
+    def _don(self, env, name, partner, amount):
+        return _FakeSaleOrder(env=env, name=name, company_id=self.company, partner_id=partner, amount_total=amount)
+
+    def test_sequential_orders_under_limit_but_total_exceeds_hold_the_crossing_one(self):
+        """Nhiều đơn liên tiếp, từng đơn dưới hạn mức nhưng tổng vượt: đơn làm vượt bị giữ."""
+        partner = _make_partner(110, "Minimart liên tiếp", credit_limit=10_000_000)
+        env = _FakeEnv(self.salesperson, managers=[self.manager])
+        don = [self._don(env, f"S0011{i}", partner, 4_000_000) for i in range(3)]
+
+        for o in don:
+            o.action_confirm()
+            if o.state == "sale":
+                # Odoo: đơn đã xác nhận, chưa xuất hóa đơn nằm trong res.partner.credit_to_invoice.
+                partner.credit_to_invoice += o.amount_total
+
+        self.assertEqual([o.state for o in don], ["sale", "sale", "draft"])
+        self.assertEqual([o.pl_credit_state for o in don], ["none", "none", "pending"])
+        reason = don[2].pl_credit_reason
+        self.assertIn("confirmed orders not yet invoiced 8,000,000 ₫", reason)
+        self.assertIn("this order 4,000,000 ₫", reason)
+        self.assertIn("= 12,000,000 ₫ > limit 10,000,000 ₫", reason)
+
+    def test_batch_confirm_same_customer_accumulates(self):
+        """Xác nhận nhiều đơn của cùng khách một lần: đơn trước trong lô được cộng vào đơn sau."""
+        partner = _make_partner(111, "Minimart một lần", credit_limit=10_000_000)
+        env = _FakeEnv(self.salesperson, managers=[self.manager])
+        don = [self._don(env, f"S0012{i}", partner, 4_000_000) for i in range(3)]
+
+        result = (don[0] | don[1] | don[2]).action_confirm()
+
+        self.assertEqual([o.state for o in don], ["sale", "sale", "draft"])
+        self.assertEqual(don[2].pl_credit_state, "pending")
+        self.assertIn("confirmed orders not yet invoiced 8,000,000 ₫", don[2].pl_credit_reason)
+        self.assertEqual(result["tag"], "display_notification")
+
+    def test_current_order_not_counted_twice(self):
+        """Đơn hiện tại chỉ cộng một lần: 6 tr đơn khác chưa xuất hóa đơn + 4 tr đơn này = đúng hạn mức."""
+        partner = _make_partner(112, "Khách sát hạn mức", credit_limit=10_000_000, credit_to_invoice=6_000_000)
+        env = _FakeEnv(self.salesperson, managers=[self.manager])
+        order = self._don(env, "S00130", partner, 4_000_000)
+
+        order.action_confirm()
+
+        self.assertEqual(order.state, "sale")
+        self.assertEqual(order.pl_credit_state, "none")
+
+    def test_reason_separates_uninvoiced_orders(self):
+        partner = _make_partner(113, "Khách có đơn treo", credit_limit=10_000_000, credit=3_000_000,
+                                credit_to_invoice=5_000_000)
+        env = _FakeEnv(self.salesperson, managers=[self.manager])
+        order = self._don(env, "S00131", partner, 3_000_000)
+
+        order.action_confirm()
+
+        self.assertEqual(order.pl_credit_state, "pending")
+        self.assertEqual(
+            order.pl_credit_reason,
+            "Exceeds credit limit by 1,000,000 ₫ (current debt 3,000,000 ₫ + confirmed orders not yet invoiced "
+            "5,000,000 ₫ + this order 3,000,000 ₫ = 11,000,000 ₫ > limit 10,000,000 ₫).",
+        )
 
     def test_manager_confirms_directly_and_posts_chatter(self):
         partner = _make_partner(104, "Khách vượt", credit_limit=10_000_000, credit=9_500_000)

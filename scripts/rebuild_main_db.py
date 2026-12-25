@@ -6,12 +6,15 @@
 2. seed_import.py --orders lên database mới, phải ra 0 cảnh báo. Bước này cũng ghi Delivery Lead Time của giá
    nhập NCC và tạo các quy tắc tồn Min/Max (orderpoint, trigger Manual) của seed/demo/reorder_rules.csv.
 3. setup_warehouse.py lên database mới.
-4. setup_barcode.py lên database mới: gán Barcode option group cho các Operation Type của kho và cấu hình
-   tùy chọn quét (docs/barcode.md). setup_purchase.py: duyệt mọi đơn mua (two_step, ngưỡng 0), tài khoản
-   Giám đốc và NV mua hàng (docs/p2p_check.md, mục "Duyệt đơn mua").
+4. setup_security.py lên database mới trước tiên: mật khẩu tối thiểu 10 ký tự, nhật ký auditlog
+   (docs/phan_quyen.md, mục "Bảo mật"), để mật khẩu các tài khoản tạo sau phải đủ dài. setup_barcode.py:
+   gán Barcode option group cho các Operation Type của kho và cấu hình tùy chọn quét (docs/barcode.md). setup_purchase.py: duyệt mọi đơn mua (two_step, ngưỡng 0), tài khoản
+   Giám đốc và NV mua hàng (docs/p2p_check.md, mục "Duyệt đơn mua"). setup_sales.py: tài khoản bán hàng.
+   setup_roles.py: tài khoản kế toán, thủ kho, điều phối giao hàng (docs/phan_quyen.md).
 5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy, duyệt đơn
-   mua và nhóm quyền của hai tài khoản mua hàng, lead time NCC, quy tắc tồn khớp reorder_rules.csv và màn hình
-   Replenishment không có gì cần đặt.
+   mua và nhóm quyền của các tài khoản nghiệp vụ, lead time NCC, quy tắc tồn khớp reorder_rules.csv và màn hình
+   Replenishment không có gì cần đặt, Alert Time 40% hạn dùng và alert_date của lô, số lô cận date lọc được bằng
+   "Expiration Alerts", độ dài mật khẩu và các rule nhật ký.
 6. Rà soát database chính cũ (chỉ đọc): những gì có trong DB cũ mà không đến từ seed. Danh sách khác rỗng
    thì in ra và hỏi trước khi đi tiếp (trừ khi có --yes).
 7. Thay database chính: backup DB cũ bằng scripts/backup.sh (Windows: backup.ps1), đổi tên DB cũ thành
@@ -28,7 +31,10 @@ dấu thì script dừng, không xóa.
 
 Mật khẩu như scripts/seminar3: admin lấy từ ODOO_PASSWORD, master từ ODOO_MASTER_PASSWORD hoặc
 config/odoo.conf. Mật khẩu hai tài khoản mua hàng: GIAM_DOC_PASSWORD, NV_MUA_HANG_PASSWORD (không có thì tài
-khoản được tạo chưa có mật khẩu). Xem docs/seed.md, mục "Dựng lại database chính".
+khoản được tạo chưa có mật khẩu; có mà ngắn hơn 10 ký tự thì bước 4 dừng), tương tự cho QL_BAN_HANG_PASSWORD,
+NV_KINH_DOANH_PASSWORD, KE_TOAN_PASSWORD, THU_KHO_PASSWORD, DIEU_PHOI_PASSWORD,
+QUAN_LY_KHO_PASSWORD. Xem docs/seed.md, mục "Dựng lại
+database chính".
 """
 
 import argparse
@@ -47,14 +53,18 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 
 from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
-from seed_import import Odoo, doc_csv, so  # noqa: E402
+from seed_import import CANH_BAO_PCT, GIO_VN, Odoo, doc_csv, ngay_bao_truoc, ngay_canh_bao, so  # noqa: E402
 from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
+from portal_spike import JsonRpc  # noqa: E402
+from setup_roles import TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
 from setup_sales import TAI_KHOAN as TAI_KHOAN_BAN  # noqa: E402
+from setup_security import MK_TOI_THIEU, NHAT_KY  # noqa: E402
+from setup_security import kiem_tra as kiem_bao_mat  # noqa: E402
 
 MODULE = [
     "stock", "purchase_stock", "sale_stock", "sale_management", "product_expiry", "pl_base", "pl_fefo_pick",
     "pl_delivery_route", "stock_barcodes", "pl_barcode_camera", "pl_product_barcode", "pl_scan_mobile",
-    "pl_purchase_replenish", "pl_credit_hold",
+    "pl_purchase_replenish", "pl_credit_hold", "auditlog", "account_financial_report", "auth_password_policy",
 ]
 # Dấu của database do script này dựng: chỉ database có dấu mới được xóa để dựng lại.
 DAU = "pl_rebuild.build_db"
@@ -152,9 +162,9 @@ def dung_db(ql, build):
 # ---------------------------------------------------------------- Bước 2-4
 
 
-def nap_seed(build):
+def nap_seed(build, thu_muc):
     buoc(2, "Nạp seed")
-    out = chay_script("seed_import.py", build, "--orders")
+    out = chay_script("seed_import.py", build, "--orders", "--dir", str(thu_muc))
     m = re.search(r"^Cảnh báo: (\d+)", out, re.M)
     if not m:
         dung("không đọc được số cảnh báo của seed_import.py")
@@ -168,7 +178,11 @@ def cau_hinh_kho(build):
 
 
 def cau_hinh_barcode(build):
-    buoc(4, "Cấu hình quét mã vạch, duyệt đơn mua, tài khoản bán hàng")
+    buoc(4, "Cấu hình bảo mật, quét mã vạch, duyệt đơn mua, tài khoản nghiệp vụ")
+    # Bảo mật trước: mật khẩu các tài khoản tạo sau đó phải qua kiểm tra độ dài tối thiểu.
+    out = chay_script("setup_security.py", build)
+    if "Mật khẩu tối thiểu:" not in out:
+        dung("setup_security.py không in kết quả cấu hình")
     out = chay_script("setup_barcode.py", build)
     if "tùy chọn tạo mới" not in out:
         dung("setup_barcode.py không in kết quả cấu hình")
@@ -178,6 +192,9 @@ def cau_hinh_barcode(build):
     out = chay_script("setup_sales.py", build)
     if "ql_ban_hang:" not in out:
         dung("setup_sales.py không in kết quả cấu hình")
+    out = chay_script("setup_roles.py", build)
+    if "dieu_phoi:" not in out:
+        dung("setup_roles.py không in kết quả cấu hình")
 
 
 # ---------------------------------------------------------------- Bước 5
@@ -233,6 +250,7 @@ def kiem_tra(od, seed):
     ghi("Tổng tồn", f"{sum(sl for _, sl in mong.values()):,.0f}", f"{sum(q['quantity'] for q in quant):,.0f}")
     ghi("Lô sai ô hoặc sai số lượng so với ton_kho.csv", 0, len(sai) + khong_lo)
     ghi("Lô ở cấp dãy, PL/Stock hoặc ngoài ô", 0, ngoai_o)
+    kiem_can_date(od, seed, ghi)
 
     ma_kh = [r["ma_kh"] for r in seed["khach_hang"]]
     khach = od.search_read("res.partner", [("customer_rank", ">", 0), ("parent_id", "=", False)],
@@ -272,10 +290,14 @@ def kiem_tra(od, seed):
         f"{dung_rr}" + ("" if dung_rr == len(op) else f" ({len(op) - dung_rr} lạ)"))
     ghi("Quy tắc tồn cần đặt hàng (Replenishment)", 0, sum(o["qty_to_order"] > 0 for o in op))
 
-    for login, (ten, _, xmlids, _) in {**TAI_KHOAN, **TAI_KHOAN_BAN}.items():
+    for login, (ten, _, xmlids, _) in {**TAI_KHOAN, **TAI_KHOAN_BAN, **TAI_KHOAN_VAI_TRO}.items():
         u = od.search_read("res.users", [("login", "=", login)], ["groups_id"])
         ghi(f"Tài khoản {ten} ({login}) đúng nhóm", "có", "có" if u and set(u[0]["groups_id"]) == nhom_mong_doi(
             od, xmlids) else ("sai nhóm" if u else "không có"))
+
+    loi_bm = kiem_bao_mat(od)
+    ghi(f"Mật khẩu tối thiểu {MK_TOI_THIEU} ký tự, nhật ký tạo/sửa/xóa {len(NHAT_KY)} model", "đúng",
+        "; ".join(loi_bm) or "đúng")
 
     rong = max(len(r[0]) for r in kq)
     print(f"| {'Điều kiện':<{rong}} | Mong đợi | Thực tế | Kết quả |")
@@ -288,6 +310,28 @@ def kiem_tra(od, seed):
     if hong:
         dung(f"database mới sai {len(hong)} điều: {'; '.join(hong)}. Không thay database chính")
     print("Bước 5: PASS")
+
+
+def kiem_can_date(od, seed, ghi):
+    """Cận date: Alert Time của sản phẩm, alert_date của lô, và bộ lọc "Expiration Alerts" của màn hình
+    Lots/Serial Numbers (product_expiry) lọc ra đúng các lô của ton_kho.csv đã tới ngày cảnh báo."""
+    sp = od.search_read("product.template", [("use_expiration_date", "=", True)], ["default_code", "alert_time", "expiration_time"])
+    ghi(f"Sản phẩm có hạn dùng, Alert Time = {CANH_BAO_PCT}% Expiration Time", len(sp),
+        sum(p["alert_time"] == ngay_bao_truoc(p["expiration_time"]) for p in sp if p["expiration_time"]))
+    bao_truoc = {p["default_code"]: p["alert_time"] for p in sp}
+    lo = od.search_read("stock.lot", [("expiration_date", "!=", False)],
+                        ["product_id", "expiration_date", "alert_date", "removal_date"])
+    ma = {p["id"]: p["default_code"] for p in od.search_read("product.product", [], ["default_code"])}
+    ghi("Lô có alert_date = hạn dùng - Alert Time, removal_date (FEFO) = hạn dùng", len(lo),
+        sum(x["alert_date"] == ngay_canh_bao(x["expiration_date"], bao_truoc[ma[x["product_id"][0]]])
+            and x["removal_date"] == x["expiration_date"] for x in lo))
+    bay_gio = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    mong = sum(1 for r in seed["ton_kho"] if r["han_dung"] and dt.datetime.fromisoformat(r["han_dung"])
+               - dt.timedelta(hours=GIO_VN, days=bao_truoc[r["ma_sp"]]) <= bay_gio)
+    arch = od("stock.lot", "get_views", [[False, "search"]])["views"]["search"]["arch"]
+    thuc = (od("stock.lot", "search_count", [("alert_date", "<=", f"{bay_gio:%Y-%m-%d %H:%M:%S}")])
+            if 'name="expiration_alerts"' in arch else "không có bộ lọc")
+    ghi("Lô cận date lọc bằng Expiration Alerts", mong, thuc)
 
 
 # ---------------------------------------------------------------- Bước 6
@@ -310,7 +354,10 @@ def cai_dat(od):
     company_id.*. many2one đổi sang tên, bỏ html/binary/x2many."""
     f = od("res.config.settings", "fields_get", attributes=["type", "related", "relation"])
     bo = {"html", "binary", "one2many", "many2many", "datetime"}
-    v = od("res.config.settings", "default_get", list(f))
+    # JSON-RPC, không dùng XML-RPC: age_partner_config_id (account_financial_report) có thể là None khi đã lưu Settings
+    # mà chưa chọn mẫu tuổi nợ, và XML-RPC của Odoo không gửi được None.
+    v = JsonRpc(od.url, od.db).call("object", "execute_kw", od.db, od.uid, od.password, "res.config.settings",
+                                    "default_get", [list(f)])
     gia_tri = {}
     for ten, x in v.items():
         if f[ten]["type"] in bo:
@@ -525,7 +572,7 @@ def main():
     thieu = [m for m in MODULE if not od.search_read("ir.module.module", [("name", "=", m), ("state", "=", "installed")], ["id"])]
     if thieu:
         dung(f"chưa cài được {', '.join(thieu)}")
-    nap_seed(build)
+    nap_seed(build, args.dir.resolve())
     cau_hinh_kho(build)
     od = Odoo(url, build, "admin", mat_khau)  # quyền mới của admin sau setup_warehouse
     cau_hinh_barcode(build)
