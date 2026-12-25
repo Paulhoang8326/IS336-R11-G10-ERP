@@ -1,4 +1,4 @@
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import float_compare
 
@@ -20,6 +20,12 @@ class StockPicking(models.Model):
     )
     pl_pick_user_id = fields.Many2one("res.users", "Picked by", readonly=True, copy=False)
     pl_pick_date = fields.Datetime("Picked on", readonly=True, copy=False)
+
+    @api.depends("pl_pick_state")
+    def _compute_show_check_availability(self):
+        # Phiếu đã soạn không giữ thêm hàng (models/stock_move.py): ẩn Check Availability để không bấm nhầm.
+        super()._compute_show_check_availability()
+        self.filtered(lambda p: p.pl_pick_state in PICKED_STATES).show_check_availability = False
 
     def _pl_is_fully_picked(self):
         """Mọi dòng đã lấy đủ số cần (đơn vị của dòng)."""
