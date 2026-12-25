@@ -35,6 +35,7 @@ python3 scripts/make_demo_db.py --src pl_moc_new --dir seed_28 --ngay-giao 2026-
 
 - `rebuild_main_db.py --skip-swap` chỉ đọc `pl_moc` để so, không ghi. Thư mục `seed_28` là file tạm, không đưa vào Git.
 - `setup_portal.py` ghi `ODOO_DB=pl_moc_new` vào `portal/backend/.env`: sửa lại sau khi chạy.
+- Bản cũ trên máy dựng đã đổi tên thành `pl_demo_old_20261218` và `pl_demo_clean_old_20261210`. Bản sao lưu của `pl_demo` mới: `backups/pl_demo_clean_20261226_001211`, máy khác khôi phục bằng `scripts/restore.sh`.
 - `--ngay-giao` phải sau ngày chạy. Từ 28/12 trở đi muốn dựng lại thì chọn ngày mốc khác.
 
 ### Tài khoản
