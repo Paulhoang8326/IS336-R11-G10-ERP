@@ -20,7 +20,7 @@ Dùng cho: 4.1.
 
 TODO: cần bổ sung - cấu hình máy dùng để demo, nếu khác máy trên.
 
-**Dự kiến, chưa làm**: chạy trên VPS với tên miền và HTTPS công khai. Đã có `docker-compose.prod.yml`, `caddy/Caddyfile.prod`, `scripts/deploy.sh` và hướng dẫn [deploy.md](../deploy.md), nhưng chưa chạy lần nào.
+**Phương án dự kiến, chưa làm** (nhóm đã chốt không deploy trước khi nộp): chạy trên VPS với tên miền và HTTPS công khai. Đã có `docker-compose.prod.yml`, `caddy/Caddyfile.prod`, `scripts/deploy.sh` và hướng dẫn [deploy.md](../deploy.md), nhưng chưa chạy lần nào.
 
 ## 2. So sánh mô hình triển khai
 
