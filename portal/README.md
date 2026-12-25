@@ -67,8 +67,8 @@ http://127.0.0.1:3000 (đổi bằng `PORTAL_HTTP_PORT` trong `.env` gốc). Ra 
 | `DEFAULT_SALESPERSON_LOGIN` | admin | NVKD nhận đơn khi khách chưa có Salesperson; để trống thì đơn không gán NVKD |
 | `WEB_DIST` | | Thư mục build của web để Nest phục vụ (Docker đặt `/app/public`); dev để trống |
 
-`.env.example` còn có khối `PORTAL_DEMO_*`: login và mật khẩu test của 3 khách demo do `scripts/portal_spike.py` tạo,
-dùng cho `scripts/check_portal.py`.
+`.env.example` còn có khối `PORTAL_DEMO_*`: mã khách và login của 3 khách demo, dùng cho `scripts/check_portal.py`. Mật khẩu
+trong file này chỉ là placeholder; mật khẩu test do `scripts/portal_spike.py` tạo nằm trong `portal/backend/.env`, ngoài Git.
 
 ## Cấp tài khoản portal cho khách
 
