@@ -39,7 +39,6 @@ IS336-R11-G10-ERP/
 ├── config/
 │   ├── odoo.example.conf
 │   └── odoo.conf                # local, ignored
-├── portal/                      # website cho khách đặt hàng, xem đơn, công nợ (NestJS + React), xem portal/README.md
 ├── custom_addons/               # module nhóm, bind mount read-only
 │   ├── pl_base/                 # module nền Phan Lam Base
 │   ├── pl_barcode_camera/       # quét mã vạch bằng camera trong app Barcodes
@@ -49,6 +48,11 @@ IS336-R11-G10-ERP/
 │   ├── pl_product_barcode/      # nút Generate Barcode sinh EAN-13 nội bộ
 │   ├── pl_purchase_replenish/   # NV mua hàng (Purchase / User) dùng màn hình Replenishment, tạo RFQ từ quy tắc Min/Max
 │   └── pl_scan_mobile/          # trang quét /scan cho điện thoại: nhận hàng, soạn hàng, kiểm kê
+├── portal/                      # portal khách hàng: xem đơn, giao hàng, công nợ, đặt hàng; xem portal/README.md
+│   ├── backend/                 # NestJS + TypeScript, API /api, đọc Odoo qua JSON-RPC bằng user portal_api
+│   ├── frontend/                # React + Vite + TypeScript
+│   ├── Dockerfile               # build web và API thành một image, service portal trong docker-compose.yml
+│   └── README.md
 ├── oca/                         # submodule OCA nhánh 18.0, bind mount read-only
 │   ├── account-financial-reporting/
 │   ├── reporting-engine/
@@ -68,19 +72,25 @@ IS336-R11-G10-ERP/
 │   ├── seed_import.py           # nạp bộ demo vào Odoo qua XML-RPC
 │   ├── setup_warehouse.py       # cấu hình kho, chạy sau seed_import.py
 │   ├── setup_barcode.py         # cấu hình quét mã vạch: ô → sản phẩm → lô, chặn quét nhầm lô; tài khoản máy quét
-│   ├── setup_purchase.py        # bật duyệt mọi đơn mua, tài khoản Giám đốc và NV mua hàng
-│   ├── setup_portal.py          # tạo tài khoản kỹ thuật portal_api, ghi portal/backend/.env
+│   ├── setup_purchase.py        # duyệt mọi đơn mua (Giám đốc), tài khoản giam_doc, nv_mua_hang
 │   ├── setup_sales.py           # cấu hình tài khoản bán hàng (ql_ban_hang, nv_kinh_doanh) cho luồng duyệt công nợ
+│   ├── setup_roles.py           # tài khoản ke_toan, thu_kho, dieu_phoi (mật khẩu từ biến môi trường)
+│   ├── setup_security.py        # mật khẩu tối thiểu 10 ký tự, nhật ký auditlog cho 6 model
+│   ├── setup_portal.py          # user kỹ thuật portal_api và portal/backend/.env
+│   ├── portal_spike.py          # thăm dò dữ liệu cho portal, cấp tài khoản portal cho 3 khách demo
+│   ├── seed_history.py          # lịch sử 4-6 tuần đơn đã giao, có hóa đơn cho báo cáo, chỉ trên pl_demo
+│   ├── quyen_vai_tro.py         # in ma trận vai trò x chức năng từ quyền thật (docs/phan_quyen.md)
+│   ├── bao_cao.py               # mở báo cáo OCA (tuổi nợ) qua phiên web, dùng trong check_roles, seed_history
 │   ├── rebuild_main_db.py       # dựng lại pl_moc từ seed hiện tại, giữ bản cũ và backup
-│   ├── check_credit_hold.py     # chạy thử pl_credit_hold (7 case duyệt công nợ) trên bản nhân bản của pl_moc
+│   ├── check_credit_hold.py     # chạy thử pl_credit_hold (8 case duyệt công nợ) trên bản nhân bản của pl_moc
+│   ├── check_roles.py           # đăng nhập từng vai trò: việc của mình làm được, việc ngoài quyền bị chặn
+│   ├── check_po_approval.py     # Giám đốc duyệt đơn mua, NV mua hàng không tự duyệt được
+│   ├── check_reorder.py         # quy tắc tồn Min/Max, Replenishment tạo RFQ
+│   ├── check_portal.py          # chạy API portal trên bản nhân bản: đăng nhập, đặt hàng, giao, công nợ, chéo khách
 │   ├── check_route.py           # chạy thử pl_delivery_route trên bản nhân bản của pl_moc
 │   ├── check_fefo.py            # chạy thử pl_fefo_pick trên bản nhân bản của pl_moc
 │   ├── check_o2c.py             # chạy thử Order-to-Cash từ mua hàng đến thu tiền trên bản nhân bản của pl_moc
 │   ├── check_p2p.py             # chạy thử Procure-to-Pay: nhận hàng, hóa đơn NCC, trả tiền, ngoại lệ, trên bản nhân bản của pl_moc
-│   ├── check_po_approval.py     # chạy thử luồng Giám đốc duyệt đơn mua trên bản nhân bản của pl_moc
-│   ├── check_reorder.py         # chạy thử quy tắc Min/Max và RFQ từ Replenishment trên bản nhân bản của pl_moc
-│   ├── check_portal.py          # chạy thử API của portal trên bản nhân bản của pl_moc
-│   ├── portal_spike.py          # tạo khách demo có tài khoản portal
 │   ├── check_barcode.py         # chạy thử quét nhập, xuất FEFO, kiểm kê trên bản nhân bản của pl_moc
 │   ├── check_scan_mobile.py     # chạy thử trang quét /scan bằng tài khoản máy quét trên bản nhân bản của pl_moc
 │   └── seminar3/                # database và kịch bản kiểm tra cho seminar 03
@@ -99,6 +109,8 @@ IS336-R11-G10-ERP/
 │   ├── seed.md                  # cách nạp dữ liệu demo vào Odoo
 │   ├── seed_data.md             # bộ dữ liệu demo gồm gì, các file CSV
 │   ├── credit_hold.md           # giữ đơn chờ duyệt công nợ: điều kiện, vai trò, luồng duyệt và kiểm tra
+│   ├── phan_quyen.md            # vai trò, ma trận vai trò x chức năng, mật khẩu và nhật ký
+│   ├── bao_cao.md               # báo cáo theo nghiệp vụ: menu, ai xem; dữ liệu lịch sử cho báo cáo
 │   ├── delivery_route.md        # lập kế hoạch giao hàng: cài, dùng, thuật toán
 │   ├── fefo_pick.md             # giữ hàng theo hạn dùng tối thiểu của khách
 │   ├── o2c_check.md             # kiểm tra Order-to-Cash: các bước, kết quả, giới hạn
@@ -107,4 +119,4 @@ IS336-R11-G10-ERP/
 └── README.md
 ~~~
 
-Compose chỉ bind HTTP vào `127.0.0.1:8069` và dùng hai named volumes cho PostgreSQL và dữ liệu Odoo. `docker compose down` giữ volumes; không dùng `down -v` khi cần giữ dữ liệu. **Database tạo bằng Odoo 19 không mở được bằng Odoo 18, vì Odoo không hạ cấp database.** Ai đã tạo database thử bằng 19 thì xóa đi; nếu có dữ liệu cần giữ thì báo nhóm trước. Phát triển module Odoo 18 trong `custom_addons/`, không sửa Odoo core hay code trong `oca/`. Sao lưu database kèm filestore bằng `scripts/backup.sh <db>`, khôi phục bằng `scripts/restore.sh <thư mục backup> <db đích>`; trên Windows dùng bản `.ps1` cùng tham số. Xem [hướng dẫn Docker](docs/docker_setup.md), [quy tắc cộng tác](docs/contributing.md), [phiên bản image và OCA](docs/odoo_version.md), [quét mã vạch](docs/barcode.md), [nạp dữ liệu demo](docs/seed.md), [bộ dữ liệu demo](docs/seed_data.md), [lập kế hoạch giao hàng](docs/delivery_route.md), [giữ hàng theo hạn dùng tối thiểu](docs/fefo_pick.md), [kiểm tra Order-to-Cash](docs/o2c_check.md) và [kiểm tra Procure-to-Pay](docs/p2p_check.md). CI/CD và deploy lên VPS: [deploy.md](docs/deploy.md).
+Compose chỉ bind HTTP vào `127.0.0.1:8069` và dùng hai named volumes cho PostgreSQL và dữ liệu Odoo. `docker compose down` giữ volumes; không dùng `down -v` khi cần giữ dữ liệu. **Database tạo bằng Odoo 19 không mở được bằng Odoo 18, vì Odoo không hạ cấp database.** Ai đã tạo database thử bằng 19 thì xóa đi; nếu có dữ liệu cần giữ thì báo nhóm trước. Phát triển module Odoo 18 trong `custom_addons/`, không sửa Odoo core hay code trong `oca/`. Sao lưu database kèm filestore bằng `scripts/backup.sh <db>`, khôi phục bằng `scripts/restore.sh <thư mục backup> <db đích>`; trên Windows dùng bản `.ps1` cùng tham số. Xem [hướng dẫn Docker](docs/docker_setup.md), [quy tắc cộng tác](docs/contributing.md), [phiên bản image và OCA](docs/odoo_version.md), [quét mã vạch](docs/barcode.md), [nạp dữ liệu demo](docs/seed.md), [bộ dữ liệu demo](docs/seed_data.md), [lập kế hoạch giao hàng](docs/delivery_route.md), [giữ hàng theo hạn dùng tối thiểu](docs/fefo_pick.md), [kiểm tra Order-to-Cash](docs/o2c_check.md), [kiểm tra Procure-to-Pay](docs/p2p_check.md), [giữ đơn công nợ](docs/credit_hold.md), [phân quyền và bảo mật](docs/phan_quyen.md), [báo cáo](docs/bao_cao.md) và [portal khách hàng](portal/README.md). CI/CD và deploy lên VPS: [deploy.md](docs/deploy.md).

@@ -119,11 +119,13 @@ msgstr "Từ chối công nợ"
 #. odoo-python
 #: code:addons/pl_credit_hold/models/sale_order.py:0
 msgid ""
-"Exceeds credit limit by %(excess)s (current debt %(credit)s + order "
-"%(order)s = %(total)s > limit %(limit)s)."
+"Exceeds credit limit by %(excess)s (current debt %(credit)s + confirmed "
+"orders not yet invoiced %(to_invoice)s + this order %(order)s = %(total)s > "
+"limit %(limit)s)."
 msgstr ""
-"Vượt hạn mức công nợ %(excess)s (nợ hiện tại %(credit)s + đơn này %(order)s = "
-"%(total)s > hạn mức %(limit)s)."
+"Vượt hạn mức công nợ %(excess)s (nợ hiện tại %(credit)s + đơn đã xác nhận "
+"chưa xuất hóa đơn %(to_invoice)s + đơn này %(order)s = %(total)s > hạn mức "
+"%(limit)s)."
 
 #. module: pl_credit_hold
 #. odoo-python

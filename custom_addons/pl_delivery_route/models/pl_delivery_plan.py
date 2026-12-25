@@ -109,8 +109,18 @@ class PlDeliveryPlan(models.Model):
 
     # ------------------------------------------------------------------ nút
 
+    def _pl_check_dispatcher(self):
+        """Các nút ghi chuyến, điểm giao và phiếu xuất: báo lỗi quyền ngay từ đầu, trước khi ghi gì.
+
+        Nhân viên kho đọc được kế hoạch nhưng không sửa được (ir.model.access.csv). Không kiểm trước thì lỗi chỉ
+        hiện giữa chừng, sau khi đã ghi chuyến vào phiếu xuất (giao dịch vẫn hoàn lại, nhưng thông báo khó hiểu).
+        """
+        self.check_access("write")
+        self.env["pl.delivery.trip"].check_access("create")
+
     def action_compute_routes(self):
         """Nút Compute Routes: xóa kết quả cũ, chọn phiếu, chạy vrp.lap_tuyen rồi ghi chuyến, điểm dừng, chưa xếp."""
+        self._pl_check_dispatcher()
         for plan in self:
             if plan.state == "confirmed":
                 raise UserError(_("Delivery plan %s is confirmed; routes cannot be recomputed.", plan.name))
@@ -169,6 +179,7 @@ class PlDeliveryPlan(models.Model):
         Kiểm tra hết trước khi ghi: phiếu đã thuộc kế hoạch khác, phiếu đã nằm trong batch khác, hay một chuyến
         có phiếu thuộc nhiều loại phiếu (batch chỉ nhận phiếu cùng loại) thì báo lỗi, không tạo batch nào.
         """
+        self._pl_check_dispatcher()
         for plan in self:
             if plan.state != "routed":
                 raise UserError(_("Compute the routes before confirming the plan."))
@@ -206,6 +217,7 @@ class PlDeliveryPlan(models.Model):
 
     def action_draft(self):
         """Nút Reset to Draft: chỉ khi chưa xác nhận; xóa kết quả lập tuyến."""
+        self._pl_check_dispatcher()
         for plan in self:
             if plan.state == "confirmed":
                 raise UserError(_("A confirmed delivery plan cannot be reset to draft."))

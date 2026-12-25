@@ -18,6 +18,8 @@ class CreditLimitResult:
     order_amount: float
     projected_credit: float
     excess_amount: float
+    # Confirmed sales orders not yet invoiced (Odoo res.partner.credit_to_invoice), excluding this order.
+    credit_to_invoice: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -51,12 +53,19 @@ def check_credit_limit(
     current_credit: float,
     order_amount: float,
     epsilon: float = EPSILON,
+    credit_to_invoice: float = 0.0,
 ) -> CreditLimitResult:
-    """Check condition (a): credit limit enabled, limit > 0, and credit + order > limit."""
+    """Check condition (a): credit limit enabled, limit > 0, and projected credit > limit.
+
+    Projected credit = posted receivable (credit) + confirmed orders not yet invoiced (credit_to_invoice)
+    + this order. credit_to_invoice must not already contain this order: only confirmed orders count there,
+    and the order being checked is still a quotation.
+    """
     limit_val = float(credit_limit or 0.0)
     credit_val = float(current_credit or 0.0)
+    to_invoice_val = float(credit_to_invoice or 0.0)
     amount_val = float(order_amount or 0.0)
-    projected = credit_val + amount_val
+    projected = credit_val + to_invoice_val + amount_val
     if not use_credit_limit or limit_val <= 0.0:
         return CreditLimitResult(
             exceeded=False,
@@ -65,6 +74,7 @@ def check_credit_limit(
             order_amount=amount_val,
             projected_credit=projected,
             excess_amount=0.0,
+            credit_to_invoice=to_invoice_val,
         )
     excess = projected - limit_val
     exceeded = excess > epsilon
@@ -75,6 +85,7 @@ def check_credit_limit(
         order_amount=amount_val,
         projected_credit=projected,
         excess_amount=excess if exceeded else 0.0,
+        credit_to_invoice=to_invoice_val,
     )
 
 
@@ -148,6 +159,7 @@ def evaluate_credit_hold(
     invoices,
     today: dt.date,
     epsilon: float = EPSILON,
+    credit_to_invoice: float = 0.0,
 ) -> CreditHoldEvaluation:
     """Combine conditions (a) and (b) into a single credit hold evaluation."""
     limit_result = check_credit_limit(
@@ -156,6 +168,7 @@ def evaluate_credit_hold(
         current_credit=current_credit,
         order_amount=order_amount,
         epsilon=epsilon,
+        credit_to_invoice=credit_to_invoice,
     )
     overdue_result = check_overdue_invoices(invoices=invoices, today=today)
     return CreditHoldEvaluation(

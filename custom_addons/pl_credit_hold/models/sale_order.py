@@ -30,8 +30,19 @@ class SaleOrder(models.Model):
         tracking=True,
     )
 
-    def _pl_evaluate_credit_hold(self):
+    def _pl_order_amount(self):
+        """Order total in company currency (what this order adds to the customer's debt)."""
+        self.ensure_one()
+        order_sudo = self.sudo()
+        return (order_sudo.amount_total or 0.0) / (order_sudo.currency_rate or 1.0)
+
+    def _pl_evaluate_credit_hold(self, pending_amount=0.0):
         """Evaluate credit limit (a) and overdue invoices (b) on the commercial partner.
+
+        Projected debt = posted receivable (partner.credit) + confirmed orders not yet invoiced
+        (partner.credit_to_invoice) + pending_amount + this order. pending_amount is the total of orders of the
+        same customer confirmed earlier in the same action_confirm call: they are not in credit_to_invoice yet
+        because super().action_confirm() runs after every order has been evaluated.
 
         Uses sudo() to read accounting fields so salespeople without accounting
         permissions can confirm orders without triggering AccessError.
@@ -59,8 +70,15 @@ class SaleOrder(models.Model):
         use_credit_limit = bool(company.account_use_credit_limit)
         credit_limit = partner.credit_limit or 0.0
         current_credit = partner.credit or 0.0
+        # Odoo (sale) sums amount_to_invoice of the customer's confirmed orders, only when the company uses
+        # credit limits. A quotation is not in it, so this order is never counted twice; an order already
+        # confirmed is taken out in case this method is called on it.
+        credit_to_invoice = partner.credit_to_invoice or 0.0
         currency_rate = order_sudo.currency_rate or 1.0
-        order_amount = (order_sudo.amount_total or 0.0) / currency_rate
+        if order_sudo.state == "sale":
+            credit_to_invoice -= (order_sudo.amount_to_invoice or 0.0) / currency_rate
+        credit_to_invoice += pending_amount or 0.0
+        order_amount = order._pl_order_amount()
 
         overdue_moves = self.env["account.move"].sudo().search(
             [
@@ -94,6 +112,7 @@ class SaleOrder(models.Model):
             invoices=overdue_items,
             today=today,
             epsilon=(rounding / 2.0) if rounding else credit_check.EPSILON,
+            credit_to_invoice=credit_to_invoice,
         )
 
     def _pl_format_credit_reason(self, evaluation):
@@ -109,10 +128,11 @@ class SaleOrder(models.Model):
             cl = evaluation.credit_limit
             lines.append(
                 _(
-                    "Exceeds credit limit by %(excess)s "
-                    "(current debt %(credit)s + order %(order)s = %(total)s > limit %(limit)s).",
+                    "Exceeds credit limit by %(excess)s (current debt %(credit)s + confirmed orders not yet "
+                    "invoiced %(to_invoice)s + this order %(order)s = %(total)s > limit %(limit)s).",
                     excess=fmt(cl.excess_amount),
                     credit=fmt(cl.current_credit),
+                    to_invoice=fmt(cl.credit_to_invoice),
                     order=fmt(cl.order_amount),
                     total=fmt(cl.projected_credit),
                     limit=fmt(cl.credit_limit),
@@ -248,6 +268,12 @@ class SaleOrder(models.Model):
         to_confirm = self.env["sale.order"]
         held = self.env["sale.order"]
         manager_bypass_notes = []
+        # Commercial partner id -> total of this call's orders already accepted for confirmation.
+        pending = {}
+
+        def accept(order):
+            key = order.partner_id.commercial_partner_id.id
+            pending[key] = pending.get(key, 0.0) + order._pl_order_amount()
 
         for order in self:
             if order.state not in ("draft", "sent"):
@@ -255,9 +281,12 @@ class SaleOrder(models.Model):
                 continue
             if order.pl_credit_state == "approved":
                 to_confirm |= order
+                accept(order)
                 continue
 
-            evaluation = order._pl_evaluate_credit_hold()
+            evaluation = order._pl_evaluate_credit_hold(
+                pending_amount=pending.get(order.partner_id.commercial_partner_id.id, 0.0)
+            )
             if not evaluation.blocked:
                 if order.pl_credit_state == "pending":
                     order.write({"pl_credit_state": "none", "pl_credit_reason": False})
@@ -265,11 +294,13 @@ class SaleOrder(models.Model):
                         feedback=_("Credit hold condition cleared before confirmation.")
                     )
                 to_confirm |= order
+                accept(order)
                 continue
 
             reason = order._pl_format_credit_reason(evaluation)
             if is_manager:
                 to_confirm |= order
+                accept(order)
                 manager_bypass_notes.append((order, reason))
             else:
                 order._pl_put_on_credit_hold(reason)

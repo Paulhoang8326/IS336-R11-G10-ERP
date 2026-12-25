@@ -115,8 +115,9 @@ msgstr ""
 #. odoo-python
 #: code:addons/pl_credit_hold/models/sale_order.py:0
 msgid ""
-"Exceeds credit limit by %(excess)s (current debt %(credit)s + order "
-"%(order)s = %(total)s > limit %(limit)s)."
+"Exceeds credit limit by %(excess)s (current debt %(credit)s + confirmed "
+"orders not yet invoiced %(to_invoice)s + this order %(order)s = %(total)s > "
+"limit %(limit)s)."
 msgstr ""
 
 #. module: pl_credit_hold
