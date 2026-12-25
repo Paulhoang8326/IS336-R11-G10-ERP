@@ -19,7 +19,8 @@ Ba khách demo chọn từ seed/demo/khach_hang.csv và dữ liệu trong pl_moc
 - quán ăn, ưu tiên khách có phiếu xuất đã giao và đã xếp chuyến.
 Muốn chọn khách khác: --tap-hoa KH0005 --khach-san KH0070 --quan-an KH0001.
 
-Mật khẩu test ghi vào portal/backend/.env.example (chạy lại thì dùng lại mật khẩu đã ghi), không in ra.
+Mã khách và login ghi vào portal/backend/.env.example, mật khẩu để placeholder vì file này có trong Git. Mật khẩu
+thật chỉ ghi vào portal/backend/.env (ngoài Git; chạy lại thì dùng lại mật khẩu đã ghi), không in ra.
 Cuối cùng in bảng: câu hỏi | kết quả | model/field | ghi chú; --out ghi thêm bảng ra file.
 
     python scripts/portal_spike.py
@@ -50,6 +51,8 @@ ROOT = Path(__file__).resolve().parent.parent
 URL = "http://localhost:8069"
 DB = "pl_moc"
 ENV_EXAMPLE = ROOT / "portal" / "backend" / ".env.example"
+ENV_LOCAL = ENV_EXAMPLE.with_name(".env")
+MAT_KHAU_MAU = "dat-mat-khau-rieng"  # placeholder trong .env.example, không bao giờ dùng làm mật khẩu thật
 SEED_KHACH = ROOT / "seed" / "demo" / "khach_hang.csv"
 EMAIL_DOMAIN = "portal-demo.test"
 
@@ -183,7 +186,7 @@ def bang_md():
     return "\n".join(dong)
 
 
-# ---------------------------------------------------------------- .env.example
+# ---------------------------------------------------------------- .env, .env.example
 
 def doc_env(path):
     vals = {}
@@ -196,14 +199,14 @@ def doc_env(path):
 
 
 def ghi_env(path, tai_khoan):
-    """Ghi/cập nhật khối tài khoản demo trong .env.example, giữ nguyên các dòng khác."""
+    """Ghi/cập nhật khối tài khoản demo trong path, giữ nguyên các dòng khác."""
     cu = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     khoa = {f"PORTAL_DEMO_{k}_{t}" for k in DEMO for t in ("REF", "LOGIN", "PASSWORD")}
     giu = [ln for ln in cu if ln.split("=", 1)[0].strip() not in khoa
            and not ln.startswith("# Tài khoản portal demo")]
     while giu and not giu[-1].strip():
         giu.pop()
-    khoi = ["# Tài khoản portal demo trên pl_moc, tạo bằng scripts/portal_spike.py. Mật khẩu chỉ dùng để test local."]
+    khoi = ["# Tài khoản portal demo trên pl_moc, tạo bằng scripts/portal_spike.py. Mật khẩu thật chỉ nằm trong .env."]
     for k, (ref, login, pw) in tai_khoan.items():
         khoi += [f"PORTAL_DEMO_{k}_REF={ref}", f"PORTAL_DEMO_{k}_LOGIN={login}", f"PORTAL_DEMO_{k}_PASSWORD={pw}"]
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -356,7 +359,7 @@ def main():
 
     # ------------------------------------------------ 1. cấp quyền portal + authenticate
     chon = chon_khach(ad, args, hom_nay)
-    env_cu = doc_env(ENV_EXAMPLE)
+    env_cu = {**doc_env(ENV_EXAMPLE), **doc_env(ENV_LOCAL)}
     tai_khoan, phien = {}, {}
     for k, (nhom, mo_ta) in DEMO.items():
         p = chon[k]
@@ -364,6 +367,8 @@ def main():
         if ref_cu and ref_cu != p["ref"]:
             go_portal(ad, ref_cu)
         pw_cu = env_cu.get(f"PORTAL_DEMO_{k}_PASSWORD") if ref_cu == p["ref"] else None
+        if pw_cu == MAT_KHAU_MAU:
+            pw_cu = None
         login, pw, uid_user, gc = cap_portal(ad, p, pw_cu)
         tai_khoan[k] = (p["ref"], login, pw)
         uid = rpc.authenticate(login, pw)
@@ -375,8 +380,12 @@ def main():
             gc)
         if uid:
             phien[k] = Phien(rpc, login, pw)
-    ghi_env(ENV_EXAMPLE, tai_khoan)
-    print(f"Đã ghi login/mật khẩu test vào {ENV_EXAMPLE.relative_to(ROOT)}")
+    ghi_env(ENV_EXAMPLE, {k: (ref, login, MAT_KHAU_MAU) for k, (ref, login, _) in tai_khoan.items()})
+    if not ENV_LOCAL.exists():
+        ENV_LOCAL.write_text(ENV_EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+    ghi_env(ENV_LOCAL, tai_khoan)
+    ENV_LOCAL.chmod(0o600)
+    print(f"Đã ghi login vào {ENV_EXAMPLE.relative_to(ROOT)}, mật khẩu test vào {ENV_LOCAL.relative_to(ROOT)}")
     if not chon["_khach_san_qua_han"]:
         ghi("1. Khách sạn có hóa đơn quá hạn", "KHÔNG có khách sạn nào trong pl_moc có hóa đơn post còn nợ "
             f"quá hạn (so với {hom_nay})", "account.move", "đã chọn khách sạn nhiều đơn nhất thay thế")
