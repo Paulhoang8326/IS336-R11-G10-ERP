@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_picking_form" model="ir.ui.view">
+        <field name="name">stock.picking.form.pl_scan_mobile</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_pl_finish_picking" type="object" string="Finish Picking"
+                        invisible="pl_pick_state != 'picking' or state in ('done', 'cancel')" groups="stock.group_stock_user" />
+                <button name="action_pl_restart_picking" type="object" string="Pick Again"
+                        invisible="not pl_pick_state or state in ('done', 'cancel')" groups="stock.group_stock_user"
+                        confirm="Discard the picked quantities and send this transfer back to the picking list?" />
+            </xpath>
+            <xpath expr="//field[@name='scheduled_date']" position="after">
+                <field name="pl_pick_state" widget="badge" invisible="not pl_pick_state"
+                       decoration-success="pl_pick_state == 'picked'" decoration-warning="pl_pick_state == 'short'"
+                       decoration-info="pl_pick_state == 'picking'" />
+                <field name="pl_pick_user_id" invisible="not pl_pick_date" />
+                <field name="pl_pick_date" invisible="not pl_pick_date" />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="vpicktree" model="ir.ui.view">
+        <field name="name">stock.picking.list.pl_scan_mobile</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.vpicktree" />
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="before">
+                <field name="pl_pick_state" widget="badge" optional="show" decoration-success="pl_pick_state == 'picked'"
+                       decoration-warning="pl_pick_state == 'short'" decoration-info="pl_pick_state == 'picking'" />
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_picking_internal_search" model="ir.ui.view">
+        <field name="name">stock.picking.search.pl_scan_mobile</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_internal_search" />
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='available']" position="after">
+                <separator />
+                <filter name="pl_picked" string="Picked, to Deliver" domain="[('pl_pick_state', '=', 'picked'), ('state', '=', 'assigned')]" />
+                <filter name="pl_short" string="Picked Short" domain="[('pl_pick_state', '=', 'short'), ('state', '=', 'assigned')]" />
+                <separator />
+            </xpath>
+        </field>
+    </record>
+</odoo>

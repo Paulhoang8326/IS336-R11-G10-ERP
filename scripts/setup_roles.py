@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Tài khoản kế toán, thủ kho, điều phối giao hàng (docs/phan_quyen.md).
+"""Tài khoản kế toán, thủ kho, điều phối giao hàng, quản lý kho (docs/phan_quyen.md).
 
 1. "Kế toán" (ke_toan): Invoicing / Administrator và Accounting (account.group_account_user, để vào menu báo cáo
    OCA như tuổi nợ, sổ cái); xem mọi đơn bán (Sales / User: All Documents) và Purchase / User để lập hóa đơn
    bán từ đơn đã giao, hóa đơn NCC từ đơn mua. Không có quyền kho.
-2. "Thủ kho" (thu_kho): Inventory / User. Nhận hàng, soạn và xuất hàng, chỉ đọc kế hoạch giao hàng.
+2. "Thủ kho" (thu_kho): Inventory / User. Nhận hàng, soạn hàng, ghi số đếm kiểm kê, chỉ đọc kế hoạch giao hàng.
+   Không Validate được phiếu giao khách, không Apply được kiểm kê.
 3. "Điều phối giao hàng" (dieu_phoi): nhóm Điều phối giao hàng của pl_delivery_route (kéo theo Inventory / User).
-   Lập, sửa, xác nhận, xóa kế hoạch giao hàng.
+   Lập, sửa, xác nhận, xóa kế hoạch giao hàng; ghi số khách thực nhận và Validate phiếu giao khách.
+4. "Quản lý kho" (quan_ly_kho): Inventory / Administrator. Duyệt (Apply) chênh lệch kiểm kê, cấu hình kho.
 
-Chạy lại không đổi gì nếu đã đúng. Nhóm của ba tài khoản được ghi đè đúng như trên (thừa nhóm thì bỏ).
-Mật khẩu lấy từ biến môi trường KE_TOAN_PASSWORD, THU_KHO_PASSWORD, DIEU_PHOI_PASSWORD; không có thì tạo tài khoản
+Chạy lại không đổi gì nếu đã đúng. Nhóm của bốn tài khoản được ghi đè đúng như trên (thừa nhóm thì bỏ).
+Mật khẩu lấy từ biến môi trường KE_TOAN_PASSWORD, THU_KHO_PASSWORD, DIEU_PHOI_PASSWORD,
+QUAN_LY_KHO_PASSWORD; không có thì tạo tài khoản
 chưa có mật khẩu (chưa đăng nhập được), đặt sau bằng cách chạy lại khi đã có biến. Mật khẩu không được in ra và
 phải dài ít nhất 10 ký tự khi database đã chạy setup_security.py.
 
@@ -53,8 +56,14 @@ TAI_KHOAN = {
         ["base.group_user", NHOM_DIEU_PHOI],
         "DIEU_PHOI_PASSWORD",
     ),
+    "quan_ly_kho": (
+        "Quản lý kho",
+        "quan_ly_kho@example.com",
+        ["base.group_user", "stock.group_stock_manager"],
+        "QUAN_LY_KHO_PASSWORD",
+    ),
 }
-KE_TOAN, THU_KHO, DIEU_PHOI = "ke_toan", "thu_kho", "dieu_phoi"
+KE_TOAN, THU_KHO, DIEU_PHOI, QUAN_LY_KHO = "ke_toan", "thu_kho", "dieu_phoi", "quan_ly_kho"
 
 
 def tai_khoan(od, url, db, login, ds=TAI_KHOAN):

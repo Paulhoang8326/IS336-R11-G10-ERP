@@ -2,20 +2,25 @@
 
 Server chỉ điều khiển các màn hình quét của stock_barcodes (OCA) theo đúng cách app Barcodes làm: ghi mã vào ô
 barcode rồi gọi dummy_on_barcode_scanned, Confirm, Validate. Thứ tự quét, kiểm tra ô, sản phẩm, lô (Wrong lot...) là
-của stock_barcodes theo cấu hình scripts/setup_barcode.py; lô còn đủ hạn là của pl_fefo_pick. Module này không thêm
-luật nghiệp vụ nào, chỉ gom các bước lại cho màn hình điện thoại và dịch thông báo.
+của stock_barcodes theo cấu hình scripts/setup_barcode.py; lô còn đủ hạn là của pl_fefo_pick. Module này gom các bước lại cho màn hình điện thoại, dịch thông báo, và thêm hai
+việc: phiếu xuất soạn xong thì ghi "đã soạn" chứ không Validate (models/stock_picking.py), phiếu nhập phải nhập hạn
+dùng của lô mới (services/han_dung.py).
 """
 
+import datetime as dt
 import json
 import os
 import re
 
+import pytz
+
 from odoo import fields, http
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
-from odoo.tools import float_compare
 
 from odoo.addons.web.controllers.home import Home
+
+from ..services import han_dung as hd
 
 W_PHIEU = "wiz.stock.barcodes.read.picking"
 W_KIEM_KE = "wiz.stock.barcodes.read.inventory"
@@ -37,6 +42,8 @@ NHAN = {
 }
 # Ô đang chờ quét > ô gợi ý của chế độ có hướng dẫn (phiếu xuất: dòng FEFO đã giữ).
 GOI_Y = {"location_id": "guided_location_id", "product_id": "guided_product_id", "lot_id": "guided_lot_id"}
+# Trạng thái soạn của phiếu xuất trong danh sách.
+SOAN = {"picking": "Đang soạn", "short": "Soạn thiếu"}
 # Thông báo của stock_barcodes > tiếng Việt. Câu dài đứng trước câu ngắn trùng đầu.
 DICH = [
     ("Barcode not found with this screen values", "Mã không đúng bước đang quét"),
@@ -135,7 +142,7 @@ class ScanMobile(http.Controller):
         return {
             "cong_ty": request.env.company.name,
             "nguoi_dung": request.env.user.name,
-            **{k: P.search_count([("picking_type_id", "=", v), ("state", "=", "assigned")]) for k, v in loai.items()},
+            **{k: P.search_count(self._cho_lam(v)) for k, v in loai.items()},
         }
 
     @http.route("/scan/api/danh_sach", type="json", auth="user")
@@ -143,7 +150,7 @@ class ScanMobile(http.Controller):
         if loai not in LOAI:
             return {"loi": f"Không có loại phiếu {loai}"}
         phieu = request.env["stock.picking"].search(
-            [("picking_type_id", "=", self._loai_ids()[loai]), ("state", "=", "assigned")],
+            self._cho_lam(self._loai_ids()[loai]),
             order="scheduled_date, id",
             limit=100,
         )
@@ -155,6 +162,8 @@ class ScanMobile(http.Controller):
                 "nguon": p.origin or "",
                 "ngay": fields.Datetime.context_timestamp(p, p.scheduled_date).strftime("%d/%m %H:%M"),
                 "so_sp": len(p.move_ids.product_id),
+                "soan": SOAN.get(p.pl_pick_state, ""),
+                "thieu": p.pl_pick_state == "short",
             }
             for p in phieu
         ]
@@ -168,16 +177,16 @@ class ScanMobile(http.Controller):
         return self._lam(self._quet, man_hinh, ma)
 
     @http.route("/scan/api/so_luong", type="json", auth="user")
-    def so_luong(self, man_hinh, so_luong):
-        return self._lam(self._so_luong, man_hinh, so_luong)
+    def so_luong(self, man_hinh, so_luong, han_dung=None, dong_y_han=False):
+        return self._lam(self._so_luong, man_hinh, so_luong, han_dung, dong_y_han)
 
     @http.route("/scan/api/lam_lai", type="json", auth="user")
     def lam_lai(self, man_hinh):
         return self._lam(self._lam_lai, man_hinh)
 
     @http.route("/scan/api/hoan_tat", type="json", auth="user")
-    def hoan_tat(self, man_hinh, phieu_bo_sung=None):
-        return self._lam(self._hoan_tat, man_hinh, phieu_bo_sung)
+    def hoan_tat(self, man_hinh, phieu_bo_sung=None, soan_thieu=False):
+        return self._lam(self._hoan_tat, man_hinh, phieu_bo_sung, soan_thieu)
 
     @http.route("/scan/api/mo_kiem_ke", type="json", auth="user")
     def mo_kiem_ke(self):
@@ -190,6 +199,10 @@ class ScanMobile(http.Controller):
         if not kho:
             raise LoiQuet("Chưa có kho")
         return {k: kho[f].id for k, f in LOAI.items()}
+
+    def _cho_lam(self, loai_id):
+        """Phiếu còn việc cho kho: Ready và chưa soạn đủ. Phiếu soạn thiếu vẫn hiện để lấy tiếp khi có hàng."""
+        return [("picking_type_id", "=", loai_id), ("state", "=", "assigned"), ("pl_pick_state", "!=", "picked")]
 
     def _mo_phieu(self, picking_id, ma):
         P = request.env["stock.picking"]
@@ -208,6 +221,10 @@ class ScanMobile(http.Controller):
             raise LoiQuet(f"{p.name} đã hủy")
         if p.state != "assigned":
             raise LoiQuet(f"{p.name} chưa sẵn sàng: chưa giữ đủ hàng")
+        if p.pl_pick_state == "picked":
+            raise LoiQuet(f"{p.name} đã soạn xong, chờ giao. Cần soạn lại thì bấm Pick Again trên Odoo")
+        if p.pl_pick_state == "short":
+            p._pl_reopen_picking()
         action = p.action_barcode_scan()
         return self._man_hinh_phieu(request.env[W_PHIEU].browse(action["res_id"]))
 
@@ -251,7 +268,7 @@ class ScanMobile(http.Controller):
             kq["thong_bao"] = {"loai": "ok", "noi_dung": f"{ma}: đúng"}
         return kq
 
-    def _so_luong(self, man_hinh, so_luong):
+    def _so_luong(self, man_hinh, so_luong, han_dung=None, dong_y_han=False):
         try:
             sl = float(so_luong)
         except (TypeError, ValueError):
@@ -259,9 +276,21 @@ class ScanMobile(http.Controller):
         if sl < 0:
             raise LoiQuet("Số lượng không được âm")
         w = self._lay(man_hinh)
+        lo_moi = han = None
+        if w._name == W_PHIEU and w.picking_id.picking_type_code == "incoming" and sl:
+            han, hoi = self._xet_han(w, han_dung, dong_y_han)
+            if hoi:
+                kq = self._man_hinh_phieu(w)
+                kq["hoi_han"] = dict(hoi, so_luong=so(sl), han_dung=han_dung or "")
+                return kq
+            lo_moi = not w.lot_id and w.lot_name
         w.write({"product_qty": sl})
+        p = w.picking_id if w._name == W_PHIEU else None
         if w.action_confirm() is False:
             raise LoiQuet(dich(w.message) or "Chưa quét đủ, chưa ghi được")
+        if lo_moi and han:
+            # Lô được tạo khi hoàn tất phiếu, lấy hạn từ dòng phiếu (product_expiry, _prepare_new_lot_vals).
+            p.move_line_ids.filtered(lambda ml: ml.lot_name == lo_moi and ml.qty_picked).write({"expiration_date": han})
         return self._xong_neu_du(w, da_ghi=True)
 
     def _lam_lai(self, man_hinh):
@@ -272,19 +301,32 @@ class ScanMobile(http.Controller):
         return self._tra_ve(w)
 
     def _xong_neu_du(self, w, da_ghi=False):
-        """Phiếu đã lấy, nhận đủ mọi dòng thì hoàn tất luôn, không cần bấm."""
-        if w._name == W_PHIEU and self._du_hang(w.picking_id):
-            return self._hoan_tat({"loai": "phieu", "id": w.id}, None)
+        """Phiếu đã lấy, nhận đủ mọi dòng thì hoàn tất luôn, không cần bấm. Phiếu xuất: hoàn tất là "đã soạn"."""
+        if w._name == W_PHIEU:
+            p = w.picking_id
+            if p._pl_is_fully_picked():
+                return self._hoan_tat({"loai": "phieu", "id": w.id}, None)
+            if p.picking_type_code == "outgoing" and not p.pl_pick_state and any(p.move_line_ids.mapped("qty_picked")):
+                p.pl_pick_state = "picking"
         kq = self._tra_ve(w)
         if da_ghi:
             kq["thong_bao"] = {"loai": "ok", "noi_dung": "Đã ghi"}
         return kq
 
-    def _hoan_tat(self, man_hinh, phieu_bo_sung):
+    def _hoan_tat(self, man_hinh, phieu_bo_sung, soan_thieu=False):
         w = self._lay(man_hinh)
         p = w.picking_id
         if not any(ml.qty_picked for ml in p.move_line_ids):
             raise LoiQuet("Chưa quét được dòng nào")
+        if p.picking_type_code == "outgoing":
+            # Chỉ ghi đã soạn. Tồn kho và số đã giao đổi khi điều phối Validate, sau khi khách nhận hàng.
+            du = p._pl_is_fully_picked()
+            if not du and not soan_thieu:
+                kq = self._man_hinh_phieu(w)
+                kq["hoi_soan_thieu"] = True
+                return kq
+            p._pl_finish_picking()
+            return {"xong": p.name, "da_soan": True, "thieu": not du, "bo_sung": ""}
         res = w.action_validate_picking()
         if isinstance(res, dict) and res.get("res_model") == "stock.backorder.confirmation" and p.state != "done":
             if phieu_bo_sung is None:
@@ -301,12 +343,75 @@ class ScanMobile(http.Controller):
         bo_sung = p.backorder_ids.filtered(lambda b: b.state not in ("done", "cancel"))
         return {"xong": p.name, "bo_sung": bo_sung[:1].name or ""}
 
-    def _du_hang(self, p):
-        for move in p.move_ids.filtered(lambda m: m.state not in ("done", "cancel")):
-            lay = sum(ml.product_uom_id._compute_quantity(ml.qty_picked, move.product_uom) for ml in move.move_line_ids)
-            if float_compare(lay, move.product_uom_qty, precision_rounding=move.product_uom.rounding) < 0:
-                return False
-        return bool(p.move_ids)
+    # ------------------------------------------------------------------ hạn dùng khi nhận hàng
+
+    def _mui_gio(self):
+        return pytz.timezone(request.env.user.tz or "Asia/Ho_Chi_Minh")
+
+    def _ngay(self, luc):
+        """Datetime UTC của Odoo > ngày theo giờ địa phương."""
+        return pytz.utc.localize(luc).astimezone(self._mui_gio()).date()
+
+    def _han_da_khai(self, w):
+        """Hạn đang lưu của lô vừa quét: của lô đã có, hoặc đã nhập ở lần nhận trước trên cùng phiếu. Không có thì None."""
+        if w.lot_id:
+            return w.lot_id.expiration_date
+        dong = w.picking_id.move_line_ids.filtered(
+            lambda ml: w.lot_name and ml.lot_name == w.lot_name and ml.product_id == w.product_id and ml.qty_picked
+        )
+        return dong[:1].expiration_date
+
+    def _xet_han(self, w, chuoi, dong_y):
+        """Hạn dùng để ghi cho lô (UTC), và câu hỏi lại nếu cần người nhận xác nhận. Trả (hạn, câu hỏi)."""
+        sp = w.product_id
+        if not sp.use_expiration_date or not (w.lot_id or w.lot_name):
+            return None, None
+        ten_lo = w.lot_id.name or w.lot_name
+        da_co = self._han_da_khai(w)
+        nhap = hd.doc_ngay(chuoi)
+        if chuoi and not nhap:
+            raise LoiQuet("Hạn dùng không hợp lệ")
+        if da_co:
+            ngay = self._ngay(da_co)
+            if nhap and nhap != ngay:
+                raise LoiQuet(f"Lô {ten_lo} đang lưu HSD {ngay:%d/%m/%Y}, không ghi đè. Bao bì khác thì báo quản lý kho sửa trên Odoo")
+        else:
+            if not nhap:
+                raise LoiQuet(f"Lô {ten_lo} chưa có hạn dùng: nhập HSD in trên bao bì")
+            ngay = nhap
+        hom_nay = self._ngay(fields.Datetime.now())
+        tong = sp.product_tmpl_id.expiration_time
+        kq, pct = hd.xet(ngay, hom_nay, tong), hd.con_lai_pct(ngay, hom_nay, tong)
+        if kq == "het_han":
+            raise LoiQuet(f"Lô {ten_lo} hết hạn {ngay:%d/%m/%Y}, không nhận")
+        if kq != "dat":
+            cau = (
+                f"Lô {ten_lo} chỉ còn {pct:.0f}% hạn dùng (HSD {ngay:%d/%m/%Y}), dưới mức nhận {hd.MUC_NHAN_PCT}%"
+                if kq == "thap"
+                else f"HSD {ngay:%d/%m/%Y} dài hơn hạn dùng của sản phẩm ({pct:.0f}%). Kiểm lại ngày trên bao bì"
+            )
+            if not dong_y:
+                return None, {"loai": kq, "noi_dung": cau}
+            w.picking_id.message_post(body=f"{cau}. {request.env.user.name} vẫn nhận.")
+        dau_ngay = self._mui_gio().localize(dt.datetime.combine(ngay, dt.time.min))
+        return dau_ngay.astimezone(pytz.utc).replace(tzinfo=None), None
+
+    def _o_han(self, w):
+        """Ô hạn dùng trên màn hình nhập số lượng của phiếu nhập: phải nhập, hay chỉ hiện hạn đang lưu."""
+        sp = w.product_id
+        if not sp.use_expiration_date or not (w.lot_id or w.lot_name):
+            return None
+        da_co = self._han_da_khai(w)
+        if not da_co:
+            return {"nhap": True}
+        ngay = self._ngay(da_co)
+        pct = hd.con_lai_pct(ngay, self._ngay(fields.Datetime.now()), sp.product_tmpl_id.expiration_time)
+        return {
+            "nhap": False,
+            "ngay": f"{ngay:%d/%m/%Y}",
+            "pct": None if pct is None else round(pct),
+            "thap": pct is not None and pct < hd.MUC_NHAN_PCT,
+        }
 
     # ------------------------------------------------------------------ trạng thái màn hình
 
@@ -396,6 +501,7 @@ class ScanMobile(http.Controller):
             },
             "buoc": buoc,
             "goi_y_sl": goi_y_sl,
+            "han": self._o_han(w) if nhap and buoc["nhap_so_luong"] else None,
             "dang_quet": self._dang_quet(w),
             "thong_bao": self._thong_bao(w),
             "dong": dong,

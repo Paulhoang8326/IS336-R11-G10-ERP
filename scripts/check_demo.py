@@ -263,7 +263,9 @@ class Demo:
         self.ok("3b", r["buoc"]["nhap_so_luong"] and r["goi_y_sl"] == self.can,
                 f"quét ô {o['barcode']} → sản phẩm → lô mới {self.lo_moi}: nhắc nhập số lượng, gợi ý {self.can:g}",
                 f"{r['buoc']} {r.get('goi_y_sl')}")
-        r = may.api("so_luong", man_hinh=man, so_luong=self.can)
+        self.ok("3b", r["han"] == {"nhap": True}, "lô mới phải nhập HSD in trên bao bì", f"{r['han']}")
+        nhan = dt.date.fromisoformat(self.kb["hsd_nhan"])
+        r = may.api("so_luong", man_hinh=man, so_luong=self.can, han_dung=nhan.isoformat())
         tt = self.doc("stock.picking", self.nhap["id"], ["state"])[0]["state"]
         self.ok("3b", r.get("xong") == self.nhap["name"] and tt == "done",
                 f"nhập đủ {self.can:g}: phiếu {self.nhap['name']} tự hoàn tất (Done)", f"{r} {tt}")
@@ -271,24 +273,12 @@ class Demo:
                             ["expiration_date"])
         q = od.search_read("stock.quant", [("lot_id", "=", lo[0]["id"]), ("location_id.usage", "=", "internal")],
                            ["location_id", "quantity"])
-        han = (dt_odoo(lo[0]["expiration_date"]) + dt.timedelta(hours=7)).date()
-        mong = self.hom_nay + dt.timedelta(days=self.han_san_pham(sp["id"]))
         self.ok("3c", len(q) == 1 and q[0]["location_id"][0] == o["id"] and q[0]["quantity"] == self.can,
                 f"lô {self.lo_moi} nằm ở ô {o['name']}, {self.can:g}", f"{q}")
-        # Odoo (product_expiry) tính HSD của lô mới = ngày nhận dự kiến trên phiếu + hạn dùng của sản phẩm.
-        du_kien = (dt_odoo(self.nhap["scheduled_date"]) + dt.timedelta(hours=7)).date()
-        mong = du_kien + dt.timedelta(days=self.han_san_pham(sp["id"]))
-        self.ok("3c", abs((han - mong).days) <= 1,
-                f"lô {self.lo_moi} có HSD tự tính {han:%d/%m/%Y} (ngày nhận dự kiến {du_kien:%d/%m/%Y} + "
-                f"{self.han_san_pham(sp['id'])} ngày)", f"cần {mong}")
-        nhan = dt.date.fromisoformat(self.kb["hsd_nhan"])
-        self.u[THU_KHO]("stock.lot", "write", [lo[0]["id"]], {
-            "expiration_date": (dt.datetime.combine(nhan, dt.time()) - dt.timedelta(hours=7)).strftime(
-                "%Y-%m-%d %H:%M:%S")})
         lo = self.doc("stock.lot", lo[0]["id"], ["expiration_date", "removal_date"])[0]
         han = (dt_odoo(lo["expiration_date"]) + dt.timedelta(hours=7)).date()
         self.ok("3d", han == nhan and lo["removal_date"],
-                f"Thủ kho sửa HSD theo nhãn: lô {self.lo_moi} HSD {nhan:%d/%m/%Y}, có Removal Date cho FEFO", f"{lo}")
+                f"lô {self.lo_moi} lưu đúng HSD trên nhãn {nhan:%d/%m/%Y}, có Removal Date cho FEFO", f"{lo}")
         self.o_nhap = o["name"]
         return f"{self.nhap['name']}: {o['barcode']} → {sp['barcode']} → {self.lo_moi} → {self.can:g}; HSD {nhan:%d/%m/%Y}"
 
@@ -522,12 +512,21 @@ class Demo:
                 f"quét nhầm lô cận date {lo[0]} báo Sai lô", f"{kq.get('thong_bao')}")
         kq = may.api("quet", man_hinh=man, ma=lo[1])
         tt = self.doc("stock.picking", pk, ["state"])[0]["state"]
-        self.ok("10c", kq.get("xong") == ten and tt == "done", f"quét đúng lô {lo[1]}: {ten} tự hoàn tất (Done)",
-                f"{kq} {tt}")
-        return f"Loading Sheet {trip[1]}; {ten}: ô {o} → {sp['ma']} → {lo[1]} (nhầm {lo[0]} bị chặn) → Done"
+        self.ok("10c", kq.get("xong") == ten and kq.get("da_soan") and tt == "assigned",
+                f"quét đúng lô {lo[1]}: {ten} đã soạn, vẫn Ready, tồn chưa trừ", f"{kq} {tt}")
+        return f"Loading Sheet {trip[1]}; {ten}: ô {o} → {sp['ma']} → {lo[1]} (nhầm {lo[0]} bị chặn) → đã soạn"
 
     def buoc_11(self):
-        od, tk = self.od, self.u[THU_KHO]
+        od, tk = self.od, self.u[DIEU_PHOI]
+        try:
+            goi(self.u[THU_KHO], "stock.picking", "button_validate", [self.phieu["khach_san"]])
+            chan = "không bị chặn"
+        except xmlrpc.client.Fault as e:
+            chan = e.faultString
+        self.ok("11a", "Only a delivery dispatcher" in chan, "Thủ kho không Validate được phiếu giao khách", chan[-200:])
+        hoi = self.validate(tk, self.phieu["khach_san"], False)
+        p = self.doc("stock.picking", self.phieu["khach_san"], ["name", "state"])[0]
+        self.ok("11a", not hoi and p["state"] == "done", f"Điều phối Validate {p['name']} (khách sạn, đã soạn): Done", f"{p}")
         hoi = self.validate(tk, self.phieu["minimart"], False)
         p = self.doc("stock.picking", self.phieu["minimart"], ["name", "state"])[0]
         bo = od.search_read("stock.picking", [("backorder_id", "=", p["id"])], ["id"])
