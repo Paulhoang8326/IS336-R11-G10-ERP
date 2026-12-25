@@ -4,12 +4,12 @@
 pl_moc chỉ được đọc và nhân bản, không bị ghi. Trên pl_demo, script làm:
 
 1. Hạn dùng tương đối: dời hạn dùng (expiration_date, kéo theo removal/alert/use date) của mọi lô thêm một số
-   ngày, để "ngày giao" của bộ seed (ngày mốc) thành ngày mai so với ngày chạy script. Chạy lại script trước buổi
+   ngày, để "ngày giao" của bộ seed (ngày mốc) thành ngày mai so với ngày chạy script, hoặc ngày --ngay-giao. Chạy lại script trước buổi
    báo cáo thì hạn dùng vẫn đúng như lúc thiết kế.
 2. Đơn trong ngày: xác nhận 80 đơn bán của seed (trừ đơn 081 quá tải một xe, để nháp), Delivery Date 08:00 ngày
    mai, giữ hàng FEFO. Sau bước này tồn dự báo của 15 mã nhóm A xuống dưới Min.
-3. Tài khoản demo: tạo thu_kho, dieu_phoi, ke_toan; đặt chung mật khẩu DEMO_PASSWORD cho giam_doc, nv_mua_hang,
-   nv_kinh_doanh, ql_ban_hang, thu_kho, dieu_phoi, ke_toan, may_quet_kho (chỉ trên pl_demo). Tài khoản portal
+3. Tài khoản demo: tạo thu_kho, dieu_phoi, ke_toan, quan_ly_kho; đặt chung mật khẩu DEMO_PASSWORD cho giam_doc, nv_mua_hang,
+   nv_kinh_doanh, ql_ban_hang, thu_kho, dieu_phoi, ke_toan, quan_ly_kho, may_quet_kho (chỉ trên pl_demo). Tài khoản portal
    của khách lấy theo portal/backend/.env.example (scripts/portal_spike.py).
 4. Khách của kịch bản: gán Salesperson = nv_kinh_doanh. Khách vượt hạn mức có sẵn 2 hóa đơn chưa thu (1 quá hạn).
 5. Báo giá nhập sẵn cho NVKD: khách vượt hạn mức, tạp hóa (lô cận date + 1 mã thiếu hàng), khách sạn (FEFO).
@@ -19,6 +19,10 @@ Cuối cùng nhân bản pl_demo thành pl_demo_clean (dùng cho scripts/reset_d
 
     python scripts/make_demo_db.py            # dừng nếu pl_demo hoặc pl_demo_clean đã có
     python scripts/make_demo_db.py --force    # xóa và tạo lại cả hai
+    python scripts/make_demo_db.py --ngay-giao 2026-12-28 --src pl_moc_new --dir <bộ seed>   # ngày giao cố định
+
+Mặc định ngày giao là ngày mai. --ngay-giao đặt ngày khác (không sớm hơn ngày mai); --dir là bộ seed đã nạp vào
+database nguồn, để biết ngày mốc và số đơn.
 
 Mật khẩu: admin lấy từ ODOO_PASSWORD, master từ ODOO_MASTER_PASSWORD hoặc config/odoo.conf (như scripts/seminar3),
 mật khẩu chung của tài khoản demo từ DEMO_PASSWORD; thiếu biến nào thì hỏi.
@@ -41,7 +45,7 @@ from chung import DB_CHINH, URL, QuanLyDb, goi, ket_noi, kiem, utc  # noqa: E402
 from portal_spike import doc_env  # noqa: E402
 from seed_import import GIO_DAT_HANG, doc_csv  # noqa: E402
 from setup_purchase import GIAM_DOC, NV_MUA, nhom_mong_doi, res_id  # noqa: E402
-from setup_roles import DIEU_PHOI, KE_TOAN, THU_KHO, TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
+from setup_roles import DIEU_PHOI, KE_TOAN, QUAN_LY_KHO, THU_KHO, TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
 from setup_sales import NV_KINH_DOANH, QL_BAN_HANG  # noqa: E402
 
 DB_DEMO = "pl_demo"
@@ -53,7 +57,8 @@ THAM_SO = "pl_demo.kich_ban"
 MAY_QUET = "may_quet_kho"
 # Kế toán, thủ kho, điều phối: đúng tên và nhóm quyền của setup_roles.py, tạo trên pl_demo nếu pl_moc chưa có.
 TAI_KHOAN_MOI = {login: (ten, nhom) for login, (ten, _, nhom, _) in TAI_KHOAN_VAI_TRO.items()}
-DANG_NHAP_DEMO = [GIAM_DOC, NV_MUA, NV_KINH_DOANH, QL_BAN_HANG, THU_KHO, DIEU_PHOI, KE_TOAN, MAY_QUET]
+DANG_NHAP_DEMO = [GIAM_DOC, NV_MUA, NV_KINH_DOANH, QL_BAN_HANG, THU_KHO, DIEU_PHOI, KE_TOAN, QUAN_LY_KHO,
+                 MAY_QUET]
 
 # ---------------------------------------------------------------- dữ liệu kịch bản (mã trong seed/demo)
 SP_MUA = "NCC01-0054"      # bước 1-4: mã nhóm A của Wilmar, xuống dưới Min sau các đơn trong ngày
@@ -91,8 +96,8 @@ def doi_han_dung(od, so_ngay):
     return sum(len(v) for v in nhom.values())
 
 
-def xac_nhan_don_trong_ngay(od, ngay_giao):
-    don_seed = sorted({r["so_don"] for r in doc_csv(SEED / "don_ban.csv")})
+def xac_nhan_don_trong_ngay(od, ngay_giao, seed):
+    don_seed = sorted({r["so_don"] for r in doc_csv(seed / "don_ban.csv")})
     don = od.search_read("sale.order", [("client_order_ref", "in", don_seed)], ["state", "client_order_ref"])
     kiem(len(don) == len(don_seed), f"có {len(don)}/{len(don_seed)} đơn của seed: chạy seed_import --orders")
     kiem(all(d["state"] in ("draft", "sent") for d in don), "đơn của seed đã xác nhận trong database nguồn")
@@ -192,10 +197,9 @@ def con_pct(han, giao, ngay_han):
 
 # ---------------------------------------------------------------- dựng pl_demo
 
-def nap_kich_ban(od, url, db, hom_nay, mat_khau):
-    ngay_giao = ngay_mai(hom_nay)
+def nap_kich_ban(od, hom_nay, ngay_giao, mat_khau, seed=SEED):
     giao = dt_odoo(utc(ngay_giao, GIO_DAT_HANG))
-    ngay_moc = dt.date.fromisoformat(doc_csv(SEED / "don_ban.csv")[0]["ngay"])
+    ngay_moc = dt.date.fromisoformat(doc_csv(seed / "don_ban.csv")[0]["ngay"])
     so_ngay = (ngay_giao - ngay_moc).days
     print(f"Ngày chạy {hom_nay:%d/%m/%Y}, ngày giao {ngay_giao:%d/%m/%Y}; ngày mốc của seed {ngay_moc:%d/%m/%Y}")
 
@@ -205,7 +209,7 @@ def nap_kich_ban(od, url, db, hom_nay, mat_khau):
 
     n = doi_han_dung(od, so_ngay)
     print(f"1. Dời hạn dùng {n} lô thêm {so_ngay} ngày")
-    n = xac_nhan_don_trong_ngay(od, ngay_giao)
+    n = xac_nhan_don_trong_ngay(od, ngay_giao, seed)
     print(f"2. Xác nhận {n} đơn trong ngày, giao {ngay_giao:%d/%m/%Y} 08:00, phiếu xuất đều Ready")
 
     uid = tai_khoan_demo(od, mat_khau)
@@ -318,7 +322,13 @@ def main():
     p.add_argument("--db", default=DB_DEMO)
     p.add_argument("--clean", default=DB_CLEAN, help="bản sạch để reset")
     p.add_argument("--force", action="store_true", help="xóa --db và --clean nếu đã có rồi tạo lại")
+    p.add_argument("--dir", type=Path, default=SEED, help="bộ seed của database nguồn (mặc định seed/demo)")
+    p.add_argument("--ngay-giao", type=dt.date.fromisoformat, metavar="YYYY-MM-DD",
+                   help="ngày giao của đơn trong ngày (mặc định ngày mai)")
     args = p.parse_args()
+    hom_nay = dt.date.today()
+    ngay_giao = args.ngay_giao or ngay_mai(hom_nay)
+    kiem(ngay_giao > hom_nay, f"--ngay-giao {ngay_giao} phải sau hôm nay")
     kiem(args.db != args.clean and not {args.db, args.clean} & (DB_CAM | {args.src}),
          f"--db, --clean phải khác nhau và khác {sorted(DB_CAM | {args.src})}")
 
@@ -330,7 +340,7 @@ def main():
     if not os.environ.get("ODOO_PASSWORD"):
         os.environ["ODOO_PASSWORD"] = getpass.getpass("Mật khẩu Odoo của admin: ")
     mat_khau = os.environ.get("DEMO_PASSWORD") or getpass.getpass("Mật khẩu chung cho các tài khoản demo: ")
-    kiem(len(mat_khau) >= 8, "DEMO_PASSWORD cần ít nhất 8 ký tự")
+    kiem(len(mat_khau) >= 10, "DEMO_PASSWORD cần ít nhất 10 ký tự")
 
     nguon = ket_noi(url, args.src)
     thieu = [m["name"] for m in nguon.search_read(
@@ -344,7 +354,7 @@ def main():
         print(f"Đã xóa {d}")
     ql.nhan_ban(args.src, args.db)
     print(f"Đã nhân bản {args.src} thành {args.db}")
-    nap_kich_ban(ket_noi(url, args.db), url, args.db, dt.date.today(), mat_khau)
+    nap_kich_ban(ket_noi(url, args.db), hom_nay, ngay_giao, mat_khau, args.dir)
     ql.nhan_ban(args.db, args.clean)
     print(f"\nĐã lưu {args.db} thành {args.clean}. Trước mỗi lần demo: python scripts/reset_demo_db.py")
 
