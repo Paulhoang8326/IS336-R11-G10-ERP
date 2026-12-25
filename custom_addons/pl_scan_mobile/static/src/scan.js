@@ -90,10 +90,13 @@
         const el = $("thong_bao");
         clearTimeout(hen_bao);
         el.className = loai || "";
-        el.innerHTML = noi_dung ? (loai === "loi" ? icon("sai") : loai === "ok" ? icon("dung") : "") + "<span>" + esc(noi_dung) + "</span>" : "";
+        el.innerHTML = noi_dung ? (loai === "loi" || loai === "luu_y" ? icon("sai") : loai === "ok" ? icon("dung") : "") + "<span>" + esc(noi_dung) + "</span>" : "";
         if (noi_dung) {
             // Báo đúng tự ẩn nhanh; báo lỗi để lâu hơn cho kịp đọc, quét mã khác thì thay ngay.
-            hen_bao = setTimeout(() => bao("", ""), loai === "loi" ? 6000 : 2500);
+            hen_bao = setTimeout(() => bao("", ""), loai === "ok" ? 2500 : 6000);
+        }
+        if (loai === "luu_y") {
+            bip(false); // quét được nhưng khác gợi ý: không nháy xanh để người quét nhìn lại
         }
         if (loai === "ok" || loai === "loi") {
             document.body.classList.remove("nhay_ok", "nhay_loi");
@@ -107,9 +110,9 @@
         }
     }
 
-    function nhac(cau, can) {
+    function nhac(cau, can, nhan_can) {
         $("cau").textContent = cau || "";
-        $("can").innerHTML = can ? "<small>Cần quét</small><b>" + esc(can) + "</b>" : "";
+        $("can").innerHTML = can ? "<small>" + esc(nhan_can || "Cần quét") + "</small><b>" + esc(can) + "</b>" : "";
         $("can").hidden = !can;
     }
 
@@ -230,7 +233,7 @@
         tt.man_hinh = kq.man_hinh;
         const p = kq.phieu;
         dau(p.ten, p.doi_tac + (p.nguon ? " · " + p.nguon : ""), true);
-        nhac(kq.buoc.cau, kq.buoc.can);
+        nhac(kq.buoc.cau, kq.buoc.can, kq.buoc.nhan_can);
         if (kq.thong_bao.noi_dung) {
             bao(kq.thong_bao.loai, kq.thong_bao.noi_dung);
         }
@@ -245,6 +248,7 @@
                     '<li class="' + (du ? "du" : "") + '"><div class="dong_dau"><b>' + esc(d.sp) + "</b><span>" + d.da + " / " +
                     d.can + " " + esc(d.dvt) + '</span></div><div class="tien_do" role="progressbar" aria-valuemin="0" aria-valuemax="' +
                     d.can + '" aria-valuenow="' + d.da + '"><i style="width:' + phan_tram + '%"></i></div>' +
+                    (d.o_goi_y ? '<p class="goi_y_o">Ô gợi ý: <b>' + esc(d.o_goi_y) + "</b></p>" : "") +
                     (ct ? "<ul>" + ct + "</ul>" : "") + "</li>"
                 );
             })
@@ -271,7 +275,8 @@
             bip(false);
         }
         $("noi_dung").innerHTML =
-            hoi + (kq.hoi_han ? "" : oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy")) + thanhBuoc(kq, p.loai) +
+            hoi + (kq.khac_o ? '<p class="khac_o" role="status">' + icon("sai") + "<span>" + esc(kq.khac_o) + ". Vẫn nhận được.</span></p>" : "") +
+            (kq.hoi_han ? "" : oSoLuong(kq, p.loai === "nhap" ? "Nhận" : "Lấy")) + thanhBuoc(kq, p.loai) +
             '<h2 class="muc"><span>Hàng trong phiếu</span><span>Đã / Cần</span></h2><ul class="dong">' + dong + "</ul>" +
             (kq.da_lay && !hoi
                 ? '<button id="nut_hoan_tat" class="hoan_tat">' + (p.loai === "xuat" ? "Kết thúc soạn" : "Hoàn tất phiếu") + "</button>"

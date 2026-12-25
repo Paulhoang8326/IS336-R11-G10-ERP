@@ -136,6 +136,8 @@ Phía server gọi đúng các màn hình quét của `stock_barcodes` như app 
 - Nút *Pick Again* bỏ số đã lấy, đưa phiếu về danh sách chờ soạn.
 - Chỉ điều phối và quản lý kho *Validate* được phiếu giao khách ([phan_quyen.md](phan_quyen.md#nút-cần-nhóm-riêng)).
 
+**Ô gợi ý.** Trước bước quét ô, trang hiện *Ô gợi ý* theo quy tắc cất hàng (putaway), đúng ô Odoo ghi trên phiếu. Phiếu nhiều mặt hàng thì mỗi dòng hàng cũng ghi ô gợi ý của nó. Quét ô khác vẫn làm tiếp được, nhưng trang báo "Ô ... khác ô gợi ý ..." cho tới khi ghi xong lô đó.
+
 **Nhận hàng.** Lô mới phải nhập hạn dùng in trên bao bì, thiếu thì không ghi.
 
 | Trường hợp | Trang làm gì |
@@ -146,7 +148,7 @@ Phía server gọi đúng các màn hình quét của `stock_barcodes` như app 
 | Đã hết hạn | Không nhận |
 | Lô đã có trong hệ thống | Hiện hạn đang lưu, không cho ghi đè. Bao bì ghi khác thì báo quản lý kho sửa trên Odoo |
 
-% còn lại = số ngày còn lại / *Expiration Time* của sản phẩm. Mức 70% là hằng số `MUC_NHAN_PCT` trong `custom_addons/pl_scan_mobile/services/han_dung.py`. Trang chưa hiện ô kệ gợi ý và nhận bất kỳ ô nào được quét. Quy tắc này chỉ có ở `/scan`; nhận trên form phiếu của Odoo thì tự nhập *Expiration Date*, không có cảnh báo.
+% còn lại = số ngày còn lại / *Expiration Time* của sản phẩm. Mức 70% là hằng số `MUC_NHAN_PCT` trong `custom_addons/pl_scan_mobile/services/han_dung.py`. Quy tắc này chỉ có ở `/scan`; nhận trên form phiếu của Odoo thì tự nhập *Expiration Date*, không có cảnh báo.
 
 **Kiểm kê.** Trang chỉ ghi số đếm. *Apply* chỉ quản lý kho làm được; người khác không thấy nút, gọi qua API cũng bị từ chối.
 

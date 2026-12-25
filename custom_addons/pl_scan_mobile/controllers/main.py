@@ -4,7 +4,8 @@ Server chỉ điều khiển các màn hình quét của stock_barcodes (OCA) th
 barcode rồi gọi dummy_on_barcode_scanned, Confirm, Validate. Thứ tự quét, kiểm tra ô, sản phẩm, lô (Wrong lot...) là
 của stock_barcodes theo cấu hình scripts/setup_barcode.py; lô còn đủ hạn là của pl_fefo_pick. Module này gom các bước lại cho màn hình điện thoại, dịch thông báo, và thêm hai
 việc: phiếu xuất soạn xong thì ghi "đã soạn" chứ không Validate (models/stock_picking.py), phiếu nhập phải nhập hạn
-dùng của lô mới (services/han_dung.py).
+dùng của lô mới (services/han_dung.py). Phiếu nhập còn hiện ô kệ gợi ý theo quy tắc cất hàng, quét ô khác thì báo
+(services/o_goi_y.py).
 """
 
 import datetime as dt
@@ -21,6 +22,7 @@ from odoo.http import request
 from odoo.addons.web.controllers.home import Home
 
 from ..services import han_dung as hd
+from ..services import o_goi_y as og
 
 W_PHIEU = "wiz.stock.barcodes.read.picking"
 W_KIEM_KE = "wiz.stock.barcodes.read.inventory"
@@ -268,7 +270,8 @@ class ScanMobile(http.Controller):
         kq = self._xong_neu_du(w)
         if not tu_choi and "thong_bao" in kq:
             # Quét đúng: stock_barcodes chuyển sang câu nhắc bước sau, báo "đúng" để máy nháy xanh.
-            kq["thong_bao"] = {"loai": "ok", "noi_dung": f"{ma}: đúng"}
+            khac = kq.get("khac_o")
+            kq["thong_bao"] = {"loai": "luu_y", "noi_dung": khac} if khac else {"loai": "ok", "noi_dung": f"{ma}: đúng"}
         return kq
 
     def _so_luong(self, man_hinh, so_luong, han_dung=None, dong_y_han=False):
@@ -416,6 +419,18 @@ class ScanMobile(http.Controller):
             "thap": pct is not None and pct < hd.MUC_NHAN_PCT,
         }
 
+    # ------------------------------------------------------------------ ô kệ gợi ý khi nhận hàng
+
+    def _o_goi_y(self, move):
+        """Ô cất hàng gợi ý cho phần còn phải nhận của dòng: ô putaway Odoo đã ghi trên phiếu, không có thì hỏi lại quy
+        tắc cất hàng. Quy tắc chỉ ra vị trí chung của phiếu (chưa tới ô) thì coi như không có gợi ý."""
+        chung = move.picking_id.location_dest_id
+        o = move.move_line_ids.filtered(lambda ml: not ml.qty_picked).location_dest_id[:1]
+        if not o or o == chung:
+            con = max(move.product_qty - sum(move.move_line_ids.mapped("qty_picked")), 0)
+            o = chung._get_putaway_strategy(move.product_id, quantity=con, packaging=move.product_packaging_id)
+        return o if o != chung else o.browse()
+
     # ------------------------------------------------------------------ trạng thái màn hình
 
     def _buoc(self, w, ten_so_luong):
@@ -464,7 +479,7 @@ class ScanMobile(http.Controller):
     def _man_hinh_phieu(self, w):
         p = w.picking_id
         nhap = p.picking_type_code == "incoming"
-        dong = []
+        dong, goi_y = [], []
         for move in p.move_ids.filtered(lambda m: m.state != "cancel").sorted(lambda m: (m.sequence, m.id)):
             chi_tiet, lay = [], 0.0
             for ml in move.move_line_ids:
@@ -480,9 +495,13 @@ class ScanMobile(http.Controller):
                 )
             if nhap:
                 chi_tiet = [c for c in chi_tiet if c["xong"]]
+            o = self._o_goi_y(move) if nhap and lay < move.product_uom_qty else None
+            if o:
+                goi_y.append((move.product_id.id, o.id, o.name))
             dong.append(
                 {
                     "sp": ten_sp(move.product_id),
+                    "o_goi_y": o.name if o else "",
                     "can": so(move.product_uom_qty),
                     "da": so(lay),
                     "dvt": move.product_uom.name,
@@ -490,6 +509,8 @@ class ScanMobile(http.Controller):
                 }
             )
         buoc = self._buoc(w, "số lượng nhận" if nhap else "số lượng lấy")
+        if nhap and not w.location_dest_id:
+            buoc.update(can=og.ten_cac_o(goi_y), nhan_can="Ô gợi ý")
         goi_y_sl = ""
         if buoc["nhap_so_luong"] and w.product_id:
             con = w.total_product_uom_qty - w.total_product_qty_done
@@ -503,6 +524,7 @@ class ScanMobile(http.Controller):
                 "nguon": p.origin or "",
             },
             "buoc": buoc,
+            "khac_o": og.khac_goi_y(w.location_dest_id.id, w.location_dest_id.name, w.product_id.id, goi_y) if nhap else "",
             "goi_y_sl": goi_y_sl,
             "han": self._o_han(w) if nhap and buoc["nhap_so_luong"] else None,
             "dang_quet": self._dang_quet(w),
