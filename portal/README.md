@@ -96,7 +96,7 @@ Revoke portal hay lưu trữ user trong Odoo có hiệu lực trong khoảng đ�
 | POST | `/api/auth/login` | `{login, password}`: xác thực bằng user portal của khách, đặt cookie. Giới hạn số lần thử |
 | POST | `/api/auth/logout` | Xóa cookie |
 | GET | `/api/auth/me` | Thông tin khách đang đăng nhập |
-| POST | `/api/auth/password` | `{currentPassword, newPassword}`: đổi mật khẩu (tối thiểu 8 ký tự). Các phiên khác của user bị đăng xuất. Chung giới hạn số lần thử với đăng nhập |
+| POST | `/api/auth/password` | `{currentPassword, newPassword}`: đổi mật khẩu (tối thiểu 10 ký tự, bằng mức của Odoo trong `scripts/setup_security.py`). Các phiên khác của user bị đăng xuất. Chung giới hạn số lần thử với đăng nhập |
 | GET | `/api/orders?page=&limit=` | Đơn của khách, kèm trạng thái |
 | GET | `/api/orders/:id` | Chi tiết: dòng hàng, lô và hạn dùng đã giao, phiếu giao, trạng thái và chuyến giao |
 | POST | `/api/orders` | `{lines: [{productId, quantity}], note?}`: tạo báo giá chờ NVKD duyệt |
