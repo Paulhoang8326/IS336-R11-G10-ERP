@@ -759,6 +759,27 @@ button.phu {
     width: 100%;
     font-size: 20px;
 }
+/* Ô kệ gợi ý khi nhận hàng. */
+.goi_y_o {
+    margin: var(--k1) 0 0;
+    font-size: 14px;
+    color: var(--chu_phu);
+}
+.goi_y_o b {
+    color: var(--chu);
+}
+.khac_o {
+    display: flex;
+    align-items: center;
+    gap: var(--k2);
+    margin: 0 0 var(--k3);
+    padding: var(--k2) var(--k3);
+    border: 1px solid #e3b341;
+    border-radius: 12px;
+    background: #fff5d6;
+    color: #6b4700;
+    font-weight: 600;
+}
 /* Trạng thái soạn trong danh sách phiếu xuất. */
 .nhan {
     flex: none;

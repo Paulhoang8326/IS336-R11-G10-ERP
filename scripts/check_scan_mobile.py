@@ -7,7 +7,8 @@ nhập bằng tài khoản dùng chung của máy quét may_quet_kho, không ph�
 0. Cấu hình: chạy scripts/setup_barcode.py (lần hai không đổi gì), có tài khoản may_quet_kho. Đăng nhập bằng form
    /web/login thì được chuyển thẳng tới /scan; trang /scan mở được; tài khoản không sửa được đơn bán, đơn mua,
    không vào được kế toán.
-1. Nhận hàng: đơn mua 2 thùng. Phiếu hiện trong mục Nhận hàng; quét mã phiếu mở phiếu. Quét sản phẩm trước ô bị
+1. Nhận hàng: đơn mua 2 thùng. Phiếu hiện trong mục Nhận hàng; quét mã phiếu mở phiếu. Trang gợi ý đúng ô putaway
+   trên phiếu; quét ô khác vẫn đi tiếp nhưng có báo "khác ô gợi ý". Quét sản phẩm trước ô bị
    từ chối; ô → sản phẩm → số lô mới → HSD trên bao bì (thiếu thì bị từ chối) → nhập 1 thùng. Hoàn tất: hỏi phần thiếu, chọn tạo phiếu bổ sung.
    Kiểm tra: phiếu done, lô mới 1 thùng ở ô vừa quét, có phiếu bổ sung 1 thùng.
 2. Soạn hàng xuất: đơn bán 1 thùng, Odoo giữ lô hạn gần nhất. Trang nhắc đúng ô, lô đang giữ. Quét sản phẩm trước
@@ -188,8 +189,28 @@ class ScanMobile(check_barcode.Barcode):
         self.man_hinh = kq["man_hinh"]
         print(f"  {don['name']}, quét mã phiếu {phieu} → mở, nhắc: {kq['buoc']['cau']}")
 
+        # Ô gợi ý phải đúng ô putaway mà Odoo ghi trên phiếu; quét ô khác vẫn được nhưng phải báo, ở cả bước sau.
+        ke_hoach = od.search_read("stock.move.line", [("picking_id", "=", pick)], ["location_dest_id"])
+        o_goi_y = od("stock.location", "read", [ke_hoach[0]["location_dest_id"][0]], fields=["name", "barcode"])[0]
+        kiem(kq["buoc"]["can"] == kq["dong"][0]["o_goi_y"] == o_goi_y["name"] and not kq["khac_o"],
+             f"trước khi quét ô phải gợi ý {o_goi_y['name']}: {kq['buoc']}, {kq['dong']}")
         self.quet_bi_tu_choi(sp["barcode"])
-        self.quet_duoc(sp["o"]["barcode"])
+        ton_kho = od("stock.picking", "read", [pick], fields=["location_dest_id"])[0]["location_dest_id"][0]
+        o_khac = od.search_read("stock.location", [("id", "child_of", ton_kho), ("barcode", "!=", False),
+                                                   ("id", "!=", o_goi_y["id"]), ("child_ids", "=", False)],
+                                ["name", "barcode"])[0]
+        bao = f"Ô {o_khac['name']} khác ô gợi ý {o_goi_y['name']}"
+        kq = self.quet_duoc(o_khac["barcode"])
+        kiem(kq["khac_o"] == bao and kq["thong_bao"] == {"loai": "luu_y", "noi_dung": bao},
+             f"quét ô khác gợi ý phải báo rõ: {kq['khac_o']}, {kq['thong_bao']}")
+        kq = self.quet_duoc(sp["barcode"])
+        kiem(kq["khac_o"] == bao and kq["dang_quet"]["o_dich"] == o_khac["name"],
+             f"ô khác gợi ý vẫn phải đi tiếp được và còn báo: {kq['khac_o']}, {kq['dang_quet']}")
+        kq = may.api("lam_lai", man_hinh=self.man_hinh)
+        kiem(kq["buoc"]["can"] == o_goi_y["name"] and not kq["khac_o"], f"quét lại từ đầu phải gợi ý lại: {kq['buoc']}")
+
+        kq = self.quet_duoc(o_goi_y["barcode"])
+        kiem(not kq["khac_o"] and kq["thong_bao"]["loai"] == "ok", f"quét đúng ô gợi ý không được báo khác: {kq['khac_o']}")
         self.quet_duoc(sp["barcode"])
         kq = self.quet_duoc(LO_MOI)
         kiem(kq["buoc"]["nhap_so_luong"] and kq["dang_quet"]["lo"] == LO_MOI,
@@ -219,6 +240,7 @@ class ScanMobile(check_barcode.Barcode):
         lo = od.search_read("stock.lot", [("name", "=", LO_MOI), ("product_id", "=", sp["id"])], ["expiration_date"])
         luu = lo and lo[0]["expiration_date"] and dt.datetime.fromisoformat(lo[0]["expiration_date"]) + dt.timedelta(hours=7)
         kiem(luu and luu.date().isoformat() == han, f"lô {LO_MOI}: {lo}, cần HSD {han}")
+        kiem(o_goi_y["id"] == sp["o"]["id"], f"ô gợi ý {o_goi_y['name']}, tồn đang ở {sp['o']['complete_name']}")
         ton = self.ton_lo(lo[0]["id"], sp["o"]["id"])
         kiem(ton == sl, f"lô {LO_MOI} ở {sp['o']['complete_name']}: {ton:g}, cần {sl:g}")
         return (f"{don['name']} 2 thùng, quét {phieu}: {sp['o']['barcode']} → {sp['barcode']} → {LO_MOI} → HSD {han} → {sl:g}; "
