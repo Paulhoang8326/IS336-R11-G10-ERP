@@ -37,7 +37,7 @@ Cách viết module và công thức: [fefo_pick.md](../fefo_pick.md).
 
 - Tổng hạn dùng lấy theo sản phẩm, vì lô chưa có ngày sản xuất.
 - Hạn dùng do người nhận gõ. Gõ sai thì FEFO sai; trang chỉ bắt được ngày đã qua, dưới 70% hoặc dài hơn hạn dùng của sản phẩm.
-- Cảnh báo 70% chỉ có ở `/scan`, không có khi nhận trên form của Odoo.
+- Cảnh báo lô dưới 70% hạn dùng chỉ có ở `/scan`. Nhận trên form của Odoo thì không có cảnh báo, người nhận phải tự kiểm.
 - `pl_moc` chưa nâng cấp nên ngày cảnh báo cận date trên đó vẫn trùng ngày hết hạn.
 
 ## 2. Mã vạch trong vận hành kho
@@ -64,7 +64,7 @@ Cấu hình, cách dùng trên iPhone và kết quả thử: [barcode.md](../bar
 
 - Mã sản phẩm trong dữ liệu demo là mã nội bộ, không phải mã in trên bao bì thật.
 - Camera cần HTTPS và cùng mạng Wi-Fi với máy chủ. Không quét được thì gõ mã.
-- `/scan` không hiện ô gợi ý khi nhận hàng và chưa hỗ trợ chuyển ô nội bộ.
+- `/scan` chưa hỗ trợ chuyển ô nội bộ.
 - Chưa đo thời gian và tỷ lệ sai trước và sau khi quét. TODO: cần bổ sung - số liệu đo thực tế nếu muốn nêu lợi ích bằng con số.
 
 ## 3. Vị trí lưu trữ (bin) và quy tắc cất hàng (putaway)
@@ -82,6 +82,7 @@ TODO: cần bổ sung - nguồn trích dẫn cho khái niệm bin, putaway.
 - Một kho `PL`, 6 dãy A đến F theo nhà cung cấp, 240 ô. Mã ô dạng `A-03-2`: dãy, kệ, tầng.
 - 172 quy tắc: 150 theo từng sản phẩm, xét trước; 22 theo nhóm hàng, dùng cho sản phẩm thêm sau.
 - Phiếu nhập trên Odoo tự điền ô theo quy tắc. Đã chạy 25/12: nước mắm gợi ý ô `A-03-2`.
+- `/scan` hiện đúng ô đó trước bước quét ô. Quét ô khác thì báo khác gợi ý, vẫn cho cất, vì ô gợi ý có thể đã đầy.
 
 Sơ đồ ô và cách sinh: [seed_data.md](../seed_data.md#kho-và-xe).
 
@@ -89,7 +90,7 @@ Sơ đồ ô và cách sinh: [seed_data.md](../seed_data.md#kho-và-xe).
 
 - Quy tắc cố định, không xét ô còn chỗ hay không.
 - Thực tế công ty có 3 kho ở 2 địa điểm, đồ án gộp thành 1 kho.
-- `/scan` nhận hàng vào bất kỳ ô nào được quét, kể cả khác ô gợi ý.
+- Ô gợi ý chỉ là gợi ý: hệ thống báo khi cất khác ô nhưng không chặn.
 
 ## 4. Tối ưu tuyến giao hàng
 

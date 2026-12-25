@@ -96,7 +96,7 @@ Dùng cho: 3.4.
 | --- | --- | --- | --- | --- |
 | 1 | Kho | Kiểm hàng, hạn dùng trên bao bì. Quy định: nhận lô còn từ 70% hạn dùng | | |
 | 2 | Kho | `/scan` > *Nhận hàng*, chọn phiếu hoặc quét mã phiếu | Hiện các dòng còn phải nhận | `PL/IN/...`, *Ready* |
-| 3 | Kho | Quét ô kệ | Kiểm mã là ô kệ. Quét mã khác thì báo "Mã không đúng bước đang quét" | |
+| 3 | Kho | Xem *Ô gợi ý* rồi quét ô kệ | Hiện ô theo quy tắc putaway, trước khi quét. Quét ô khác thì báo "Ô ... khác ô gợi ý ..." nhưng vẫn cho làm tiếp. Quét mã không phải ô kệ thì từ chối | |
 | 4 | Kho | Quét sản phẩm | Kiểm sản phẩm có trong phiếu | |
 | 5 | Kho | Quét hoặc gõ số lô | Lô đã có thì hiện hạn đang lưu, không ghi đè. Lô mới thì đòi nhập hạn | |
 | 6 | Kho | Nhập HSD in trên bao bì (lô mới) và số lượng | Dưới 70% thì cảnh báo, phải xác nhận mới ghi. Lô hết hạn thì từ chối. Nhận đủ thì phiếu tự hoàn tất: cộng tồn, cập nhật PO, ghi bút toán | *Done* |
@@ -104,7 +104,7 @@ Dùng cho: 3.4.
 
 Đã chạy 25/12: lô `L261215`, HSD 04/12/2028, 678 chai vào ô `A-03-2`.
 
-Có thể nhận ngay trên form phiếu của Odoo. Khi đó thấy được ô gợi ý, nhưng không có cảnh báo 70%.
+Có thể nhận ngay trên form phiếu của Odoo. Khi đó cũng thấy ô gợi ý, nhưng **không có cảnh báo 70% hạn dùng**: cảnh báo này chỉ có ở `/scan`.
 
 | Ngoại lệ | Xử lý | Đã kiểm |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ Có thể nhận ngay trên form phiếu của Odoo. Khi đó thấy được ô
 | Lô đã có, bao bì ghi hạn khác | Trang không ghi đè. Quản lý kho kiểm và sửa *Expiration Date* ở *Inventory > Products > Lots / Serial Numbers* | Đã chạy 25/12: ghi đè bị từ chối |
 | Lô dưới 70% hạn dùng | Trang cảnh báo. Người nhận từ chối, hoặc bấm *Vẫn nhận lô này* và phiếu ghi lại tên | Đã chạy 25/12 |
 | Lô đã hết hạn | Trang không nhận | Đã chạy 25/12 |
-| Quét ô khác ô gợi ý | Hệ thống chấp nhận, hàng nằm ở ô đã quét | Đã chạy 25/12 |
+| Quét ô khác ô gợi ý | Trang báo "Ô `A-01-2` khác ô gợi ý `A-01-1`" ở cả các bước sau. Vẫn nhận được, hàng nằm ở ô đã quét | Đã chạy 25/12 |
 | Giao thiếu, hàng lỗi | Backorder, *Return* | [p2p_check.md](../p2p_check.md#kết-quả) |
 
 ## 5. Xuất kho và giao hàng
@@ -142,6 +142,7 @@ Chỉ điều phối và quản lý kho *Validate* được phiếu giao khách.
 | Lô không đủ hạn dùng của khách | *Validate* bị chặn, báo lô và % còn lại | [fefo_pick.md](../fefo_pick.md#kiểm-tra), 17/11/2026 |
 | Quét nhầm lô | Trang báo *Sai lô*, không ghi gì, nhắc quét lại số lô | Đã chạy 25/12 |
 | Soạn thiếu | Phiếu hiện *Soạn thiếu* trên `/scan` và *Picked Short* trên Odoo. Lấy tiếp, hoặc giao phần đang có | Đã chạy 25/12 |
+| Soạn thiếu vì không thấy hàng trên kệ | Ghi *Picked Short*, rồi **kiểm kê lại ô đó ngay**. Phần chưa lấy được nhả ra, đơn khác có thể giữ đúng số hàng không có thật. Quản lý kho *Apply* số đếm thì tồn mới đúng | Việc nhả hàng: đã chạy 25/12. Kiểm kê lại là quy định của kho, hệ thống không tự nhắc |
 | Đơn tăng số lượng sau khi soạn | Phiếu chuyển lại thành *Picked Short* | Đã chạy 25/12 |
 | Khách không nhận một mặt hàng | Sửa *Quantity* của dòng đó về 0 rồi *Validate* | Đã chạy 25/12 |
 
