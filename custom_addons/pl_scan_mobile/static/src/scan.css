@@ -729,6 +729,49 @@ button.phu {
     border: 1px solid #f0d98a;
 }
 
+.hoi.canh_bao {
+    background: #ffe9e6;
+    border-color: #f0a59b;
+}
+.hoi.canh_bao p {
+    color: var(--sai);
+}
+/* Hạn dùng khi nhận hàng. */
+.han {
+    display: grid;
+    gap: var(--k1);
+    margin: 0 0 var(--k3);
+    font-size: 14px;
+    color: var(--chu_phu);
+}
+.han.co {
+    display: block;
+}
+.han.co b {
+    color: var(--chu);
+}
+.han.thap,
+.han.thap b {
+    color: var(--sai);
+}
+.so_luong .han input {
+    flex: none;
+    width: 100%;
+    font-size: 20px;
+}
+/* Trạng thái soạn trong danh sách phiếu xuất. */
+.nhan {
+    flex: none;
+    padding: 2px var(--k2);
+    border-radius: 999px;
+    background: #e4ecf8;
+    color: var(--chu);
+    font-size: 12px;
+    font-weight: 600;
+}
+.nhan.thieu {
+    background: #fff0c2;
+}
 .hoi p {
     margin: 0 0 var(--k1);
     font-weight: 600;

@@ -8,11 +8,12 @@ nhập bằng tài khoản dùng chung của máy quét may_quet_kho, không ph�
    /web/login thì được chuyển thẳng tới /scan; trang /scan mở được; tài khoản không sửa được đơn bán, đơn mua,
    không vào được kế toán.
 1. Nhận hàng: đơn mua 2 thùng. Phiếu hiện trong mục Nhận hàng; quét mã phiếu mở phiếu. Quét sản phẩm trước ô bị
-   từ chối; ô → sản phẩm → số lô mới → nhập 1 thùng. Hoàn tất: hỏi phần thiếu, chọn tạo phiếu bổ sung.
+   từ chối; ô → sản phẩm → số lô mới → HSD trên bao bì (thiếu thì bị từ chối) → nhập 1 thùng. Hoàn tất: hỏi phần thiếu, chọn tạo phiếu bổ sung.
    Kiểm tra: phiếu done, lô mới 1 thùng ở ô vừa quét, có phiếu bổ sung 1 thùng.
 2. Soạn hàng xuất: đơn bán 1 thùng, Odoo giữ lô hạn gần nhất. Trang nhắc đúng ô, lô đang giữ. Quét sản phẩm trước
    ô bị từ chối; ô → sản phẩm → lô khác cùng ô báo "Sai lô", lô không có bị từ chối, chưa ghi gì; quét đúng lô
-   thì phiếu tự hoàn tất. Kiểm tra: phiếu done, tồn lô giữ giảm 1 thùng, lô sai không đổi.
+   thì phiếu được ghi "đã soạn". Kiểm tra: phiếu vẫn Ready, tồn hai lô không đổi, số đã giao vẫn 0, phiếu không còn
+   trong danh sách chờ soạn. Giao và Validate do check_warehouse_flow.py kiểm.
 3. Kiểm kê: quét sản phẩm trước ô bị từ chối; ô → sản phẩm → lô → số đếm thiếu 2. Kiểm tra: số đếm ghi vào
    quant, tồn chưa đổi (chờ quản lý Áp dụng trên Odoo).
 
@@ -25,6 +26,7 @@ Mật khẩu như scripts/check_barcode.py. Mật khẩu của may_quet_kho trê
 """
 
 import argparse
+import datetime as dt
 import getpass
 import http.cookiejar
 import json
@@ -193,7 +195,12 @@ class ScanMobile(check_barcode.Barcode):
         kiem(kq["buoc"]["nhap_so_luong"] and kq["dang_quet"]["lo"] == LO_MOI,
              f"sau khi quét lô mới phải nhắc nhập số lượng: {kq['buoc']}, {kq['dang_quet']}")
         kiem(kq["goi_y_sl"] == 2 * sl, f"gợi ý số lượng {kq['goi_y_sl']}, cần {2 * sl:g}")
+        kiem(kq["han"] == {"nhap": True}, f"lô mới phải có ô nhập HSD: {kq['han']}")
         kq = may.api("so_luong", man_hinh=self.man_hinh, so_luong=sl)
+        kiem("HSD" in kq.get("loi", ""), f"lô mới thiếu HSD phải bị từ chối: {kq}")
+        tong = od("product.product", "read", [sp["id"]], fields=["expiration_time"])[0]["expiration_time"]
+        han = (dt.date.today() + dt.timedelta(days=int(tong * 0.9))).isoformat()
+        kq = may.api("so_luong", man_hinh=self.man_hinh, so_luong=sl, han_dung=han)
         kiem(not kq.get("loi") and "xong" not in kq and kq["dong"][0]["da"] == sl,
              f"nhận 1 thùng: {kq.get('loi') or kq.get('dong')}")
         print(f"  nhận {sl:g}: dòng {kq['dong'][0]['da']} / {kq['dong'][0]['can']}")
@@ -210,10 +217,11 @@ class ScanMobile(check_barcode.Barcode):
         con = sum(m["product_uom_qty"] for m in od("stock.move", "read", bo[0]["move_ids"], fields=["product_uom_qty"]))
         kiem(bo[0]["state"] == "assigned" and con == sl, f"phiếu bổ sung {kq['bo_sung']}: {bo[0]['state']}, {con:g}")
         lo = od.search_read("stock.lot", [("name", "=", LO_MOI), ("product_id", "=", sp["id"])], ["expiration_date"])
-        kiem(lo and lo[0]["expiration_date"], f"lô {LO_MOI}: {lo}, cần có hạn dùng")
+        luu = lo and lo[0]["expiration_date"] and dt.datetime.fromisoformat(lo[0]["expiration_date"]) + dt.timedelta(hours=7)
+        kiem(luu and luu.date().isoformat() == han, f"lô {LO_MOI}: {lo}, cần HSD {han}")
         ton = self.ton_lo(lo[0]["id"], sp["o"]["id"])
         kiem(ton == sl, f"lô {LO_MOI} ở {sp['o']['complete_name']}: {ton:g}, cần {sl:g}")
-        return (f"{don['name']} 2 thùng, quét {phieu}: {sp['o']['barcode']} → {sp['barcode']} → {LO_MOI} → {sl:g}; "
+        return (f"{don['name']} 2 thùng, quét {phieu}: {sp['o']['barcode']} → {sp['barcode']} → {LO_MOI} → HSD {han} → {sl:g}; "
                 f"thiếu 1 thùng sang {kq['bo_sung']}")
 
     # ------------------------------------------------------------------ bước 2
@@ -256,14 +264,18 @@ class ScanMobile(check_barcode.Barcode):
         picked = od.search_read("stock.move.line", [("picking_id", "=", pick), ("qty_picked", ">", 0)], ["lot_id"])
         kiem(not picked, f"sau khi quét nhầm lô, phiếu đã ghi {picked}")
         kq = self.quet_duoc(lo_giu["name"])
-        kiem(kq.get("xong") == phieu, f"quét đúng lô, lấy đủ thì phiếu phải tự hoàn tất: {kq}")
-        tt = od("stock.picking", "read", [pick], fields=["state"])[0]["state"]
-        kiem(tt == "done", f"{phieu} đang {tt}")
+        kiem(kq.get("xong") == phieu and kq.get("da_soan") and not kq["thieu"],
+             f"quét đúng lô, lấy đủ thì phiếu phải được ghi đã soạn: {kq}")
+        tt = od("stock.picking", "read", [pick], fields=["state", "pl_pick_state"])[0]
+        kiem(tt["state"] == "assigned" and tt["pl_pick_state"] == "picked", f"{phieu} đang {tt}")
+        kiem(not any(p["ten"] == phieu for p in may.api("danh_sach", loai="xuat")), f"{phieu} đã soạn mà còn chờ soạn")
+        giao = od.search_read("sale.order.line", [("order_id", "=", so)], ["qty_delivered"])[0]["qty_delivered"]
+        kiem(giao == 0, f"soạn xong đã ghi giao {giao:g}")
         sau_giu, sau_sai = self.ton_lo(lo_giu["lot_id"], sp["o"]["id"]), self.ton_lo(lo_sai["lot_id"], sp["o"]["id"])
-        kiem(ton_giu - sau_giu == sl and sau_sai == ton_sai,
-             f"tồn lô {lo_giu['name']} {ton_giu:g} → {sau_giu:g}, lô {lo_sai['name']} {ton_sai:g} → {sau_sai:g}")
+        kiem(sau_giu == ton_giu and sau_sai == ton_sai,
+             f"soạn chưa được trừ tồn: lô {lo_giu['name']} {ton_giu:g} → {sau_giu:g}, lô {lo_sai['name']} {ton_sai:g} → {sau_sai:g}")
         return (f"{don['name']}, {phieu}: nhắc {lo_giu['name']}; {lo_sai['name']} báo Sai lô, {LO_KHONG_CO} bị từ "
-                f"chối; quét {lo_giu['name']} → tự hoàn tất")
+                f"chối; quét {lo_giu['name']} → đã soạn, tồn chưa đổi")
 
     # ------------------------------------------------------------------ bước 3
 
@@ -321,7 +333,7 @@ def main():
         else:
             ql.xoa(args.db)
             print(f"\nĐã xóa {args.db}")
-    print("PASS: trang quét nhận hàng có phiếu bổ sung, soạn hàng từ chối quét nhầm lô, kiểm kê ghi số đếm")
+    print("PASS: trang quét nhận hàng có phiếu bổ sung, soạn hàng từ chối quét nhầm lô và không trừ tồn, kiểm kê ghi số đếm")
 
 
 if __name__ == "__main__":

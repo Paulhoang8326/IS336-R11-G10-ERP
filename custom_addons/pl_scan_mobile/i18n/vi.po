@@ -1,0 +1,150 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pl_scan_mobile
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 18.0-20260926\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-25 09:07+0000\n"
+"PO-Revision-Date: 2026-12-25 09:07+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pl_scan_mobile
+#. odoo-python
+#: code:addons/pl_scan_mobile/models/stock_picking.py:0
+msgid "%s is already closed."
+msgstr "%s đã đóng."
+
+#. module: pl_scan_mobile
+#: model_terms:ir.ui.view,arch_db:pl_scan_mobile.view_picking_form
+msgid ""
+"Discard the picked quantities and send this transfer back to the picking "
+"list?"
+msgstr "Bỏ số đã lấy và đưa phiếu về danh sách chờ soạn?"
+
+#. module: pl_scan_mobile
+#: model_terms:ir.ui.view,arch_db:pl_scan_mobile.view_picking_form
+msgid "Finish Picking"
+msgstr "Kết thúc soạn"
+
+#. module: pl_scan_mobile
+#: model:res.groups,name:pl_scan_mobile.group_may_quet
+msgid "Máy quét kho"
+msgstr ""
+
+#. module: pl_scan_mobile
+#. odoo-python
+#: code:addons/pl_scan_mobile/models/stock_picking.py:0
+msgid "Nothing has been picked on %s yet."
+msgstr "%s chưa lấy được dòng nào."
+
+#. module: pl_scan_mobile
+#. odoo-python
+#: code:addons/pl_scan_mobile/models/stock_quant.py:0
+msgid ""
+"Only an inventory manager can apply counted quantities. The count itself has"
+" been kept."
+msgstr "Chỉ quản lý kho được áp chênh lệch kiểm kê. Số đếm vẫn được giữ."
+
+#. module: pl_scan_mobile
+#: model_terms:ir.ui.view,arch_db:pl_scan_mobile.view_picking_form
+msgid "Pick Again"
+msgstr "Soạn lại"
+
+#. module: pl_scan_mobile
+#: model:ir.model.fields.selection,name:pl_scan_mobile.selection__stock_picking__pl_pick_state__picked
+msgid "Picked"
+msgstr "Đã soạn"
+
+#. module: pl_scan_mobile
+#: model:ir.model.fields.selection,name:pl_scan_mobile.selection__stock_picking__pl_pick_state__short
+#: model_terms:ir.ui.view,arch_db:pl_scan_mobile.view_picking_internal_search
+msgid "Picked Short"
+msgstr "Soạn thiếu"
+
+#. module: pl_scan_mobile
+#: model:ir.model.fields,field_description:pl_scan_mobile.field_stock_picking__pl_pick_user_id
+msgid "Picked by"
+msgstr "Người soạn"
+
+#. module: pl_scan_mobile
+#: model:ir.model.fields,field_description:pl_scan_mobile.field_stock_picking__pl_pick_date
+msgid "Picked on"
+msgstr "Soạn lúc"
+
+#. module: pl_scan_mobile
+#. odoo-python
+#: code:addons/pl_scan_mobile/models/stock_picking.py:0
+msgid "Picked short, waiting for delivery."
+msgstr "Soạn thiếu, chờ giao."
+
+#. module: pl_scan_mobile
+#: model_terms:ir.ui.view,arch_db:pl_scan_mobile.view_picking_internal_search
+msgid "Picked, to Deliver"
+msgstr "Đã soạn, chờ giao"
+
+#. module: pl_scan_mobile
+#. odoo-python
+#: code:addons/pl_scan_mobile/models/stock_picking.py:0
+msgid "Picked, waiting for delivery."
+msgstr "Đã soạn, chờ giao."
+
+#. module: pl_scan_mobile
+#: model:ir.model.fields,field_description:pl_scan_mobile.field_stock_picking__pl_pick_state
+msgid "Picking Status"
+msgstr "Trạng thái soạn"
+
+#. module: pl_scan_mobile
+#: model:ir.model.fields.selection,name:pl_scan_mobile.selection__stock_picking__pl_pick_state__picking
+msgid "Picking in Progress"
+msgstr "Đang soạn"
+
+#. module: pl_scan_mobile
+#. odoo-python
+#: code:addons/pl_scan_mobile/models/stock_picking.py:0
+msgid ""
+"Picking is still in progress on %s. Finish it on /scan, or use Finish "
+"Picking, before validating."
+msgstr "%s đang soạn dở. Kết thúc soạn trên /scan hoặc bấm Kết thúc soạn trước khi xác nhận."
+
+#. module: pl_scan_mobile
+#: model:ir.model,name:pl_scan_mobile.model_stock_move_line
+msgid "Product Moves (Stock Move Line)"
+msgstr ""
+
+#. module: pl_scan_mobile
+#: model:ir.model,name:pl_scan_mobile.model_stock_quant
+msgid "Quants"
+msgstr ""
+
+#. module: pl_scan_mobile
+#: model:ir.model.fields,help:pl_scan_mobile.field_stock_picking__pl_pick_state
+msgid ""
+"Set by the /scan page on outgoing transfers. Picking does not change the "
+"stock: the stock and the delivered quantity only change when the transfer is"
+" validated."
+msgstr "Trang /scan ghi trên phiếu xuất. Soạn hàng không đổi tồn kho: tồn và số đã giao chỉ đổi khi xác nhận phiếu."
+
+#. module: pl_scan_mobile
+#: model:ir.model,name:pl_scan_mobile.model_stock_move
+msgid "Stock Move"
+msgstr ""
+
+#. module: pl_scan_mobile
+#: model:ir.model,name:pl_scan_mobile.model_stock_picking
+msgid "Transfer"
+msgstr ""
+
+#. module: pl_scan_mobile
+#: model:res.groups,comment:pl_scan_mobile.group_may_quet
+msgid ""
+"Đăng nhập xong vào thẳng trang quét /scan (nhận hàng, soạn hàng xuất, kiểm "
+"kê)."
+msgstr ""
