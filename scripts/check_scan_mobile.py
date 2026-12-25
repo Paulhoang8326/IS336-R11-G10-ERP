@@ -260,6 +260,8 @@ class ScanMobile(check_barcode.Barcode):
         kiem(kq["buoc"]["can"] == lo_giu["name"], f"phải nhắc lô FEFO {lo_giu['name']}, đang {kq['buoc']}")
         kq = self.quet_bi_tu_choi(lo_sai["name"])
         kiem("Sai lô" in kq["thong_bao"]["noi_dung"], f"quét lô {lo_sai['name']} phải báo Sai lô: {kq['thong_bao']}")
+        kiem("số lô" in kq["buoc"]["cau"] and kq["buoc"]["can"] == lo_giu["name"],
+             f"sai lô thì phải nhắc quét lại số lô {lo_giu['name']}, đang {kq['buoc']}")
         self.quet_bi_tu_choi(LO_KHONG_CO)
         picked = od.search_read("stock.move.line", [("picking_id", "=", pick), ("qty_picked", ">", 0)], ["lot_id"])
         kiem(not picked, f"sau khi quét nhầm lô, phiếu đã ghi {picked}")

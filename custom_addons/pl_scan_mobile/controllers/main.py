@@ -262,6 +262,9 @@ class ScanMobile(http.Controller):
         w.write({"barcode": ma})
         w.dummy_on_barcode_scanned()
         tu_choi = w.message_type in ("not_found", "more_match")
+        if w.message_type == "more_match" and "(Wrong lot" in (w.message or ""):
+            # stock_barcodes giữ lô sai trên màn hình, làm câu nhắc quay về bước ô kệ. Bỏ lô sai: nhắc quét lại số lô.
+            w.lot_id = False
         kq = self._xong_neu_du(w)
         if not tu_choi and "thong_bao" in kq:
             # Quét đúng: stock_barcodes chuyển sang câu nhắc bước sau, báo "đúng" để máy nháy xanh.
