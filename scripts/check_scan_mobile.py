@@ -270,6 +270,9 @@ class ScanMobile(check_barcode.Barcode):
         ds = may.api("danh_sach", loai="xuat")
         p = next((p for p in ds if p["ten"] == phieu), None)
         kiem(p, f"{phieu} không có trong mục Soạn hàng xuất")
+        hen = od("stock.picking", "read", [pick], fields=["scheduled_date"])[0]["scheduled_date"]
+        gio_vn = (dt.datetime.fromisoformat(hen) + dt.timedelta(hours=7)).strftime("%d/%m %H:%M")
+        kiem(p["ngay"] == gio_vn, f"{phieu} hẹn {gio_vn} giờ Việt Nam, trang hiện {p['ngay']}")
         kq = may.api("mo_phieu", picking_id=p["id"])
         kiem(not kq.get("loi"), f"mở {phieu}: {kq.get('loi')}")
         self.man_hinh = kq["man_hinh"]

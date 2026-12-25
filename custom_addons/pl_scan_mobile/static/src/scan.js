@@ -281,6 +281,10 @@
             (kq.da_lay && !hoi
                 ? '<button id="nut_hoan_tat" class="hoan_tat">' + (p.loai === "xuat" ? "Kết thúc soạn" : "Hoàn tất phiếu") + "</button>"
                 : "");
+        if (hoi) {
+            // Nút bấm nằm cuối trang, câu hỏi nằm đầu trang: cuộn tới câu hỏi.
+            document.querySelector(".hoi").scrollIntoView({block: "center"});
+        }
         focusSoLuong();
     }
 
