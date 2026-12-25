@@ -13,7 +13,7 @@
    setup_roles.py: tài khoản kế toán, thủ kho, điều phối giao hàng (docs/phan_quyen.md).
 5. Kiểm tra database mới: kho, dãy, ô, sản phẩm, lô và tồn, khách, báo giá, xe, Invoicing Policy, duyệt đơn
    mua và nhóm quyền của các tài khoản nghiệp vụ, lead time NCC, quy tắc tồn khớp reorder_rules.csv và màn hình
-   Replenishment không có gì cần đặt, Alert Time 30 ngày và alert_date của lô, số lô cận date lọc được bằng
+   Replenishment không có gì cần đặt, Alert Time 40% hạn dùng và alert_date của lô, số lô cận date lọc được bằng
    "Expiration Alerts", độ dài mật khẩu và các rule nhật ký.
 6. Rà soát database chính cũ (chỉ đọc): những gì có trong DB cũ mà không đến từ seed. Danh sách khác rỗng
    thì in ra và hỏi trước khi đi tiếp (trừ khi có --yes).
@@ -32,7 +32,8 @@ dấu thì script dừng, không xóa.
 Mật khẩu như scripts/seminar3: admin lấy từ ODOO_PASSWORD, master từ ODOO_MASTER_PASSWORD hoặc
 config/odoo.conf. Mật khẩu hai tài khoản mua hàng: GIAM_DOC_PASSWORD, NV_MUA_HANG_PASSWORD (không có thì tài
 khoản được tạo chưa có mật khẩu; có mà ngắn hơn 10 ký tự thì bước 4 dừng), tương tự cho QL_BAN_HANG_PASSWORD,
-NV_KINH_DOANH_PASSWORD, KE_TOAN_PASSWORD, THU_KHO_PASSWORD, DIEU_PHOI_PASSWORD. Xem docs/seed.md, mục "Dựng lại
+NV_KINH_DOANH_PASSWORD, KE_TOAN_PASSWORD, THU_KHO_PASSWORD, DIEU_PHOI_PASSWORD,
+QUAN_LY_KHO_PASSWORD. Xem docs/seed.md, mục "Dựng lại
 database chính".
 """
 
@@ -52,7 +53,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 
 from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
-from seed_import import CANH_BAO_NGAY, GIO_VN, Odoo, doc_csv, ngay_canh_bao, so  # noqa: E402
+from seed_import import CANH_BAO_PCT, GIO_VN, Odoo, doc_csv, ngay_bao_truoc, ngay_canh_bao, so  # noqa: E402
 from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
 from setup_roles import TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
 from setup_sales import TAI_KHOAN as TAI_KHOAN_BAN  # noqa: E402
@@ -160,9 +161,9 @@ def dung_db(ql, build):
 # ---------------------------------------------------------------- Bước 2-4
 
 
-def nap_seed(build):
+def nap_seed(build, thu_muc):
     buoc(2, "Nạp seed")
-    out = chay_script("seed_import.py", build, "--orders")
+    out = chay_script("seed_import.py", build, "--orders", "--dir", str(thu_muc))
     m = re.search(r"^Cảnh báo: (\d+)", out, re.M)
     if not m:
         dung("không đọc được số cảnh báo của seed_import.py")
@@ -312,16 +313,20 @@ def kiem_tra(od, seed):
 
 def kiem_can_date(od, seed, ghi):
     """Cận date: Alert Time của sản phẩm, alert_date của lô, và bộ lọc "Expiration Alerts" của màn hình
-    Lots/Serial Numbers (product_expiry) lọc ra đúng các lô của ton_kho.csv có hạn dùng - 30 ngày đã qua."""
-    sp = od.search_read("product.template", [("use_expiration_date", "=", True)], ["alert_time", "expiration_time"])
-    ghi(f"Sản phẩm có hạn dùng, Alert Time = {CANH_BAO_NGAY} ngày", len(sp),
-        sum(p["alert_time"] == CANH_BAO_NGAY for p in sp if p["expiration_time"]))
-    lo = od.search_read("stock.lot", [("expiration_date", "!=", False)], ["expiration_date", "alert_date"])
-    ghi(f"Lô có alert_date = hạn dùng - {CANH_BAO_NGAY} ngày", len(lo),
-        sum(x["alert_date"] == ngay_canh_bao(x["expiration_date"], CANH_BAO_NGAY) for x in lo))
+    Lots/Serial Numbers (product_expiry) lọc ra đúng các lô của ton_kho.csv đã tới ngày cảnh báo."""
+    sp = od.search_read("product.template", [("use_expiration_date", "=", True)], ["default_code", "alert_time", "expiration_time"])
+    ghi(f"Sản phẩm có hạn dùng, Alert Time = {CANH_BAO_PCT}% Expiration Time", len(sp),
+        sum(p["alert_time"] == ngay_bao_truoc(p["expiration_time"]) for p in sp if p["expiration_time"]))
+    bao_truoc = {p["default_code"]: p["alert_time"] for p in sp}
+    lo = od.search_read("stock.lot", [("expiration_date", "!=", False)],
+                        ["product_id", "expiration_date", "alert_date", "removal_date"])
+    ma = {p["id"]: p["default_code"] for p in od.search_read("product.product", [], ["default_code"])}
+    ghi("Lô có alert_date = hạn dùng - Alert Time, removal_date (FEFO) = hạn dùng", len(lo),
+        sum(x["alert_date"] == ngay_canh_bao(x["expiration_date"], bao_truoc[ma[x["product_id"][0]]])
+            and x["removal_date"] == x["expiration_date"] for x in lo))
     bay_gio = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     mong = sum(1 for r in seed["ton_kho"] if r["han_dung"] and dt.datetime.fromisoformat(r["han_dung"])
-               - dt.timedelta(hours=GIO_VN, days=CANH_BAO_NGAY) <= bay_gio)
+               - dt.timedelta(hours=GIO_VN, days=bao_truoc[r["ma_sp"]]) <= bay_gio)
     arch = od("stock.lot", "get_views", [[False, "search"]])["views"]["search"]["arch"]
     thuc = (od("stock.lot", "search_count", [("alert_date", "<=", f"{bay_gio:%Y-%m-%d %H:%M:%S}")])
             if 'name="expiration_alerts"' in arch else "không có bộ lọc")
@@ -573,7 +578,7 @@ def main():
     thieu = [m for m in MODULE if not od.search_read("ir.module.module", [("name", "=", m), ("state", "=", "installed")], ["id"])]
     if thieu:
         dung(f"chưa cài được {', '.join(thieu)}")
-    nap_seed(build)
+    nap_seed(build, args.dir.resolve())
     cau_hinh_kho(build)
     od = Odoo(url, build, "admin", mat_khau)  # quyền mới của admin sau setup_warehouse
     cau_hinh_barcode(build)
