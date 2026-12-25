@@ -3,7 +3,7 @@
 
 Nhân bản pl_moc thành pl_credit_hold_check, cài pl_credit_hold (nếu chưa cài), đảm bảo có hai tài khoản
 nv_kinh_doanh (group_sale_salesman, không phải manager) và ql_ban_hang (group_sale_manager) với mật khẩu
-tạm trên bản nhân bản rồi chạy lần lượt 7 case qua XML-RPC đúng vai trò:
+tạm trên bản nhân bản rồi chạy lần lượt 8 case qua XML-RPC đúng vai trò:
 
 1. NVKD xác nhận đơn của khách trong hạn mức, không nợ quá hạn -> sale, pl_credit_state = none.
 2. NVKD xác nhận đơn làm vượt hạn mức -> vẫn draft/sent, pl_credit_state = pending, có activity cho quản lý,
@@ -14,6 +14,9 @@ tạm trên bản nhân bản rồi chạy lần lượt 7 case qua XML-RPC đú
 5. Quản lý bấm Từ chối -> cancel, rejected, activity đã đóng, không có phiếu xuất.
 6. Quản lý tự xác nhận đơn vượt hạn mức -> sale ngay, có ghi chú chatter.
 7. NVKD xác nhận nhiều đơn một lần (1 dính, 1 không) -> chỉ đơn dính bị giữ, đơn còn lại sale.
+8. NVKD xác nhận lần lượt 3 đơn của cùng một khách chưa có nợ, mỗi đơn khoảng 40% hạn mức: 2 đơn đầu sale (chưa
+   xuất hóa đơn), đơn thứ 3 làm tổng vượt hạn mức nên bị giữ; lý do nêu riêng phần đơn đã xác nhận chưa xuất hóa
+   đơn đúng bằng tổng 2 đơn đầu (công nợ dự kiến = credit + credit_to_invoice + đơn hiện tại).
 
 Xong thì xóa bản nhân bản trừ khi dùng --keep. Sai điều nào thì in FAIL, mã thoát khác 0.
 
@@ -55,6 +58,7 @@ class Bang(check_o2c.Bang):
         "5. Quản lý bấm Từ chối",
         "6. Quản lý tự xác nhận đơn vượt hạn mức",
         "7. Confirm nhiều đơn một lần (1 dính, 1 không)",
+        "8. Nhiều đơn liên tiếp, tổng vượt hạn mức",
     ]
 
 
@@ -107,14 +111,14 @@ class CreditHoldCheck:
         self.kho_id = kho[0]["id"]
         self.sp = self._chon_san_pham()
 
-        # Chọn 5 khách khác nhau có hạn mức nợ từ seed (ưu tiên hạn mức nhỏ nhất để dễ kiểm tra).
+        # Chọn 6 khách khác nhau có hạn mức nợ từ seed (ưu tiên hạn mức nhỏ nhất để dễ kiểm tra).
         rows = sorted(
             [r for r in doc_csv(SEED / "khach_hang.csv") if r["han_muc_no"] and int(r["han_muc_no"]) > 0],
             key=lambda r: (int(r["han_muc_no"]), r["ma_kh"]),
         )
-        kiem(len(rows) >= 5, f"chỉ có {len(rows)} khách có hạn mức trong seed, cần ít nhất 5")
-        roles = ["sach", "vuot", "qua_han", "ql", "batch_vuot"]
-        for vai, row in zip(roles, rows[:5]):
+        kiem(len(rows) >= 6, f"chỉ có {len(rows)} khách có hạn mức trong seed, cần ít nhất 6")
+        roles = ["sach", "vuot", "qua_han", "ql", "batch_vuot", "lien_tiep"]
+        for vai, row in zip(roles, rows[:6]):
             kh = od.search_read(
                 "res.partner",
                 [("ref", "=", row["ma_kh"]), ("parent_id", "=", False)],
@@ -404,8 +408,45 @@ class CreditHoldCheck:
         print(f"  Batch [{so_bad['name']}, {so_ok['name']}] -> {so_bad['name']} pending (giữ), {so_ok['name']} sale")
         return f"{so_bad['name']} pending, {so_ok['name']} sale"
 
+    def buoc_8(self):
+        kh = self.kh["lien_tiep"]
+        kiem(not kh["credit"], f"{kh['ref']} đã có nợ {kh['credit']:,.0f} đ, cần khách chưa có nợ")
+        # Đơn 1 thùng để biết giá một thùng của khách (bảng giá), rồi chọn số thùng để mỗi đơn ~40% hạn mức.
+        thu = self._tao_don(self.nv, kh["id"], so_thung=1)
+        self.od("sale.order", "unlink", [thu["id"]])
+        so_thung = max(1, int(0.4 * kh["credit_limit"] // thu["amount_total"]))
+        don = []
+        for _ in range(3):
+            so = self._tao_don(self.nv, kh["id"], so_thung=so_thung)
+            kiem(so["amount_total"] < kh["credit_limit"], f"{so['name']} một mình đã vượt hạn mức")
+            goi(self.nv, "sale.order", "action_confirm", [so["id"]])
+            don.append(self._doc_don(so["id"]))
+        tong2 = don[0]["amount_total"] + don[1]["amount_total"]
+        kiem(tong2 <= kh["credit_limit"] < tong2 + don[2]["amount_total"],
+             f"số liệu không đúng kịch bản: 2 đơn {tong2:,.0f}, 3 đơn {tong2 + don[2]['amount_total']:,.0f}, "
+             f"hạn mức {kh['credit_limit']:,.0f}")
+        for so in don[:2]:
+            kiem(so["state"] == "sale" and so["pl_credit_state"] == "none",
+                 f"{so['name']} {so['state']}/{so['pl_credit_state']}, cần sale/none")
+        so3 = don[2]
+        kiem(so3["state"] in ("draft", "sent") and so3["pl_credit_state"] == "pending",
+             f"{so3['name']} làm vượt hạn mức nhưng {so3['state']}/{so3['pl_credit_state']}, cần giữ pending")
+        chua_hd = self.od("res.partner", "read", [kh["id"]], fields=["credit_to_invoice", "credit"])[0]
+        kiem(abs(chua_hd["credit_to_invoice"] - tong2) < 1,
+             f"credit_to_invoice {chua_hd['credit_to_invoice']:,.0f} khác tổng 2 đơn {tong2:,.0f}")
+        ly_do = so3["pl_credit_reason"] or ""
+        kiem("chưa xuất hóa đơn" in ly_do or "not yet invoiced" in ly_do, f"lý do không tách phần chưa xuất hóa đơn: {ly_do}")
+        so_tien = [f"{tong2:,.0f}".replace(",", c) for c in (",", ".")]
+        kiem(any(x in ly_do for x in so_tien), f"lý do không nêu {tong2:,.0f} đ của 2 đơn chưa xuất hóa đơn: {ly_do}")
+        print(f"  {kh['ref']} hạn mức {kh['credit_limit']:,.0f} đ, mỗi đơn {so_thung} thùng")
+        for so in don:
+            print(f"  {so['name']}: {so['amount_total']:,.0f} đ -> {so['state']}, {so['pl_credit_state']}")
+        print(f"  Lý do: {ly_do}")
+        return (f"{don[0]['name']}, {don[1]['name']} sale (chưa xuất hóa đơn {tong2:,.0f} đ); "
+                f"{so3['name']} pending")
+
     def chay(self, bang):
-        for so_buoc in range(8):
+        for so_buoc in range(9):
             bang.chay(so_buoc, getattr(self, f"buoc_{so_buoc}"))
 
 
@@ -438,7 +479,7 @@ def main():
         else:
             ql.xoa(args.db)
             print(f"\nĐã xóa {args.db}")
-    print("PASS: đủ 7 case giữ đơn công nợ và duyệt/từ chối")
+    print("PASS: đủ 8 case giữ đơn công nợ và duyệt/từ chối")
 
 
 if __name__ == "__main__":

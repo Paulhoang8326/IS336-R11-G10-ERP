@@ -97,13 +97,14 @@
             <form string="Delivery Plans">
                 <header>
                     <button name="action_compute_routes" type="object" string="Compute Routes" class="btn-primary"
-                            invisible="state != 'draft'"/>
+                            invisible="state != 'draft'" groups="pl_delivery_route.group_delivery_dispatcher,stock.group_stock_manager"/>
                     <button name="action_compute_routes" type="object" string="Compute Routes"
-                            invisible="state != 'routed'"
+                            invisible="state != 'routed'" groups="pl_delivery_route.group_delivery_dispatcher,stock.group_stock_manager"
                             confirm="Discard the current routes and compute them again?"/>
                     <button name="action_confirm" type="object" string="Confirm" class="btn-primary"
-                            invisible="state != 'routed'"/>
-                    <button name="action_draft" type="object" string="Reset to Draft" invisible="state != 'routed'"/>
+                            invisible="state != 'routed'" groups="pl_delivery_route.group_delivery_dispatcher,stock.group_stock_manager"/>
+                    <button name="action_draft" type="object" string="Reset to Draft" invisible="state != 'routed'"
+                            groups="pl_delivery_route.group_delivery_dispatcher,stock.group_stock_manager"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
