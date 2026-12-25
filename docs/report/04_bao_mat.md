@@ -106,18 +106,18 @@ Bảng trên là quyền theo loại dữ liệu. Hai lớp nữa thu hẹp quy�
 
 - `scripts/backup.sh <db>` sao lưu database và file đính kèm vào `backups/`. `scripts/restore.sh` khôi phục, hỏi lại trước khi ghi đè. Có bản `.ps1` cho Windows.
 - Đã sao lưu thật nhiều lần từ 06/11/2026 đến 18/12/2026, chạy tay hoặc do `rebuild_main_db.py` gọi.
+- Đã thử khôi phục ngày 25/12/2026: sao lưu `pl_moc` (`pl_moc_20261225_152726`, 9 MB) mất khoảng 1 giây, khôi phục sang database tạm khoảng 3 giây. Database tạm mở được trang đăng nhập; số báo giá, lô, tồn, bút toán, giá trị tồn và số file đính kèm khớp bản gốc. Dữ liệu thật của công ty lớn hơn nhiều nên thời gian sẽ dài hơn.
 - `scripts/deploy.sh` tự sao lưu trước khi cập nhật, giữ 14 bản. Phần này chưa chạy thật vì chưa có VPS.
 
 **Chưa có**
 
 - Lịch sao lưu tự động.
 - Bản sao ở máy khác. Hỏng máy là mất cả database lẫn backup.
-- Bản sao lưu của `pl_moc` hiện tại: bản mới nhất (`pl_moc_20261207_154126`) tạo ngay trước lần dựng lại ngày 07/12/2026, nên là của database cũ.
 
 **Đề xuất**
 
-1. Sao lưu `pl_moc` ngay trước khi gộp nhánh hoặc dựng lại.
+1. Sao lưu `pl_moc` trước mỗi lần gộp nhánh hoặc dựng lại.
 2. Sao lưu tự động mỗi đêm, chép một bản sang nơi khác, mã hóa.
 3. Thử khôi phục mỗi tháng và ghi lại thời gian.
 
-TODO: cần bổ sung - thời gian khôi phục đo được, và mức mất dữ liệu tối đa công ty chấp nhận.
+TODO: cần bổ sung - mức mất dữ liệu tối đa công ty chấp nhận.
