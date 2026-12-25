@@ -23,7 +23,7 @@ Giao diện Odoo để tiếng Anh, nên tên menu và nút ghi bằng tiếng A
 
 ### Dựng `pl_demo` ngày mốc 28/12/2026
 
-`pl_moc` chưa nâng cấp nên không nhân bản thẳng. Dựng một database nguồn mới từ seed có ngày mốc 28/12/2026, rồi mới tạo `pl_demo`:
+Dữ liệu `pl_moc` theo ngày mốc 29/10/2026 nên không nhân bản thẳng. Dựng một database nguồn mới từ seed có ngày mốc 28/12/2026, rồi mới tạo `pl_demo`:
 
 ~~~bash
 python3 scripts/gen_seed.py --ngay-moc 2026-12-28 --out seed_28
@@ -53,7 +53,7 @@ Mật khẩu các tài khoản nội bộ là `DEMO_PASSWORD` trong `.env` (ch�
 | Quản lý bán hàng | `ql_ban_hang` | 7 |
 | Điều phối | `dieu_phoi` | 9, 11 |
 
-`thu_kho`, `dieu_phoi`, `ke_toan` do `setup_roles.py` tạo; `pl_moc` chưa có thì `make_demo_db.py` tạo trên `pl_demo`.
+`thu_kho`, `dieu_phoi`, `ke_toan` do `setup_roles.py` tạo; database nguồn chưa có thì `make_demo_db.py` tạo trên `pl_demo`.
 
 ### Tab mở sẵn
 

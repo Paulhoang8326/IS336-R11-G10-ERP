@@ -1,6 +1,6 @@
 # Các quy trình nghiệp vụ trên hệ thống
 
-Mô tả hệ thống trên nhánh `fix/warehouse-flow` (chưa vào `main`). Chỗ khác với báo cáo và BPMN xem [00_doi_chieu.md](00_doi_chieu.md).
+Mô tả hệ thống trên `main` từ ngày 26/12/2026. Chỗ khác với báo cáo và BPMN xem [00_doi_chieu.md](00_doi_chieu.md).
 
 **Cách đọc**
 

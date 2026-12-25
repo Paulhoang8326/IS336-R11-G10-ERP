@@ -6,7 +6,7 @@ Dùng cho: rà lại chương 1, 3, 4 của báo cáo và các sơ đồ BPMN tr
 
 Các bảng "12 giả thuyết" và "Chỗ lệch khác" bên dưới ghi hiện trạng của `main` (`7ff3fb8`), giữ nguyên làm bằng chứng. Sau đó nhóm đã sửa hệ thống trên nhánh `fix/warehouse-flow`, ngày 25/12/2026. Bảng này là trạng thái mới, dùng để vẽ BPMN và viết báo cáo.
 
-**Nhánh chưa vào `main`, và `pl_moc` chưa được nâng cấp.** Ảnh và số liệu lấy từ `pl_demo`, dựng từ nhánh này, nên không cần chờ nâng cấp `pl_moc`.
+**Nhánh đã vào `main` và `pl_moc` đã nâng cấp theo, ngày 26/12/2026.** Dữ liệu nghiệp vụ trên `pl_moc` giữ nguyên. Ảnh và số liệu báo cáo vẫn lấy từ `pl_demo`, không lấy từ `pl_moc`.
 
 | Dòng cũ | Trước | Nay | Còn phải sửa ở báo cáo, BPMN |
 | --- | --- | --- | --- |
@@ -14,13 +14,13 @@ Các bảng "12 giả thuyết" và "Chỗ lệch khác" bên dưới ghi hiện
 | 2, 36 | Phiếu soạn xong rời kế hoạch và batch | Phiếu vẫn Ready, giữ chuyến và batch tới khi Validate | Không |
 | 30 | `/scan` không hiện ô gợi ý | Hiện ô gợi ý theo putaway trước bước quét ô. Quét ô khác thì báo khác gợi ý, vẫn nhận | 3.4.2.1 bước 3, 4: thêm "xem ô gợi ý, quét ô". BPMN nhập kho sửa theo |
 | 3 | Nhận lô mới không nhập được HSD | Bắt buộc nhập HSD; dưới 70% phải xác nhận; hết hạn thì từ chối; lô đã có không bị ghi đè | 3.4: mô tả bước nhập HSD và cảnh báo. Mức 70% nay hệ thống cảnh báo, người nhận quyết định |
-| 9 | Chưa có báo cáo tuổi nợ, nhật ký | Cài khi nâng cấp hoặc dựng mới: *Aged Partner Balance*, `auditlog` | Sửa tên "Aged Receivable" thành *Aged Partner Balance* |
+| 9 | Chưa có báo cáo tuổi nợ, nhật ký | Đã cài: *Aged Partner Balance*, `auditlog` | Sửa tên "Aged Receivable" thành *Aged Partner Balance* |
 | 25 | Hạn mức chưa cộng đơn chưa xuất hóa đơn | Đã cộng, đơn đang xét chỉ tính một lần | 3.2: nêu đủ công thức |
 | 31 | Ngày cảnh báo trùng ngày hết hạn | Cảnh báo khi lô còn 40% hạn dùng | 3.4.2.2 dòng 5: "còn 40% hạn dùng" |
 | 37, 41, 44 | Thiếu tài khoản kế toán, thủ kho, điều phối, quản lý kho | Có `ke_toan`, `thu_kho`, `dieu_phoi`, `quan_ly_kho`. Chỉ điều phối và quản lý kho lập kế hoạch giao | Dùng đúng tên vai trò ở các lane |
 | 40 | Ai trong kho cũng Apply được kiểm kê | Chỉ quản lý kho, chặn ở server | Đã khớp BPMN |
 
-Vẫn như cũ, phải sửa báo cáo và BPMN: các dòng 4 đến 8, 10 đến 23, 26 đến 30, 32 đến 35, 39, 42, 43, 45 đến 51. Trong đó dòng 30 (`/scan` không hiện ô gợi ý) và dòng 29 (phiếu nhập tự hoàn tất khi nhận đủ) là cố ý giữ.
+Vẫn như cũ, phải sửa báo cáo và BPMN: các dòng 4 đến 8, 10 đến 23, 26 đến 29, 32 đến 35, 39, 42, 43, 45 đến 51. Trong đó dòng 29 (phiếu nhập tự hoàn tất khi nhận đủ) là cố ý giữ.
 
 **Hạn chế còn lại**, nên nêu trong báo cáo:
 
@@ -32,7 +32,7 @@ Vẫn như cũ, phải sửa báo cáo và BPMN: các dòng 4 đến 8, 10 đế
 
 ### Kết quả kiểm tra sau khi sửa
 
-Chạy ngày 25/12/2026 trên bộ Docker tách riêng, dữ liệu khôi phục từ backup của `pl_moc`, đăng nhập đúng tài khoản từng vai trò. `pl_moc` không bị ghi.
+Chạy ngày 25/12/2026 trên bộ Docker tách riêng, dữ liệu khôi phục từ backup của `pl_moc`, đăng nhập đúng tài khoản từng vai trò. Ngày 26/12/2026, sau khi nâng cấp `pl_moc`, 11 script `check_*` chạy lại trên bản sao của nó đều PASS (chưa chạy lại `check_portal.py`, `check_demo.py`).
 
 | Ca | Kết quả |
 | --- | --- |
@@ -185,14 +185,16 @@ Các ý khác khớp: hóa đơn theo số đã giao, ghi thanh toán xong thì 
 
 ### Lưu ý về dữ liệu `pl_moc`
 
+Vẫn đúng sau khi nâng cấp, vì nâng cấp không đổi dữ liệu nghiệp vụ.
+
 - Ngày mốc của bộ dữ liệu là 29/10/2026. Tính tới 25/12/2026 có 7 lô đã hết hạn, là đúng 7 lô cận date và hết hạn của seed. Kịch bản "lô cận date" không còn xem được.
 - `pl_moc` chưa có đơn mua, phiếu kho, hóa đơn bán hay kế hoạch giao nào. Mọi báo cáo bán hàng, công nợ trên đó đang trống.
 - 81 báo giá đều thuộc `admin`. `nv_kinh_doanh` chỉ xem được đơn của mình nên không thấy báo giá nào trong số này.
-- Hai nhánh `feature/security-reports` và `feature/demo-flow` chưa vào `main` và chỉ có trên máy này, chưa đẩy lên GitHub.
+- Bốn tài khoản `ke_toan`, `thu_kho`, `dieu_phoi`, `quan_ly_kho` mới tạo ngày 26/12/2026, phải đặt mật khẩu trên Odoo rồi mới đăng nhập được.
 
 ## Cần nhóm quyết định
 
-Ngày 25/12/2026 nhóm đã chọn và làm xong trên nhánh `fix/warehouse-flow`: quyết định 1 (phương án B), 3 (phương án B, đủ cả ô gợi ý), 4 (phương án B) và 5 (phương án A, gộp vào nhánh này, chưa vào `main`). Bốn quyết định còn lại cũng đã chốt cùng ngày:
+Ngày 25/12/2026 nhóm đã chọn và làm xong trên nhánh `fix/warehouse-flow`: quyết định 1 (phương án B), 3 (phương án B, đủ cả ô gợi ý), 4 (phương án B) và 5 (phương án A, gộp vào nhánh này, nay đã vào `main`). Bốn quyết định còn lại cũng đã chốt cùng ngày:
 
 | Quyết định | Đã chốt | Việc phải làm ở báo cáo, BPMN |
 | --- | --- | --- |

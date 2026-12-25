@@ -2,7 +2,7 @@
 
 Dùng cho: 4.1, 4.2 hoặc một mục mới của chương 4. Báo cáo hiện chưa có mục này.
 
-Mỗi phần tách rõ **Đã có** và **Đề xuất** (chưa có). "Đã có" tính trên nhánh `fix/warehouse-flow`; nhánh chưa vào `main` và `pl_moc` chưa nâng cấp. Không ghi mật khẩu trong tài liệu.
+Mỗi phần tách rõ **Đã có** và **Đề xuất** (chưa có). "Đã có" tính trên `main` và `pl_moc` sau khi nâng cấp ngày 26/12/2026. Không ghi mật khẩu trong tài liệu.
 
 ## 1. Tài khoản và vai trò
 
@@ -21,7 +21,7 @@ Mỗi phần tách rõ **Đã có** và **Đề xuất** (chưa có). "Đã có"
 | `admin` | Quản trị | Mọi nhóm Administrator |
 | 3 tài khoản `...@portal-demo.test` | Khách hàng | Portal |
 
-`ke_toan`, `thu_kho`, `dieu_phoi`, `quan_ly_kho` chưa có trên `pl_moc`, sẽ được `scripts/setup_roles.py` tạo khi nâng cấp.
+`ke_toan`, `thu_kho`, `dieu_phoi`, `quan_ly_kho` do `scripts/setup_roles.py` tạo. Trên `pl_moc`, bốn tài khoản này phải được đặt mật khẩu rồi mới đăng nhập được.
 
 ## 2. Ma trận vai trò và quyền
 

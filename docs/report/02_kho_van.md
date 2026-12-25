@@ -38,7 +38,6 @@ Cách viết module và công thức: [fefo_pick.md](../fefo_pick.md).
 - Tổng hạn dùng lấy theo sản phẩm, vì lô chưa có ngày sản xuất.
 - Hạn dùng do người nhận gõ. Gõ sai thì FEFO sai; trang chỉ bắt được ngày đã qua, dưới 70% hoặc dài hơn hạn dùng của sản phẩm.
 - Cảnh báo lô dưới 70% hạn dùng chỉ có ở `/scan`. Nhận trên form của Odoo thì không có cảnh báo, người nhận phải tự kiểm.
-- `pl_moc` chưa nâng cấp nên ngày cảnh báo cận date trên đó vẫn trùng ngày hết hạn.
 
 ## 2. Mã vạch trong vận hành kho
 

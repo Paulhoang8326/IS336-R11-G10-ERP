@@ -6,7 +6,7 @@
 
 Dùng cho: 4.5.
 
-- `pl_demo` dựng từ nhánh `fix/warehouse-flow`, có 80 đơn giao 28/12, đủ tài khoản. Cách dựng: [demo_script.md](../demo_script.md#dựng-pl_demo-ngày-mốc-28122026).
+- `pl_demo` dựng từ nhánh `fix/warehouse-flow` (đã vào `main`), có 80 đơn giao 28/12, đủ tài khoản. Cách dựng: [demo_script.md](../demo_script.md#dựng-pl_demo-ngày-mốc-28122026).
 - Trước mỗi lần demo chạy `python3 scripts/reset_demo_db.py` để `pl_demo` về lại bản sạch.
 - Mỗi vai trò dùng đúng tài khoản của mình, không dùng `admin`. Mật khẩu là `DEMO_PASSWORD` trong `.env`, không đưa vào ảnh hay báo cáo.
 - Kho dùng `may_quet_kho`, mở `/scan`. Không có camera thì bấm *Gõ mã*.
