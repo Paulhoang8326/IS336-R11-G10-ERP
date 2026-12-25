@@ -97,7 +97,7 @@ Script bật Storage Locations, Multi-Step Routes, Lots & Serial Numbers, Expira
 | Inventory > Configuration > Putaway Rules | Thêm 22 quy tắc theo nhóm hàng cho sản phẩm thêm sau. 150 quy tắc theo sản phẩm vẫn được xét trước. Nhóm Dầu ăn vào ô `A-01-1`, nhóm khác vào dãy của nhà cung cấp nhiều mã nhất trong nhóm |
 | Inventory > Configuration > Products > Product Categories | Từng nhóm có Force Removal Strategy FEFO, Costing Method FIFO, Inventory Valuation Automated |
 
-Lần đầu chạy, Odoo xuất rồi nhập lại tồn hiện có để đổi định giá nên sinh mỗi sản phẩm một bút toán tồn đầu kỳ (bộ 150 mã: Nợ 1560 / Có 1510, tổng 1.833.616.300 đ, tổng giá trị tồn không đổi).
+Lần đầu chạy, Odoo xuất rồi nhập lại tồn hiện có để đổi định giá nên sinh mỗi sản phẩm một bút toán tồn đầu kỳ (bộ 150 mã: Nợ 1560 / Có 1510, tổng 1.833.616.300 đ, tổng giá trị tồn không đổi). Đó là số của bộ seed trước khi bù tồn cho 15 mã có quy tắc Min/Max; trên `pl_moc` dựng lại ngày 07/12/2026 tổng là 2.919.932.300 đ.
 
 ## Dựng lại database chính
 
@@ -108,7 +108,7 @@ Database chính `pl_moc` phải khớp đúng bộ seed đang có trong `seed/de
 
 Không chạy `seed_import.py` lên `pl_moc` cũ cho khớp: lô đã có thì script không nhập lại tồn, lô mới thì cộng thêm, nên tồn bị chồng.
 
-`scripts/rebuild_main_db.py` dựng database mới `pl_moc_new` từ đầu theo Bước 1–4 ở trên (cài thêm `sale_management`, `pl_fefo_pick`, `pl_delivery_route`, `stock_barcodes`, `pl_barcode_camera`, `pl_product_barcode`, `pl_scan_mobile`, `pl_purchase_replenish`; chạy `setup_barcode.py` để gán *Barcode option group* và cấu hình tùy chọn quét như [barcode.md](barcode.md#cấu-hình-trong-database), và `setup_purchase.py` để bật duyệt mọi đơn mua, tạo tài khoản Giám đốc và NV mua hàng như [p2p_check.md](p2p_check.md#duyệt-đơn-mua)), kiểm tra, rà soát `pl_moc` cũ, rồi mới đưa lên thay:
+`scripts/rebuild_main_db.py` dựng database mới `pl_moc_new` từ đầu theo Bước 1–4 ở trên (cài thêm `sale_management`, `pl_fefo_pick`, `pl_delivery_route`, `stock_barcodes`, `pl_barcode_camera`, `pl_product_barcode`, `pl_scan_mobile`, `pl_purchase_replenish`, `pl_credit_hold`; chạy `setup_barcode.py` để gán *Barcode option group* và cấu hình tùy chọn quét như [barcode.md](barcode.md#cấu-hình-trong-database), và `setup_purchase.py` để bật duyệt mọi đơn mua, tạo tài khoản Giám đốc và NV mua hàng như [p2p_check.md](p2p_check.md#duyệt-đơn-mua), `setup_sales.py` để tạo tài khoản Quản lý bán hàng và NV kinh doanh như [credit_hold.md](credit_hold.md#tạo-tài-khoản-bán-hàng)), kiểm tra, rà soát `pl_moc` cũ, rồi mới đưa lên thay:
 
 ~~~bash
 export ODOO_PASSWORD='<mật khẩu admin Odoo>'

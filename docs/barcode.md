@@ -120,8 +120,14 @@ Trang chỉ gom các bước lại cho điện thoại. Phía server vẫn gọi
 | --- | --- |
 | Màn hình đầu | 3 ô: **Nhận hàng**, **Soạn hàng xuất** (kèm số phiếu đang chờ), **Kiểm kê**. Quét mã in trên phiếu giấy (ví dụ `PL/OUT/00012`) là vào thẳng phiếu |
 | Nhận hàng | Quét ô kệ cất → sản phẩm → số lô (lô mới thì tạo) → nhập số lượng (có nút cộng 1 thùng). Nhận đủ thì phiếu tự hoàn tất. Thiếu thì bấm *Hoàn tất phiếu*, chọn tạo phiếu bổ sung cho phần còn thiếu hoặc bỏ |
-| Soạn hàng xuất | Trang nhắc ô, sản phẩm, lô FEFO đang giữ ("Cần: L251223"). Quét ô → sản phẩm → lô; lô khác báo *Sai lô*, không ghi gì. Lấy đủ mọi dòng thì phiếu tự hoàn tất |
+| Soạn hàng xuất | Trang nhắc ô, sản phẩm, lô FEFO đang giữ ("Cần: L251223"). Quét ô → sản phẩm → lô; lô khác báo *Sai lô*, không ghi gì. Lấy đủ mọi dòng thì phiếu tự hoàn tất (xem lưu ý dưới bảng) |
 | Kiểm kê | Quét ô → sản phẩm (hoặc thùng) → lô → nhập số đếm. Ô giữ nguyên để đếm tiếp. Trang chỉ ghi số đếm; quản lý kho áp chênh lệch trên Odoo (*Inventory > Physical Inventory*, *Apply*) |
+
+Lưu ý khi dùng:
+
+- **Soạn hàng xuất**: hoàn tất phiếu là *Validate* thật. Tồn kho giảm và đơn bán ghi đã giao ngay lúc soạn xong, trước khi xe đi. Phiếu Done không còn vào kế hoạch giao hàng, nên phải lập tuyến và *Confirm* kế hoạch trước rồi mới soạn. Khách nhận thiếu thì làm phiếu trả (*Return*).
+- **Nhận hàng**: trang không có bước nhập hạn dùng. Lô mới lấy hạn = ngày dự kiến của phiếu + *Expiration Time* của sản phẩm; hạn in trên bao bì khác thì sửa trên Odoo. Trang cũng không hiện ô kệ gợi ý và nhận bất kỳ ô nào được quét.
+- **Kiểm kê**: trang không có nút *Apply*, nhưng Odoo không chặn `may_quet_kho` áp chênh lệch ở màn hình *Physical Inventory*. Việc chỉ quản lý được áp là quy định, chưa phải ràng buộc của hệ thống.
 
 Camera không đọc được thì bấm *Gõ mã* ở góc dưới trái camera, thanh nhập mở ở đáy. Chạm *Thoát* để đăng xuất.
 

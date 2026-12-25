@@ -60,6 +60,7 @@ http://127.0.0.1:3000 (đổi bằng `PORTAL_HTTP_PORT` trong `.env` gốc). Ra 
 | `COOKIE_SECURE` | false | `true` khi chạy sau HTTPS |
 | `LOGIN_RATE_LIMIT`, `LOGIN_RATE_TTL_SECONDS` | 5, 60 | Số lần thử đăng nhập mỗi IP trong khoảng thời gian |
 | `TRUST_PROXY` | 0 | Số proxy tin cậy phía trước, để giới hạn đăng nhập theo đúng IP khách |
+| `SESSION_RECHECK_SECONDS` | 60 | Bao lâu backend hỏi lại Odoo xem tài khoản còn quyền portal không |
 | `ORDER_CUTOFF` | 17:00 | Giờ chốt đơn: đặt trước giờ này giao ngày mai, từ giờ này trở đi giao ngày kia |
 | `ORDER_TIMEZONE` | Asia/Ho_Chi_Minh | Múi giờ tính giờ chốt, ngày giao, ngày quá hạn |
 | `DELIVERY_HOUR` | 8 | Giờ ghi vào `commitment_date` của đơn |
