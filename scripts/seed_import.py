@@ -13,6 +13,7 @@ import argparse
 import csv
 import datetime as dt
 import getpass
+import math
 import os
 import re
 import sys
@@ -41,9 +42,10 @@ CAI_DAT_CHON = {"default_invoice_policy": "delivery", "default_purchase_method":
 HOA_DON_THEO = "delivery"
 HOA_DON_MUA_THEO = "receive"
 DO_CHINH_XAC_KG = 4
-# Cảnh báo cận date: sản phẩm có hạn dùng đặt Alert Time 30 ngày, nên lô có alert_date = hạn dùng - 30 ngày và
+# Cảnh báo cận date khi lô còn 40% hạn dùng: khách dễ nhất cần còn 30% lúc giao, nên còn khoảng 10% hạn dùng để bán
+# trước khi không khách nào nhận. Alert Time của sản phẩm = 40% Expiration Time, lô có alert_date = hạn dùng - Alert Time và
 # lọc ra được bằng bộ lọc "Expiration Alerts" của Lots/Serial Numbers và Physical Inventory (product_expiry).
-CANH_BAO_NGAY = 30
+CANH_BAO_PCT = 40
 
 
 def so(text, nguyen=False):
@@ -393,7 +395,7 @@ def nap_san_pham(od, tk, san_pham, ncc_ids, digits_kg, lead_time):
         }
         if han_dung:
             vals["expiration_time"] = han_dung * 30
-            vals["alert_time"] = CANH_BAO_NGAY
+            vals["alert_time"] = ngay_bao_truoc(han_dung * 30)
         muc_tieu[r["ma_sp"]] = vals
     chi_giu_truong_co(od, tk, "product.template", muc_tieu.values())
     tmpl = dong_bo(od, tk, "Sản phẩm", "product.template", muc_tieu,
@@ -570,6 +572,11 @@ def nap_ton_kho(od, tk, ton_kho, vi_tri_ids, sp):
         od("stock.quant", "create", moi, context={"inventory_mode": True})
     tk.them("Tồn đầu kỳ", len(moi), 0)
     sua_ngay_canh_bao(od, tk, [k[0] for k in muc_tieu])
+
+
+def ngay_bao_truoc(han_dung_ngay):
+    """Alert Time (số ngày trước hạn) của sản phẩm có tổng hạn dùng `han_dung_ngay`."""
+    return math.ceil(han_dung_ngay * CANH_BAO_PCT / 100)
 
 
 def ngay_canh_bao(han, so_ngay):
