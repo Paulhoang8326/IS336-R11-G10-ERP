@@ -55,6 +55,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 from chung import DB_CHINH, URL, QuanLyDb  # noqa: E402
 from seed_import import CANH_BAO_PCT, GIO_VN, Odoo, doc_csv, ngay_bao_truoc, ngay_canh_bao, so  # noqa: E402
 from setup_purchase import DUYET, TAI_KHOAN, nhom_mong_doi  # noqa: E402
+from portal_spike import JsonRpc  # noqa: E402
 from setup_roles import TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
 from setup_sales import TAI_KHOAN as TAI_KHOAN_BAN  # noqa: E402
 from setup_security import MK_TOI_THIEU, NHAT_KY  # noqa: E402
@@ -353,17 +354,10 @@ def cai_dat(od):
     company_id.*. many2one đổi sang tên, bỏ html/binary/x2many."""
     f = od("res.config.settings", "fields_get", attributes=["type", "related", "relation"])
     bo = {"html", "binary", "one2many", "many2many", "datetime"}
-    try:
-        v = od("res.config.settings", "default_get", list(f))
-    except xmlrpc.client.Fault:
-        # Cài module lên database cũ có thể để trống một trường của công ty (vd age_partner_config_id của
-        # account_financial_report): giá trị None không qua được XML-RPC. Đọc từng trường, bỏ trường đó.
-        v = {}
-        for ten in f:
-            try:
-                v.update(od("res.config.settings", "default_get", [ten]))
-            except xmlrpc.client.Fault:
-                continue
+    # JSON-RPC, không dùng XML-RPC: age_partner_config_id (account_financial_report) có thể là None khi đã lưu Settings
+    # mà chưa chọn mẫu tuổi nợ, và XML-RPC của Odoo không gửi được None.
+    v = JsonRpc(od.url, od.db).call("object", "execute_kw", od.db, od.uid, od.password, "res.config.settings",
+                                    "default_get", [list(f)])
     gia_tri = {}
     for ten, x in v.items():
         if f[ten]["type"] in bo:

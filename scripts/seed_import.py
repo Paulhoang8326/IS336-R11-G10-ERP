@@ -82,7 +82,7 @@ def doc_csv(path):
 
 class Odoo:
     def __init__(self, url, db, user, password):
-        self.db, self.password = db, password
+        self.url, self.db, self.password = url, db, password
         common = xmlrpc.client.ServerProxy(f"{url}/xmlrpc/2/common", allow_none=True)
         self.uid = common.authenticate(db, user, password, {})
         if not self.uid:
