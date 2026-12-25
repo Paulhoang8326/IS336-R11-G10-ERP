@@ -1,11 +1,11 @@
 # Các quy trình nghiệp vụ trên hệ thống
 
-Mô tả đúng những gì hệ thống làm hiện nay trên `main`. Chỗ khác với báo cáo và BPMN xem [00_doi_chieu.md](00_doi_chieu.md).
+Mô tả hệ thống trên nhánh `fix/warehouse-flow` (chưa vào `main`, `pl_moc` chưa nâng cấp). Chỗ khác với báo cáo và BPMN xem [00_doi_chieu.md](00_doi_chieu.md).
 
 **Cách đọc**
 
-- "Đã chạy 25/12": chạy trên bản nhân bản của `pl_moc`, gọi đúng hàm của nút qua XML-RPC hoặc API `/scan`, bằng tài khoản của từng vai trò có trên hệ thống. Chưa bấm tay trên giao diện.
-- Kế toán, quản lý kho và điều phối chưa có tài khoản riêng trên `pl_moc`. Các bước này đang làm bằng `admin`.
+- "Đã chạy 25/12": chạy trên bản nhân bản của `pl_moc`, gọi đúng hàm của nút qua XML-RPC hoặc API `/scan`, bằng tài khoản của từng vai trò. Riêng nhận hàng, soạn hàng và Validate phiếu giao đã bấm thử trên trình duyệt.
+- Mỗi vai trò có tài khoản riêng: [phan_quyen.md](../phan_quyen.md#vai-trò).
 - Giao diện `pl_moc` là tiếng Anh, nên tên menu và nút ghi bằng tiếng Anh.
 - Trang `/scan` là trang quét trên điện thoại do nhóm viết (`pl_scan_mobile`), giao diện tiếng Việt.
 
@@ -62,9 +62,10 @@ Nhánh giữ đơn đã chạy 25/12: đơn 54.653.292 đ của khách có hạn
 | Không đủ lô còn đủ hạn dùng | Đơn vẫn xác nhận, chỉ giữ phần đạt. Phần thiếu giao sau hoặc bỏ | [fefo_pick.md](../fefo_pick.md#kiểm-tra), 17/11/2026 |
 | Giao thiếu, hẹn giao bù | *Validate* phiếu với số thực giao, *Create Backorder* | [o2c_check.md](../o2c_check.md#kết-quả), 17/11/2026 |
 | Giao thiếu, bỏ phần thiếu | *Validate*, *No Backorder* | Như trên |
-| Khách trả hoặc nhận thiếu sau khi phiếu đã *Done* | *Return* trên phiếu xuất. Số đã giao giảm, hóa đơn tính theo số còn lại | Đã chạy 25/12: giao 24, trả 6, hóa đơn 18 |
+| Khách nhận thiếu lúc giao | Điều phối sửa *Quantity* trước khi *Validate* | Đã chạy 25/12: đặt 24, nhận 18, hóa đơn 18 |
+| Khách trả hàng sau khi phiếu đã *Done* | *Return* trên phiếu xuất. Số đã giao giảm, hóa đơn tính theo số còn lại | Đã chạy 25/12 trên bản cũ của luồng kho |
 
-Giới hạn: hạn mức chưa cộng đơn đã xác nhận nhưng chưa xuất hóa đơn. Hai đơn xác nhận liên tiếp có thể cùng qua dù tổng vượt hạn mức.
+Công nợ dự kiến = hóa đơn chưa thu + đơn đã xác nhận chưa xuất hóa đơn + đơn đang xét, mỗi phần tính một lần. Với 81 đơn của ngày mốc, 5 đơn bị giữ.
 
 ## 3. Mua hàng
 
@@ -93,23 +94,24 @@ Dùng cho: 3.4.
 
 | # | Ai | Màn hình, nút | Hệ thống xử lý | Chứng từ, trạng thái |
 | --- | --- | --- | --- | --- |
-| 1 | Kho | Kiểm hàng, hạn dùng trên bao bì. Quy định: chỉ nhận lô còn từ 70% hạn dùng | Hệ thống không kiểm mức này | |
+| 1 | Kho | Kiểm hàng, hạn dùng trên bao bì. Quy định: nhận lô còn từ 70% hạn dùng | | |
 | 2 | Kho | `/scan` > *Nhận hàng*, chọn phiếu hoặc quét mã phiếu | Hiện các dòng còn phải nhận | `PL/IN/...`, *Ready* |
 | 3 | Kho | Quét ô kệ | Kiểm mã là ô kệ. Quét mã khác thì báo "Mã không đúng bước đang quét" | |
 | 4 | Kho | Quét sản phẩm | Kiểm sản phẩm có trong phiếu | |
-| 5 | Kho | Quét hoặc gõ số lô | Lô mới thì tạo lô, hạn dùng = ngày dự kiến của phiếu + *Expiration Time* | Lô trong *Lots / Serial Numbers* |
-| 6 | Kho | Nhập số lượng, có nút cộng 1 thùng | Nhận đủ thì phiếu tự hoàn tất: cộng tồn, cập nhật PO, ghi bút toán | *Done* |
+| 5 | Kho | Quét hoặc gõ số lô | Lô đã có thì hiện hạn đang lưu, không ghi đè. Lô mới thì đòi nhập hạn | |
+| 6 | Kho | Nhập HSD in trên bao bì (lô mới) và số lượng | Dưới 70% thì cảnh báo, phải xác nhận mới ghi. Lô hết hạn thì từ chối. Nhận đủ thì phiếu tự hoàn tất: cộng tồn, cập nhật PO, ghi bút toán | *Done* |
 | 7 | Kho | Nếu thiếu: *Hoàn tất phiếu*, chọn tạo phiếu bổ sung hoặc bỏ | Tạo backorder nếu chọn | Phiếu *Done* và backorder |
 
-Đã chạy 25/12: lô `L261220`, 678 chai vào ô `A-03-2`, Odoo tự ghi hạn 17/12/2028.
+Đã chạy 25/12: lô `L261215`, HSD 04/12/2028, 678 chai vào ô `A-03-2`.
 
-Có thể nhận ngay trên form phiếu của Odoo. Khi đó thấy được ô gợi ý và sửa được *Expiration Date* của lô trước khi *Validate*.
+Có thể nhận ngay trên form phiếu của Odoo. Khi đó thấy được ô gợi ý, nhưng không có cảnh báo 70%.
 
 | Ngoại lệ | Xử lý | Đã kiểm |
 | --- | --- | --- |
 | Quét sai thứ tự | Trang báo lỗi, không ghi gì | Đã chạy 25/12 |
-| Hạn trên bao bì khác hạn tự tính | Mở lô ở *Inventory > Products > Lots / Serial Numbers*, sửa *Expiration Date* | Chỉ mô tả |
-| Lô dưới 70% hạn dùng | Người nhận từ chối, không nhập. Hệ thống không chặn và không cảnh báo | Đã chạy 25/12: lô còn 10% vẫn nhập được |
+| Lô đã có, bao bì ghi hạn khác | Trang không ghi đè. Quản lý kho kiểm và sửa *Expiration Date* ở *Inventory > Products > Lots / Serial Numbers* | Đã chạy 25/12: ghi đè bị từ chối |
+| Lô dưới 70% hạn dùng | Trang cảnh báo. Người nhận từ chối, hoặc bấm *Vẫn nhận lô này* và phiếu ghi lại tên | Đã chạy 25/12 |
+| Lô đã hết hạn | Trang không nhận | Đã chạy 25/12 |
 | Quét ô khác ô gợi ý | Hệ thống chấp nhận, hàng nằm ở ô đã quét | Đã chạy 25/12 |
 | Giao thiếu, hàng lỗi | Backorder, *Return* | [p2p_check.md](../p2p_check.md#kết-quả) |
 
@@ -117,7 +119,7 @@ Có thể nhận ngay trên form phiếu của Odoo. Khi đó thấy được ô
 
 Dùng cho: 3.5.
 
-Thứ tự hiện nay **phải** là lập tuyến trước, soạn sau. Phiếu soạn xong bằng `/scan` thành *Done* và không vào kế hoạch giao được nữa.
+Soạn hàng và giao hàng là hai việc tách riêng. Soạn xong chỉ đánh dấu phiếu; tồn kho và số đã giao đổi khi điều phối *Validate*.
 
 | # | Ai | Màn hình, nút | Hệ thống xử lý | Chứng từ, trạng thái |
 | --- | --- | --- | --- | --- |
@@ -125,20 +127,23 @@ Thứ tự hiện nay **phải** là lập tuyến trước, soạn sau. Phiếu
 | 2 | Điều phối | *Compute Routes* | Lấy mọi phiếu xuất *Ready* tới ngày đó và mọi xe của kho. Chia phiếu cho xe theo tải trọng, số điểm; sắp thứ tự điểm | *Routed*. Phiếu không xếp được nằm ở thẻ *Unassigned* kèm lý do |
 | 3 | Điều phối | Xem thẻ *Trips*, *Google Maps*. *Confirm* | Ghi chuyến, thứ tự điểm lên phiếu. Tạo một Batch Transfer cho mỗi chuyến | *Confirmed*, `BATCH/...` |
 | 4 | Điều phối | *Print* trên chuyến | In *Loading Sheet*, điểm giao cuối xếp lên xe trước | PDF |
-| 5 | Kho | `/scan` > *Soạn hàng xuất*. Quét ô, sản phẩm, lô theo lời nhắc | Sai lô thì từ chối. Lấy đủ thì phiếu tự hoàn tất: **trừ tồn, ghi đã giao ngay lúc này** | Phiếu xuất *Done* |
-| 6 | Tài xế | Giao theo thứ tự điểm, thu tiền nếu khách trả ngay | Ngoài hệ thống | |
-| 7 | Kho hoặc điều phối | Khách nhận thiếu: *Return* trên phiếu xuất | Nhập lại đúng lô, giảm số đã giao | `PL/IN/...` *Done* |
+| 5 | Kho | `/scan` > *Soạn hàng xuất*. Quét ô, sản phẩm, lô theo lời nhắc | Sai lô thì từ chối. Lấy đủ thì ghi *Picked*; thiếu thì *Kết thúc soạn* để ghi *Picked Short*. Chưa trừ tồn | Phiếu vẫn *Ready*, vẫn trong chuyến và batch |
+| 6 | Tài xế | Giao theo thứ tự điểm, thu tiền nếu khách trả ngay, báo số khách nhận | Ngoài hệ thống | Phiếu giao có ký nhận |
+| 7 | Điều phối | Mở phiếu, sửa *Quantity* bằng số khách thực nhận, *Validate*. Còn thiếu thì chọn *Create Backorder* hoặc *No Backorder* | Trừ tồn theo lô, tăng số đã giao, ghi bút toán | *Done*, và backorder nếu chọn |
 
-Đã chạy 25/12 với 3 phiếu: một chuyến `XE03`, 2.378,8 kg (95,2% tải), 11,4 km.
+Đã chạy 25/12 với 3 phiếu: một chuyến `XE03`, 2.378,8 kg (95,2% tải), 11,4 km. Soạn xong tồn vẫn 1.128; Validate xong còn 1.086.
 
-Nếu không dùng `/scan` mà *Validate* trên form phiếu sau khi xe về thì tồn và số đã giao khớp thực tế hơn, và khách nhận thiếu chỉ cần sửa số lượng trước khi *Validate*. Nhóm cần chọn một cách: [quyết định 1](00_doi_chieu.md#1-thời-điểm-validate-phiếu-xuất).
+Chỉ điều phối và quản lý kho *Validate* được phiếu giao khách. Thủ kho và máy quét bị từ chối, kể cả gọi qua API.
 
 | Ngoại lệ | Xử lý | Đã kiểm |
 | --- | --- | --- |
 | Phiếu nặng hơn xe lớn nhất | Vào *Unassigned*. Tách phiếu hoặc thuê xe ngoài | [delivery_route.md](../delivery_route.md#đã-kiểm-tra), 17/11/2026 |
 | Không đủ xe | Vào *Unassigned*, dời ngày hoặc tăng số điểm mỗi chuyến | Unit test của `pl_delivery_route` |
 | Lô không đủ hạn dùng của khách | *Validate* bị chặn, báo lô và % còn lại | [fefo_pick.md](../fefo_pick.md#kiểm-tra), 17/11/2026 |
-| Quét nhầm lô | Trang báo lỗi, không ghi gì | Đã chạy 25/12 |
+| Quét nhầm lô | Trang báo *Sai lô*, không ghi gì, nhắc quét lại số lô | Đã chạy 25/12 |
+| Soạn thiếu | Phiếu hiện *Soạn thiếu* trên `/scan` và *Picked Short* trên Odoo. Lấy tiếp, hoặc giao phần đang có | Đã chạy 25/12 |
+| Đơn tăng số lượng sau khi soạn | Phiếu chuyển lại thành *Picked Short* | Đã chạy 25/12 |
+| Khách không nhận một mặt hàng | Sửa *Quantity* của dòng đó về 0 rồi *Validate* | Đã chạy 25/12 |
 
 ## 6. Kiểm kê
 
@@ -152,7 +157,7 @@ Dùng cho: 3.6.
 
 Đã chạy 25/12: thiếu 2 chai, tồn 678 còn 676, Nợ 13811 / Có 1560 63.200 đ.
 
-Bước 3 chỉ dành cho quản lý kho là **quy định**. Odoo không chặn: tài khoản máy quét cũng Apply được.
+Bước 3 chỉ quản lý kho làm được. Người khác không thấy nút *Apply*, gọi qua API cũng bị từ chối; số đếm vẫn giữ.
 
 Ngoại lệ: hàng hỏng hoặc hết hạn thì dùng *Scrap* (*Inventory > Operations > Adjustments > Scrap*). Lô thấy trên kệ mà không có trong hệ thống: tạo dòng đếm mới với lô đó. Hai cách này chỉ mô tả, chưa chạy thử.
 
@@ -171,7 +176,7 @@ Dùng cho: 3.7.
 
 Đã chạy 25/12: ba hóa đơn 920.160 đ (trả ngay, đã thu), 690.120 đ (30 ngày) và 54.653.292 đ (15 ngày).
 
-Ngoại lệ: khách nợ quá hạn thì đơn mới bị giữ ở [mục 2](#2-bán-hàng). Trả thiếu và ghi giảm bằng *Credit Note* là chức năng chuẩn của Odoo, chưa chạy thử trong đồ án. Báo cáo tuổi nợ chưa có trên `pl_moc` ([quyết định 5](00_doi_chieu.md#5-gộp-nhánh-featuresecurity-reports)).
+Ngoại lệ: khách nợ quá hạn thì đơn mới bị giữ ở [mục 2](#2-bán-hàng). Trả thiếu và ghi giảm bằng *Credit Note* là chức năng chuẩn của Odoo, chưa chạy thử trong đồ án. Báo cáo tuổi nợ: *Aged Partner Balance* ([bao_cao.md](../bao_cao.md#công-nợ-phải-thu)).
 
 ## 8. Đặt hàng qua portal
 
@@ -190,5 +195,5 @@ Dùng cho: 3.2 (kênh nhận đơn thứ ba), 4.4. Báo cáo hiện chưa có m�
 
 - Portal chỉ tạo báo giá. Người xác nhận vẫn là NVKD trên Odoo.
 - Khách trên `pl_moc` chưa có *Salesperson*, nên đơn portal gán cho `admin`. `nv_kinh_doanh` chỉ thấy đơn của mình nên không thấy các đơn này. Phải gán *Salesperson* cho khách trước khi demo.
-- Nếu kho soạn bằng `/scan`, khách thấy "Đã giao" ngay lúc soạn xong và gần như không thấy "Đang giao".
-- Lần này chỉ đọc code portal, chưa chạy lại `scripts/check_portal.py`. API và màn hình: [portal/README.md](../../portal/README.md).
+- Khách thấy "Đang giao" từ khi kế hoạch giao được xác nhận, và "Đã giao" khi điều phối *Validate*.
+- `scripts/check_portal.py` chạy lại ngày 25/12/2026: pass. API và màn hình: [portal/README.md](../../portal/README.md).

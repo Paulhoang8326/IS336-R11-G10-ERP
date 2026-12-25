@@ -50,7 +50,7 @@ TODO: cần bổ sung - nguồn và bảng giá có ngày tra cứu (Odoo Online
 
 ## 3. Module đã cài
 
-Dùng cho: 2.2.3, 4.2. Đọc từ `pl_moc` ngày 25/12/2026: 82 module, gồm cả module phụ thuộc.
+Dùng cho: 2.2.3, 4.2. Đọc từ `pl_moc` ngày 25/12/2026: 82 module, gồm cả module phụ thuộc. `pl_moc` chưa nâng cấp theo nhánh `fix/warehouse-flow`.
 
 | Phân hệ | Module chính | Dùng để |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Dùng cho: 2.2.3, 4.2. Đọc từ `pl_moc` ngày 25/12/2026: 82 module, gồm c
 | Mã vạch (OCA) | `stock_barcodes`, `stock_move_line_qty_picked`, `web_widget_numeric_step` | Màn hình quét |
 | Khác | `portal`, `auth_totp`, `spreadsheet_dashboard` | Tài khoản khách, xác thực hai lớp, dashboard |
 
-Có mã nguồn trong `oca/` nhưng **chưa cài** trên `pl_moc`: `account_financial_report` (tuổi nợ), `partner_statement`, `auditlog`.
+Nhánh `fix/warehouse-flow` cài thêm khi nâng cấp hoặc dựng mới: `account_financial_report` (tuổi nợ), `auditlog` (nhật ký), `auth_password_policy` (độ dài mật khẩu). Có mã nguồn nhưng không cài: `partner_statement`.
 
 ## 4. Cấu hình
 
@@ -78,6 +78,9 @@ Dùng cho: 3.1.2, 4.2.
 | Duyệt đơn mua | Hai bước, ngưỡng 0 đ | `setup_purchase.py` |
 | Thứ tự quét | Ô → sản phẩm → lô | `setup_barcode.py` |
 | Min/Max | 15 mã, *Manual* | `seed_import.py` |
+| Cảnh báo cận date | 40% hạn dùng (trên nhánh, `pl_moc` chưa có) | `seed_import.py` |
+| Mật khẩu tối thiểu, nhật ký | 10 ký tự; 6 loại dữ liệu (trên nhánh, `pl_moc` chưa có) | `setup_security.py` |
+| Tài khoản kế toán, thủ kho, điều phối, quản lý kho | Trên nhánh, `pl_moc` chưa có | `setup_roles.py` |
 | Tài khoản bán hàng, mua hàng, máy quét, portal | Xem [04_bao_mat.md](04_bao_mat.md#1-tài-khoản-và-vai-trò) | `setup_sales.py`, `setup_purchase.py`, `setup_barcode.py`, `setup_portal.py` |
 
 Cấu hình đặt bằng script nên dựng lại được. `scripts/rebuild_main_db.py` dựng database mới từ đầu, kiểm tra, rồi mới thay bản cũ ([seed.md](../seed.md#dựng-lại-database-chính)).
@@ -109,7 +112,7 @@ Dùng cho: 4.4. Tám module Odoo, đều đã cài trên `pl_moc`, và một web
 | `pl_delivery_route` | Chia phiếu xuất cho xe, sắp thứ tự điểm, link bản đồ, phiếu xếp hàng | Community không có lập tuyến | [delivery_route.md](../delivery_route.md) |
 | `pl_fefo_pick` | Giữ lô còn đủ hạn dùng theo từng khách | FEFO chuẩn chỉ xét lô nào hết hạn trước | [fefo_pick.md](../fefo_pick.md) |
 | `pl_credit_hold` | Giữ đơn vượt hạn mức hoặc có nợ quá hạn, chờ quản lý duyệt | Odoo chuẩn chỉ cảnh báo | [credit_hold.md](../credit_hold.md) |
-| `pl_scan_mobile` | Trang quét `/scan` cho điện thoại | Giao diện quét của OCA nhiều bước trên màn hình nhỏ | [barcode.md](../barcode.md#trang-quét-trên-điện-thoại) |
+| `pl_scan_mobile` | Trang quét `/scan` cho điện thoại; tách soạn khỏi giao; nhập HSD khi nhận; chỉ quản lý kho duyệt kiểm kê | Giao diện quét của OCA nhiều bước trên màn hình nhỏ, và Validate ngay khi quét xong | [barcode.md](../barcode.md#trang-quét-trên-điện-thoại) |
 | `pl_barcode_camera` | Quét bằng camera trong app *Barcodes* | Module OCA nhận mã từ máy quét, chưa có nút camera | [barcode.md](../barcode.md#quét-bằng-camera) |
 | `pl_product_barcode` | Nút *Generate Barcode* | Tạo mã cho hàng chưa có mã | [barcode.md](../barcode.md) |
 | `pl_purchase_replenish` | Cho NV mua hàng dùng *Replenishment* | Odoo chỉ cho quản lý kho mở màn hình này | [p2p_check.md](../p2p_check.md#quy-tắc-tồn-minmax) |
@@ -125,6 +128,6 @@ Dùng cho: 4.1, 4.4.
 | --- | --- | --- |
 | CI trên GitHub Actions | **Đã chạy thật**, xanh trên `main`, lần gần nhất 08/12/2026 | Kiểm cú pháp, manifest, unit test; dựng Odoo và PostgreSQL thật, cài và cập nhật mọi module của nhóm |
 | Deploy tự động | **Chỉ có code** | Mọi lần chạy đều bị bỏ qua vì chưa có VPS |
-| Script kiểm tra nghiệp vụ | **Đã chạy tay**, kết quả và ngày ghi trong từng tài liệu | `check_o2c.py`, `check_p2p.py`, `check_fefo.py`, `check_route.py`, `check_barcode.py`, `check_scan_mobile.py`, `check_reorder.py`, `check_po_approval.py`, `check_credit_hold.py`, `check_portal.py` |
+| Script kiểm tra nghiệp vụ | **Đã chạy tay**, kết quả và ngày ghi trong từng tài liệu | `check_o2c.py`, `check_p2p.py`, `check_fefo.py`, `check_route.py`, `check_barcode.py`, `check_scan_mobile.py`, `check_reorder.py`, `check_po_approval.py`, `check_credit_hold.py`, `check_portal.py`, `check_roles.py`, `check_warehouse_flow.py`, `check_demo.py` |
 
-Các script `check_*` nhân bản `pl_moc`, chạy thử trên bản đó rồi xóa. CI chưa chạy các script này vì cần dữ liệu demo. Trong lần rà soát 25/12/2026 không chạy lại các script; thay vào đó chạy thử riêng như ghi ở [00_doi_chieu.md](00_doi_chieu.md#cách-kiểm).
+Các script `check_*` nhân bản `pl_moc`, chạy thử trên bản đó rồi xóa. CI chưa chạy các script này vì cần dữ liệu demo. Ngày 25/12/2026 chạy lại toàn bộ trên nhánh `fix/warehouse-flow`: đều PASS ([kết quả](00_doi_chieu.md#kết-quả-kiểm-tra-sau-khi-sửa)).
