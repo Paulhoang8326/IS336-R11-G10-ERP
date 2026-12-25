@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "seminar3"))
 from chung import URL, ket_noi  # noqa: E402
 
 VAI_TRO = ["giam_doc", "nv_mua_hang", "ql_ban_hang", "nv_kinh_doanh", "ke_toan", "thu_kho", "dieu_phoi",
-           "may_quet_kho", "portal_api"]
+           "quan_ly_kho", "may_quet_kho", "portal_api"]
 CHUC_NANG = [
     ("Đơn mua", "purchase.order"),
     ("Quy tắc tồn Min/Max", "stock.warehouse.orderpoint"),
