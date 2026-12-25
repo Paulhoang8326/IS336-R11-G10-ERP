@@ -75,7 +75,7 @@ Dùng cho: bảng đặc tả dữ liệu ở 3.2 đến 3.7.
 | Hóa đơn bán, NCC, ghi giảm | `account.move` | `INV/2026/00001`, `BILL/2026/12/0001`, `RBILL/...` | Draft, Posted, Cancelled; thanh toán: Not Paid, Partially Paid, Paid | Đối tác, ngày, ngày đến hạn, thuế, còn nợ |
 | Thanh toán | `account.payment` | `PCSH1/...`, `PBNK1/...` | | Số tiền, sổ, đối tác |
 
-Hiện `pl_moc` có 81 báo giá, 150 bút toán tồn đầu kỳ và chưa có chứng từ nào khác. Muốn chụp báo cáo có số thì chạy [kịch bản demo](06_demo_va_anh.md) trên bản nhân bản trước.
+`pl_moc` chỉ có 81 báo giá và 150 bút toán tồn đầu kỳ. Số liệu báo cáo lấy từ `pl_demo` (ngày mốc 28/12/2026), sau khi chạy [kịch bản demo](06_demo_va_anh.md).
 
 ## 3. Báo cáo xem được
 
@@ -104,13 +104,13 @@ Bản in: *Loading Sheet* của chuyến, *Delivery Slip*, *Picking Operations*,
 
 **Xem hàng cận date thế nào.** Bộ lọc *Expiration Alerts* ở danh sách lô, *Inventory > Products > Lots / Serial Numbers*. Lô vào danh sách khi còn 40% hạn dùng.
 
-Số lô theo % hạn dùng còn lại, database dựng theo ngày mốc 25/12/2026 (377 lô):
+Số lô theo % hạn dùng còn lại trên `pl_demo`, tính tại ngày 26/12/2026 (377 lô):
 
 | Đã hết hạn | 0–30% | 30–40% | 40–50% | 50–60% | 60–70% | Từ 70% |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2 | 5 | 36 | 87 | 51 | 46 | 150 |
+| 2 | 5 | 34 | 88 | 50 | 48 | 150 |
 
-Ba nhóm đầu là 43 lô đang cảnh báo, bằng 11% số lô và 5,8% giá trị tồn (168.419.700 đ). Trên `pl_moc` chưa nâng cấp, bộ lọc chỉ ra lô đã hết hạn.
+Ba nhóm đầu là 41 lô đang cảnh báo, bằng 11% số lô và 5,7% giá trị tồn (166.391.100 đ trên 2.919.932.300 đ). Trên `pl_moc` chưa nâng cấp, bộ lọc chỉ ra lô đã hết hạn.
 
 ## Chỉ số kho vận
 

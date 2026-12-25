@@ -13,13 +13,29 @@ Giao diện Odoo để tiếng Anh, nên tên menu và nút ghi bằng tiếng A
 | Khi nào | Lệnh | Ghi chú |
 | --- | --- | --- |
 | Mỗi terminal mới | `set -a; . ./.env; set +a` | Nạp `ODOO_PASSWORD` (admin) và `DEMO_PASSWORD` (mật khẩu chung của các tài khoản demo) |
-| Một lần, không quá 2 tuần trước buổi báo cáo | `python3 scripts/make_demo_db.py --force` | Tạo `pl_demo` và `pl_demo_clean` (khoảng 15 giây). Hạn dùng tính theo ngày chạy lệnh. Ghi lại **Bảng tra cứu kịch bản** script in ra |
+| Đã làm sẵn | [Dựng `pl_demo` ngày mốc 28/12/2026](#dựng-pl_demo-ngày-mốc-28122026) | `pl_demo` và `pl_demo_clean` đang có là bản này. Ảnh và số liệu báo cáo lấy từ đây, nên **không dựng lại** trước khi nộp. Chỉ cần `reset_demo_db.py` |
 | Ngay sau đó | `python3 scripts/check_demo.py` | Phải in `PASS: cả 13 bước demo đúng kết quả`. Script tự tạo và xóa `pl_demo_verify` |
 | Trước mỗi lần demo hoặc quay | `python3 scripts/reset_demo_db.py` | Xóa `pl_demo`, nhân bản lại từ `pl_demo_clean` (khoảng 5 giây). Đăng nhập lại sau khi reset |
 | Portal đọc `pl_demo` | Sửa `ODOO_DB=pl_demo` trong `portal/backend/.env`, rồi `docker compose up -d portal` | Container chỉ đọc `.env` khi tạo lại. Demo xong đổi về `pl_moc` và chạy lại lệnh |
 | Quét bằng iPhone (tùy chọn) | `docker compose --profile phone up -d caddy` | Xem [barcode.md](barcode.md#quét-bằng-iphone). Trên laptop dùng thẳng `http://localhost:8069/scan` và nút *Gõ mã* |
 
 `make_demo_db.py` không chạy lại khi `pl_demo` hoặc `pl_demo_clean` đã có, trừ khi thêm `--force`. Script không ghi gì vào `pl_moc`, không đụng `phanlam_seminar3`, `phanlam_seminar3_clean`.
+
+### Dựng `pl_demo` ngày mốc 28/12/2026
+
+`pl_moc` chưa nâng cấp nên không nhân bản thẳng. Dựng một database nguồn mới từ seed có ngày mốc 28/12/2026, rồi mới tạo `pl_demo`:
+
+~~~bash
+python3 scripts/gen_seed.py --ngay-moc 2026-12-28 --out seed_28
+python3 scripts/rebuild_main_db.py --skip-swap --yes --dir seed_28
+python3 scripts/setup_portal.py --db pl_moc_new
+python3 scripts/portal_spike.py --db pl_moc_new --no-clone --tap-hoa KH0005 --khach-san KH0250 --quan-an KH0038
+python3 scripts/make_demo_db.py --src pl_moc_new --dir seed_28 --ngay-giao 2026-12-28 --force
+~~~
+
+- `rebuild_main_db.py --skip-swap` chỉ đọc `pl_moc` để so, không ghi. Thư mục `seed_28` là file tạm, không đưa vào Git.
+- `setup_portal.py` ghi `ODOO_DB=pl_moc_new` vào `portal/backend/.env`: sửa lại sau khi chạy.
+- `--ngay-giao` phải sau ngày chạy. Từ 28/12 trở đi muốn dựng lại thì chọn ngày mốc khác.
 
 ### Tài khoản
 
@@ -54,15 +70,15 @@ Nếu chỉ có một trình duyệt thì đổi tài khoản bằng *Log out*: 
 
 ### Dữ liệu đã nạp sẵn
 
-Số chứng từ dưới đây đúng với `pl_demo` vừa reset và làm đúng thứ tự. Ngày tháng và số lô mới tính theo ngày chạy `make_demo_db.py` và ngày demo; giá trị trong ngoặc là bản dựng ngày 10/12/2026.
+Số chứng từ dưới đây đúng với `pl_demo` vừa reset và làm đúng thứ tự. Ngày tháng và số lô mới tính theo ngày chạy `make_demo_db.py` và ngày demo; giá trị trong bảng là bản `pl_demo` dùng cho báo cáo: ngày giao 28/12/2026, dựng ngày 26/12/2026.
 
 | Dữ liệu | Giá trị |
 | --- | --- |
-| Đơn trong ngày | 80 đơn bán của seed đã xác nhận, giao 08:00 ngày mai, phiếu xuất Ready (đơn `DB...-081` quá tải một xe, để nháp) |
-| Mã mua hàng (bước 1-4) | `[NCC01-0054] Nước Mắm Nhỉ Cá Cơm 25° Đạm Chai Pet 500ml (6)`, mã vạch `2990000000545`, Min 450, dự báo 360, cần đặt 720 (120 thùng). Cả 15 mã nhóm A đều đang dưới Min |
-| HSD in trên thùng nước mắm | Dòng *HSD in trên thùng khi nhận* của bảng tra cứu (30/10/2028) |
+| Đơn trong ngày | 80 đơn bán của seed đã xác nhận, giao 08:00 ngày 28/12/2026, phiếu xuất Ready (đơn `DB...-081` quá tải một xe, để nháp) |
+| Mã mua hàng (bước 1-4) | `[NCC01-0054] Nước Mắm Nhỉ Cá Cơm 25° Đạm Chai Pet 500ml (6)`, mã vạch `2990000000545`, Min 450, dự báo 360, cần đặt 720 (120 thùng). 13 trong 15 mã nhóm A đang dưới Min |
+| HSD in trên thùng nước mắm | Dòng *HSD in trên thùng khi nhận* của bảng tra cứu (15/11/2028) |
 | Khách vượt hạn mức (bước 7) | Minimart Hồng Phúc `KH0018`, hạn mức 49.000.000 đ, nợ cũ `INV/2026/00001` (quá hạn) + `INV/2026/00002`, tổng 43.156.800 đ. Báo giá `S00084`: 20 thùng gạo ST25, 11.628.360 đ |
-| Mã FEFO (bước 8) | `[NCC01-0064] Bột Nếp Meizan 400G (12)`, mã vạch `2990000000644`, cùng ô `A-06-2`, 3 lô: `L260417` còn 45,7% hạn dùng lúc giao (1 thùng), `L260709` 68,8% (1 thùng), `L261009` 94,4% (3 thùng) |
+| Mã FEFO (bước 8) | `[NCC01-0064] Bột Nếp Meizan 400G (12)`, mã vạch `2990000000644`, cùng ô `A-06-2`, 3 lô: `L260616` còn 45,7% hạn dùng lúc giao (1 thùng), `L260907` 68,8% (1 thùng), `L261208` 94,4% (3 thùng) |
 | Báo giá FEFO | `S00085` Tạp hóa Dượng Hai `KH0007` (mức 30%, trả ngay): 1 thùng bột nếp + 12 thùng Tea+. `S00086` Khách sạn Đại Lợi `KH0070` (mức 60%): 1 thùng bột nếp |
 | Mã thiếu hàng (bước 11) | `[NCC02-0064] Tea+ Trà Ô Long Chanh Yuzu Chai nhựa 450x24`: chỉ còn 9 thùng, tạp hóa đặt 12 |
 | Đơn NVKD gõ tay (bước 6) | Siêu thị mini Hoàng Long `KH0016` (15 ngày, mức 50%): 10 thùng `[NCC02-0002] Aquafina Chai nhựa 1500x12` (120 chai) |
@@ -83,7 +99,7 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
   - Dòng `NCC01-0054`: Forecast 360 dưới Min 450, To Order 720 `[1a]`.
   - Bấm Order xong: 1 RFQ nháp `P00001` của Wilmar, 720 chai; To Order của dòng quy tắc về 0 `[1b]`.
   - Confirm Order xong: `P00001` ở trạng thái **To Approve**, chưa có nút Receipt `[1c]`.
-- **Thuyết minh**: "Đơn trong ngày kéo tồn dự báo của 15 mã nhóm A xuống dưới Min. Màn hình Replenishment đề xuất đặt lên Max theo bội số thùng; NV mua chỉ bấm Order. NV mua không tự duyệt được: mọi PO đều chờ Giám đốc."
+- **Thuyết minh**: "Đơn trong ngày kéo tồn dự báo của 13 mã nhóm A xuống dưới Min. Màn hình Replenishment đề xuất đặt lên Max theo bội số thùng; NV mua chỉ bấm Order. NV mua không tự duyệt được: mọi PO đều chờ Giám đốc."
 
 #### Bước 2. Giám đốc duyệt PO (30 giây)
 
@@ -156,15 +172,15 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
 - **Menu**: Sales > Orders > Quotations > `S00085`, `S00086`; Inventory > Products > Lots / Serial Numbers, tìm `NCC01-0064`.
 - **Thao tác**: Confirm `S00085` (tạp hóa) và `S00086` (khách sạn). Mở Delivery của từng đơn, tab Operations, bấm biểu tượng chi tiết ở dòng bột nếp. Mở danh sách lô của bột nếp để thấy cột Remaining Shelf Life (%).
 - **Kết quả phải thấy**:
-  - Phiếu tạp hóa (mức 30%) giữ lô gần nhất `L260417` `[8a]`.
-  - Phiếu khách sạn (mức 60%) bỏ qua `L260417` (chỉ còn khoảng 45%), giữ `L260709`, không lấy lô xa nhất `L261009` `[8b]`.
+  - Phiếu tạp hóa (mức 30%) giữ lô gần nhất `L260616` `[8a]`.
+  - Phiếu khách sạn (mức 60%) bỏ qua `L260616` (chỉ còn khoảng 45%), giữ `L260907`, không lấy lô xa nhất `L261208` `[8b]`.
 - **Thuyết minh**: "Vẫn là FEFO, hết hạn trước xuất trước, nhưng chỉ xét lô còn đủ hạn dùng tối thiểu của nhóm khách tính đến ngày giao. Lô cận date vẫn đi cho tạp hóa, không bị hủy."
 
 #### Bước 9. Lập tuyến 4 xe, mở Google Maps (1 phút 15 giây)
 
 - **Vai**: Điều phối, `dieu_phoi` (cửa sổ C, đăng nhập lại).
 - **Menu**: Inventory > Delivery Planning > Delivery Plans > **New**.
-- **Thao tác**: Delivery Date = ngày giao portal báo ở bước 5 (đặt trước 17:00 là ngày mai, sau 17:00 là ngày kia); Warehouse = Kho Phan Lâm. **Compute Routes**. Tab Trips: bấm **Google Maps** ở từng xe. **Confirm**.
+- **Thao tác**: Delivery Date = 28/12/2026, hoặc ngày giao portal báo ở bước 5 nếu muộn hơn; Warehouse = Kho Phan Lâm. **Compute Routes**. Tab Trips: bấm **Google Maps** ở từng xe. **Confirm**.
 - **Kết quả phải thấy**:
   - 4 chuyến cho XE01, XE02 (1,5 tấn), XE03, XE04 (2,5 tấn), không xe nào vượt tải trọng `[9a]`.
   - 5 phiếu của kịch bản (portal, minimart, vượt hạn mức, tạp hóa, khách sạn) đều có trong chuyến `[9b]`.
@@ -175,12 +191,12 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
 #### Bước 10. Phiếu xếp hàng, ô nguồn, soạn hàng (1 phút 15 giây)
 
 - **Vai**: Thủ kho, `thu_kho` (cửa sổ C, đăng nhập lại) và `may_quet_kho` trên `/scan` (cửa sổ D).
-- **Menu**: Delivery Plans > kế hoạch vừa xác nhận > tab Trips > chuyến có Khách sạn Đại Lợi (bản dựng 10/12: XE04) > **Print**; Inventory > Operations > Jobs > Batch Transfers > batch của chuyến đó > tab **Detailed Operations**.
-- **Thao tác**: in Loading Sheet. Ở batch, chỉ cột From (ô kệ) và Lot. Trên `/scan`: **Soạn hàng xuất** > phiếu của Khách sạn Đại Lợi (`PL/OUT/00085`). Quét ô `A-06-2` → sản phẩm `2990000000644` → cố ý quét lô `L260417` → quét lô `L260709`.
+- **Menu**: Delivery Plans > kế hoạch vừa xác nhận > tab Trips > chuyến có Khách sạn Đại Lợi (XE04) > **Print**; Inventory > Operations > Jobs > Batch Transfers > batch của chuyến đó > tab **Detailed Operations**.
+- **Thao tác**: in Loading Sheet. Ở batch, chỉ cột From (ô kệ) và Lot. Trên `/scan`: **Soạn hàng xuất** > phiếu của Khách sạn Đại Lợi (`PL/OUT/00085`). Quét ô `A-06-2` → sản phẩm `2990000000644` → cố ý quét lô `L260616` → quét lô `L260907`.
 - **Kết quả phải thấy**:
   - Loading Sheet in ra PDF theo thứ tự xếp lên xe (điểm giao cuối xếp trước) `[10a]`.
   - Mọi dòng soạn hàng của các phiếu kịch bản lấy từ một ô kệ cụ thể, không phải `PL/Stock` chung `[10b]`.
-  - `/scan` nhắc ô `A-06-2`, rồi nhắc lô `L260709`; quét `L260417` báo **Sai lô**, không ghi gì; quét `L260709` thì phiếu báo **đã soạn, chờ giao**. Trên Odoo phiếu vẫn Ready, Picking Status = Picked, tồn chưa trừ `[10c]`.
+  - `/scan` nhắc ô `A-06-2`, rồi nhắc lô `L260907`; quét `L260616` báo **Sai lô**, không ghi gì; quét `L260907` thì phiếu báo **đã soạn, chờ giao**. Trên Odoo phiếu vẫn Ready, Picking Status = Picked, tồn chưa trừ `[10c]`.
 - **Thuyết minh**: "Loading Sheet cho thứ tự xếp xe và lô; ô nguồn nằm ở Batch Transfer và trên máy quét. Máy quét không cho lấy nhầm lô cận date cho khách sạn."
 
 #### Bước 11. Giao hàng, ngoại lệ thiếu hàng (1 phút)
@@ -212,7 +228,7 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
 - **Thao tác**: hóa đơn tạp hóa > **Pay** > Journal = **Cash** > **Create Payment**. Mở Payments, lọc Journal Cash, ngày hôm nay. Mở hóa đơn minimart xem Due Date, Amount Due.
 - **Kết quả phải thấy**:
   - Hóa đơn tạp hóa **Paid** `[13a]`.
-  - Đối chiếu cuối ngày: tổng thu sổ Cash trong ngày bằng đúng hóa đơn tạp hóa (2.881.008 đ ở bản dựng 10/12) `[13c]`.
+  - Đối chiếu cuối ngày: tổng thu sổ Cash trong ngày bằng đúng hóa đơn tạp hóa (2.881.008 đ) `[13c]`.
   - Hóa đơn minimart **Not Paid**, Amount Due = tổng hóa đơn, Due Date = ngày hóa đơn + 15 ngày (điều khoản *15 ngày* của khách) `[13b]`.
 - **Thuyết minh**: "Tài xế thu tiền mặt của khách trả ngay, cuối ngày kế toán ghi nhận vào sổ Cash và đối chiếu. Khách có điều khoản thì ghi công nợ, đến hạn theo điều khoản."
 
@@ -247,7 +263,7 @@ Muốn chắc dưới 15 phút: mở sẵn 5 cửa sổ như mục 1, bỏ thao 
 | Portal không mở được, hoặc báo lỗi đăng nhập | Kiểm `ODOO_DB=pl_demo` trong `portal/backend/.env` và đã `docker compose up -d portal`. Không kịp sửa thì bỏ bước 5, nói portal đã được kiểm bằng `check_portal.py`. Các bước sau vẫn chạy, bước 9 có 4 phiếu kịch bản thay vì 5 |
 | Bước 1 không thấy dòng `NCC01-0054` | Bỏ bộ lọc mặc định của Replenishment, tìm theo mã. Nếu To Order = 0 thì database chưa reset: reset |
 | Bước 7 đơn không bị giữ | Đang đăng nhập nhầm `ql_ban_hang` hoặc admin (Quản lý tự xác nhận được). Đăng nhập `nv_kinh_doanh` |
-| Bước 8 khách sạn lấy lô `L260417` | `pl_demo` dựng quá lâu trước buổi demo hoặc đơn bị sửa Delivery Date. Chạy lại `make_demo_db.py --force` |
+| Bước 8 khách sạn lấy lô `L260616` | `pl_demo` dựng quá lâu trước buổi demo hoặc đơn bị sửa Delivery Date. Chạy lại `make_demo_db.py --force` |
 | Bước 9 không đủ 4 xe hoặc thiếu phiếu | Delivery Date phải không sớm hơn ngày giao của đơn portal. Bấm Reset to Draft, sửa ngày, Compute Routes lại |
 | Bước 11 không hỏi backorder | Phiếu tạp hóa đã được giữ đủ (dữ liệu khác bảng): xem lại số Tea+ đã giữ, reset nếu cần |
 | Bước 12 báo "There is no invoiceable line" | Phiếu xuất chưa Validate: làm bước 11 trước |
@@ -274,15 +290,15 @@ Chạy `python3 scripts/check_demo.py`, cuối output có mục *Điều kiểm 
 | 6 | 6a | Sales Order ngay, không giữ, phiếu Ready, lô ≥ 50% | `nv_kinh_doanh` tạo và confirm: `state = sale`, `pl_credit_state = none`, phiếu `assigned`, lô ≥ 50% |
 | 7 | 7a | Cảnh báo; vẫn Quotation, Pending Credit Approval, chưa có phiếu; lý do vượt hạn mức + hóa đơn quá hạn; To-Do cho Quản lý | `partner_credit_warning` khác rỗng; sau `action_confirm` bằng `nv_kinh_doanh`: `state` draft/sent, `pl_credit_state = pending`, `picking_ids` rỗng; `pl_credit_reason` chứa "Exceeds credit limit" và `INV/2026/00001`; có activity `pl_credit_hold` của Quản lý bán hàng |
 | 7 | 7b | Approve Credit → Sales Order, phiếu Ready | `action_pl_credit_approve` bằng `ql_ban_hang`: `state = sale`, `pl_credit_state = approved`, phiếu `assigned` |
-| 8 | 8a | Tạp hóa giữ `L260417` | Lô trên dòng giữ bột nếp của phiếu tạp hóa đúng bằng lô gần nhất |
-| 8 | 8b | Khách sạn giữ `L260709`, bỏ `L260417`, không lấy `L261009` | Lô trên dòng giữ bột nếp của phiếu khách sạn đúng bằng lô thứ hai |
+| 8 | 8a | Tạp hóa giữ `L260616` | Lô trên dòng giữ bột nếp của phiếu tạp hóa đúng bằng lô gần nhất |
+| 8 | 8b | Khách sạn giữ `L260907`, bỏ `L260616`, không lấy `L261208` | Lô trên dòng giữ bột nếp của phiếu khách sạn đúng bằng lô thứ hai |
 | 9 | 9a | 4 chuyến, 4 xe, không quá tải | `action_compute_routes` bằng `dieu_phoi`: 4 `pl.delivery.trip`, 4 xe khác nhau, `weight ≤ capacity_kg` |
 | 9 | 9b | 5 phiếu kịch bản có trong chuyến | Mọi phiếu kịch bản nằm trong `picking_ids` của một `pl.delivery.stop` |
 | 9 | 9c | Link Maps mỗi xe, xuất phát từ kho | `maps_url` bắt đầu `https://www.google.com/maps/dir/?api=1&` và chứa tọa độ kho |
 | 9 | 9d | Confirmed, batch mỗi chuyến, phiếu có xe và số điểm | `action_confirm`: `state = confirmed`, mỗi chuyến có `batch_id`; phiếu có `pl_trip_id`, `pl_stop_sequence`, `batch_id` |
 | 10 | 10a | Loading Sheet in ra PDF | `thu_kho` đăng nhập web, tải `/report/pdf/pl_delivery_route.report_loading_sheet/<chuyến>`: nội dung PDF |
 | 10 | 10b | Dòng soạn hàng lấy từ ô kệ cụ thể | `location_id` của mọi dòng giữ hàng là ô lá dưới `PL/Stock`, không phải `PL/Stock` |
-| 10 | 10c | `/scan` nhắc ô `A-06-2`, lô `L260709`; nhầm `L260417` báo Sai lô; đúng lô thì đã soạn | API `/scan` bằng `may_quet_kho`: `buoc.can` lần lượt là ô và lô; quét lô gần nhất có "Sai lô"; quét đúng trả `xong`, `da_soan`, phiếu vẫn `assigned` |
+| 10 | 10c | `/scan` nhắc ô `A-06-2`, lô `L260907`; nhầm `L260616` báo Sai lô; đúng lô thì đã soạn | API `/scan` bằng `may_quet_kho`: `buoc.can` lần lượt là ô và lô; quét lô gần nhất có "Sai lô"; quét đúng trả `xong`, `da_soan`, phiếu vẫn `assigned` |
 | 11 | 11a | Khách sạn, minimart Done, không backorder; thủ kho bị chặn | `button_validate` bằng `thu_kho` báo lỗi quyền; bằng `dieu_phoi`: không hỏi backorder, `done`, không có phiếu con |
 | 11 | 11b | Tạp hóa hỏi backorder, giao 1 + 9/12 thùng, backorder còn 3 thùng Tea+ | Validate bằng `dieu_phoi` trả hộp thoại backorder, chọn Create Backorder: phiếu `done`, số giao bột nếp 12, Tea+ 216; đúng 1 backorder mở còn 72 Tea+ |
 | 12 | 12a | Hóa đơn tạp hóa theo số giao, Tea+ 9 thùng | Create Invoice (*Regular invoice*) bằng `ke_toan`, post: mỗi dòng số lượng = `qty_delivered`; dòng Tea+ = 216 |

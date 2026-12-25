@@ -27,6 +27,8 @@ Vẫn như cũ, phải sửa báo cáo và BPMN: các dòng 4 đến 8, 10 đế
 - Cảnh báo lô dưới 70% hạn dùng chỉ có ở `/scan`, không có khi nhận trên form Odoo.
 - Soạn thiếu thì phần chưa lấy được nhả ra cho đơn khác giữ. Nếu thiếu vì không thấy hàng trên kệ, kho phải kiểm kê lại ô đó; hệ thống không tự nhắc.
 - Chưa thử `/scan` bản mới bằng camera iPhone thật.
+- Bộ đọc mã có sẵn trong Odoo (ZXing 0.20) không đọc được Code 128 khi bên trái nhãn có vùng tối. Khi quét để nhãn trên nền sáng.
+- Ô gợi ý là ô dùng gần nhất của sản phẩm trong dãy, không xét ô còn chỗ hay không.
 
 ### Kết quả kiểm tra sau khi sửa
 
@@ -42,9 +44,10 @@ Chạy ngày 25/12/2026 trên bộ Docker tách riêng, dữ liệu khôi phục
 | Thủ kho Validate phiếu nhập, phiếu trả nhà cung cấp | Được |
 | Máy quét, thủ kho Apply kiểm kê | Bị từ chối ở cả 4 đường gọi, số đếm vẫn giữ. Quản lý kho được |
 | Đơn đang xét tính một lần trong hạn mức | Đạt với cả 81 đơn ngày mốc; 5 đơn bị giữ |
-| Lô đang cảnh báo, database dựng theo ngày mốc 25/12/2026 | 43 trên 377 lô (11%), 5,8% giá trị tồn |
+| Lô đang cảnh báo trên `pl_demo`, tại ngày 26/12/2026 | 41 trên 377 lô (11%), 5,7% giá trị tồn |
+| Ô gợi ý khi nhận hàng | Đạt. Đúng ô putaway trên phiếu; quét ô khác thì báo khác gợi ý ở cả bước sau, vẫn nhận được |
 
-Script: `scripts/check_warehouse_flow.py` và mọi `scripts/check_*.py` khác đều PASS. Ngoài ra đã bấm thử trên trình duyệt, với database thử: nhận hàng có cảnh báo hạn, soạn đủ, soạn thiếu, điều phối sửa số lượng rồi Validate, thủ kho bị từ chối. Chưa thử lại bằng camera iPhone thật.
+Script: `scripts/check_warehouse_flow.py` và mọi `scripts/check_*.py` khác đều PASS. Ngoài ra đã bấm thử trên trình duyệt, với database thử: nhận hàng có cảnh báo hạn, soạn đủ, soạn thiếu, điều phối sửa số lượng rồi Validate, thủ kho bị từ chối. Ngày 26/12/2026 bấm trọn kịch bản trên `pl_demo` khi chụp ảnh: [06](06_demo_va_anh.md#kịch-bản-đầu--cuối). Chưa thử lại bằng camera iPhone thật.
 
 Ba kỳ vọng của test cũ đã đổi, do luồng đổi: `check_scan_mobile.py` (soạn xong phiếu chưa Done, tồn chưa trừ; lô mới phải có HSD), `check_roles.py` (thủ kho không còn hoàn tất phiếu giao khách, việc này chuyển cho điều phối), `check_demo.py` (bước 3, 10, 11 theo hai điều trên).
 

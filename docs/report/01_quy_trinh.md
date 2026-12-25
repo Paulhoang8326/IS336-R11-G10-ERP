@@ -1,12 +1,13 @@
 # Các quy trình nghiệp vụ trên hệ thống
 
-Mô tả hệ thống trên nhánh `fix/warehouse-flow` (chưa vào `main`, `pl_moc` chưa nâng cấp). Chỗ khác với báo cáo và BPMN xem [00_doi_chieu.md](00_doi_chieu.md).
+Mô tả hệ thống trên nhánh `fix/warehouse-flow` (chưa vào `main`). Chỗ khác với báo cáo và BPMN xem [00_doi_chieu.md](00_doi_chieu.md).
 
 **Cách đọc**
 
 - "Đã chạy 25/12": chạy trên bản nhân bản của `pl_moc`, gọi đúng hàm của nút qua XML-RPC hoặc API `/scan`, bằng tài khoản của từng vai trò. Riêng nhận hàng, soạn hàng và Validate phiếu giao đã bấm thử trên trình duyệt.
+- "Lần chạy 26/12": bấm trọn kịch bản trên trình duyệt, với bản sao của `pl_demo` (ngày mốc 28/12/2026). **Số liệu đưa vào báo cáo lấy từ lần này**, khớp với ảnh.
 - Mỗi vai trò có tài khoản riêng: [phan_quyen.md](../phan_quyen.md#vai-trò).
-- Giao diện `pl_moc` là tiếng Anh, nên tên menu và nút ghi bằng tiếng Anh.
+- Giao diện Odoo để tiếng Anh, nên tên menu và nút ghi bằng tiếng Anh.
 - Trang `/scan` là trang quét trên điện thoại do nhóm viết (`pl_scan_mobile`), giao diện tiếng Việt.
 
 ## 1. Tổng quan tích hợp
@@ -21,15 +22,15 @@ Quy tắc Min/Max → RFQ → Purchase Order → Phiếu nhập PL/IN → Tồn 
 Báo giá (NVKD hoặc portal) → Sales Order → Phiếu xuất PL/OUT ─────┘ → Kế hoạch giao → Invoice → Payment
 ~~~
 
-Điểm nối giữa kho, mua, bán và kế toán, số liệu của lần chạy 25/12 ([kịch bản](06_demo_va_anh.md#kịch-bản-đầu--cuối)):
+Điểm nối giữa kho, mua, bán và kế toán, số liệu của lần chạy 26/12 ([kịch bản](06_demo_va_anh.md#kịch-bản-đầu--cuối)):
 
 | Sự kiện | Kho | Mua / Bán | Bút toán | Sổ |
 | --- | --- | --- | --- | --- |
 | Xác nhận đơn bán | Giữ lô theo FEFO, chưa trừ tồn | Đơn sang *Sales Order* | Không có | |
-| Validate phiếu nhập | Cộng tồn theo ô, lô | *Received* trên PO tăng | Nợ 1560 / Có 1510: 21.424.800 | STJ |
-| Confirm hóa đơn NCC | | *Billed* tăng | Nợ 1510: 21.424.800; Nợ 1331: 1.713.984 / Có 3311: 23.138.784 | BILL |
-| Validate phiếu xuất | Trừ tồn | *Delivered* trên đơn bán tăng | Nợ 1570 / Có 1560: 758.400 | STJ |
-| Confirm hóa đơn bán | | *Invoiced* tăng | Nợ 1311: 920.160 / Có 5110: 852.000, Có 33311: 68.160. Cùng lúc Nợ 6320 / Có 1570: 758.400 | INV |
+| Validate phiếu nhập | Cộng tồn theo ô, lô | *Received* trên PO tăng | Nợ 1560 / Có 1510: 22.752.000 | STJ |
+| Confirm hóa đơn NCC | | *Billed* tăng | Nợ 1510: 22.752.000; Nợ 1331: 1.820.160 / Có 3311: 24.572.160 | BILL |
+| Validate phiếu xuất | Trừ tồn | *Delivered* trên đơn bán tăng | Nợ 1570 / Có 1560: 2.286.000 | STJ |
+| Confirm hóa đơn bán | | *Invoiced* tăng | Nợ 1311: 2.881.008 / Có 5110: 2.667.600, Có 33311: 213.408. Cùng lúc Nợ 6320 / Có 1570: 2.286.000 | INV |
 | Khách trả tiền | | Hóa đơn *Paid* | Nợ 1131 / Có 1311 | CSH1 hoặc BNK1 |
 | Kiểm kê thiếu | Trừ tồn | | Nợ 13811 / Có 1560: 63.200 | STJ |
 
@@ -53,7 +54,7 @@ Dùng cho: 3.2.
 | 5 | Kho, điều phối, tài xế | Soạn và giao, xem [mục 5](#5-xuất-kho-và-giao-hàng) | Trừ tồn, ghi số đã giao | Phiếu xuất *Done* |
 | 6 | Kế toán | *Create Invoice* trên đơn bán, *Confirm* | Hóa đơn theo số đã giao, không theo số đặt | `INV/...`, *Posted*. Tiếp [mục 7](#7-hóa-đơn-và-thu-tiền) |
 
-Nhánh giữ đơn đã chạy 25/12: đơn 54.653.292 đ của khách có hạn mức 52.000.000 đ bị giữ. NV kinh doanh tự duyệt thì hệ thống từ chối. `ql_ban_hang` duyệt thì đơn được xác nhận và có phiếu xuất. Chi tiết quy tắc: [credit_hold.md](../credit_hold.md).
+Nhánh giữ đơn, lần chạy 26/12: đơn 11.628.360 đ của khách đang nợ 43.156.800 đ, hạn mức 49.000.000 đ, có một hóa đơn quá hạn, nên bị giữ. NV kinh doanh tự duyệt thì hệ thống từ chối. `ql_ban_hang` duyệt thì đơn được xác nhận và có phiếu xuất. Chi tiết quy tắc: [credit_hold.md](../credit_hold.md).
 
 | Ngoại lệ | Xử lý trên hệ thống | Đã kiểm |
 | --- | --- | --- |
@@ -62,7 +63,7 @@ Nhánh giữ đơn đã chạy 25/12: đơn 54.653.292 đ của khách có hạn
 | Không đủ lô còn đủ hạn dùng | Đơn vẫn xác nhận, chỉ giữ phần đạt. Phần thiếu giao sau hoặc bỏ | [fefo_pick.md](../fefo_pick.md#kiểm-tra), 17/11/2026 |
 | Giao thiếu, hẹn giao bù | *Validate* phiếu với số thực giao, *Create Backorder* | [o2c_check.md](../o2c_check.md#kết-quả), 17/11/2026 |
 | Giao thiếu, bỏ phần thiếu | *Validate*, *No Backorder* | Như trên |
-| Khách nhận thiếu lúc giao | Điều phối sửa *Quantity* trước khi *Validate* | Đã chạy 25/12: đặt 24, nhận 18, hóa đơn 18 |
+| Khách nhận thiếu lúc giao | Điều phối sửa *Quantity* trước khi *Validate* | Lần chạy 26/12: đặt 12, nhận 10, hóa đơn 10 |
 | Khách trả hàng sau khi phiếu đã *Done* | *Return* trên phiếu xuất. Số đã giao giảm, hóa đơn tính theo số còn lại | Đã chạy 25/12 trên bản cũ của luồng kho |
 
 Công nợ dự kiến = hóa đơn chưa thu + đơn đã xác nhận chưa xuất hóa đơn + đơn đang xét, mỗi phần tính một lần. Với 81 đơn của ngày mốc, 5 đơn bị giữ.
@@ -82,7 +83,7 @@ Dùng cho: 3.3.
 | 7 | Kế toán | *Create Bill* trên PO, nhập *Bill Date*, *Confirm* | Hóa đơn theo số thực nhận. Chưa nhận thì không lập được | `BILL/...`, *Posted* |
 | 8 | Kế toán | *Pay* trên hóa đơn, sổ *Bank* hoặc *Cash* | Ghi thanh toán, trừ công nợ NCC | Hóa đơn *Paid* |
 
-Bước 1 đến 7 đã chạy 25/12: tồn dự báo 402 dưới Min 450, Odoo gợi ý 678 chai, `P00001` trị giá 23.138.784 đ.
+Lần chạy 26/12: tồn dự báo 360 dưới Min 450, Odoo gợi ý 720 chai, `P00001` trị giá 24.572.160 đ.
 
 15 mã bán chạy có quy tắc Min/Max, đều đặt *Manual*. Odoo chỉ gợi ý, không tự tạo RFQ. Mã khác thì NV mua hàng tự lập RFQ. Công thức và số của từng mã: [p2p_check.md](../p2p_check.md#quy-tắc-tồn-minmax).
 
@@ -102,7 +103,7 @@ Dùng cho: 3.4.
 | 6 | Kho | Nhập HSD in trên bao bì (lô mới) và số lượng | Dưới 70% thì cảnh báo, phải xác nhận mới ghi. Lô hết hạn thì từ chối. Nhận đủ thì phiếu tự hoàn tất: cộng tồn, cập nhật PO, ghi bút toán | *Done* |
 | 7 | Kho | Nếu thiếu: *Hoàn tất phiếu*, chọn tạo phiếu bổ sung hoặc bỏ | Tạo backorder nếu chọn | Phiếu *Done* và backorder |
 
-Đã chạy 25/12: lô `L261215`, HSD 04/12/2028, 678 chai vào ô `A-03-2`.
+Lần chạy 26/12: lô `L261226`, HSD 15/11/2028, 720 chai vào ô `A-03-2`.
 
 Có thể nhận ngay trên form phiếu của Odoo. Khi đó cũng thấy ô gợi ý, nhưng **không có cảnh báo 70% hạn dùng**: cảnh báo này chỉ có ở `/scan`.
 
@@ -112,7 +113,7 @@ Có thể nhận ngay trên form phiếu của Odoo. Khi đó cũng thấy ô g�
 | Lô đã có, bao bì ghi hạn khác | Trang không ghi đè. Quản lý kho kiểm và sửa *Expiration Date* ở *Inventory > Products > Lots / Serial Numbers* | Đã chạy 25/12: ghi đè bị từ chối |
 | Lô dưới 70% hạn dùng | Trang cảnh báo. Người nhận từ chối, hoặc bấm *Vẫn nhận lô này* và phiếu ghi lại tên | Đã chạy 25/12 |
 | Lô đã hết hạn | Trang không nhận | Đã chạy 25/12 |
-| Quét ô khác ô gợi ý | Trang báo "Ô `A-01-2` khác ô gợi ý `A-01-1`" ở cả các bước sau. Vẫn nhận được, hàng nằm ở ô đã quét | Đã chạy 25/12 |
+| Quét ô khác ô gợi ý | Trang báo "Ô `A-01-2` khác ô gợi ý `A-01-1`" ở cả các bước sau. Vẫn nhận được, hàng nằm ở ô đã quét | `check_scan_mobile.py`, 25/12 |
 | Giao thiếu, hàng lỗi | Backorder, *Return* | [p2p_check.md](../p2p_check.md#kết-quả) |
 
 ## 5. Xuất kho và giao hàng
@@ -131,7 +132,7 @@ Soạn hàng và giao hàng là hai việc tách riêng. Soạn xong chỉ đán
 | 6 | Tài xế | Giao theo thứ tự điểm, thu tiền nếu khách trả ngay, báo số khách nhận | Ngoài hệ thống | Phiếu giao có ký nhận |
 | 7 | Điều phối | Mở phiếu, sửa *Quantity* bằng số khách thực nhận, *Validate*. Còn thiếu thì chọn *Create Backorder* hoặc *No Backorder* | Trừ tồn theo lô, tăng số đã giao, ghi bút toán | *Done*, và backorder nếu chọn |
 
-Đã chạy 25/12 với 3 phiếu: một chuyến `XE03`, 2.378,8 kg (95,2% tải), 11,4 km. Soạn xong tồn vẫn 1.128; Validate xong còn 1.086.
+Lần chạy 26/12: 4 xe, 84 điểm giao, 6.869,8 kg, 61,0 km, tải từng xe 81% đến 96%. Khách sạn đặt 12 gói bột nếp: soạn xong tồn vẫn 60, Validate với số nhận 10 thì tồn còn 50.
 
 Chỉ điều phối và quản lý kho *Validate* được phiếu giao khách. Thủ kho và máy quét bị từ chối, kể cả gọi qua API.
 
@@ -156,7 +157,7 @@ Dùng cho: 3.6.
 | 2 | Kho | `/scan` > *Kiểm kê*. Quét ô, sản phẩm, lô, nhập số đếm | Ghi *Counted Quantity*, chưa đổi tồn. Đếm lại thì số mới thay số cũ | *Difference* trên từng dòng |
 | 3 | Quản lý kho | Xem *Difference*, cho đếm lại nếu cần, *Apply* | Sửa tồn, ghi bút toán chênh lệch | Dòng *Moves History* "Product Quantity Updated" |
 
-Đã chạy 25/12: thiếu 2 chai, tồn 678 còn 676, Nợ 13811 / Có 1560 63.200 đ.
+Lần chạy 26/12: thiếu 2 chai, tồn 720 còn 718, Nợ 13811 / Có 1560 63.200 đ.
 
 Bước 3 chỉ quản lý kho làm được. Người khác không thấy nút *Apply*, gọi qua API cũng bị từ chối; số đếm vẫn giữ.
 
@@ -175,7 +176,7 @@ Dùng cho: 3.7.
 | 5 | Kế toán | *Pay*, chọn sổ *Cash* hoặc *Bank*, *Create Payment* | Trừ công nợ. Trả một phần thì còn *Partially Paid* | Payment, hóa đơn *Paid* |
 | 6 | Kế toán | *Invoicing > Customers > Invoices*, lọc *Overdue* | Liệt kê hóa đơn quá hạn | |
 
-Đã chạy 25/12: ba hóa đơn 920.160 đ (trả ngay, đã thu), 690.120 đ (30 ngày) và 54.653.292 đ (15 ngày).
+Lần chạy 26/12: bốn hóa đơn 2.881.008 đ (trả ngay, đã thu tiền mặt), 1.659.398 đ (15 ngày), 106.920 đ và 2.719.440 đ (30 ngày).
 
 Ngoại lệ: khách nợ quá hạn thì đơn mới bị giữ ở [mục 2](#2-bán-hàng). Trả thiếu và ghi giảm bằng *Credit Note* là chức năng chuẩn của Odoo, chưa chạy thử trong đồ án. Báo cáo tuổi nợ: *Aged Partner Balance* ([bao_cao.md](../bao_cao.md#công-nợ-phải-thu)).
 
