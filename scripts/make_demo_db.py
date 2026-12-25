@@ -41,6 +41,7 @@ from chung import DB_CHINH, URL, QuanLyDb, goi, ket_noi, kiem, utc  # noqa: E402
 from portal_spike import doc_env  # noqa: E402
 from seed_import import GIO_DAT_HANG, doc_csv  # noqa: E402
 from setup_purchase import GIAM_DOC, NV_MUA, nhom_mong_doi, res_id  # noqa: E402
+from setup_roles import DIEU_PHOI, KE_TOAN, THU_KHO, TAI_KHOAN as TAI_KHOAN_VAI_TRO  # noqa: E402
 from setup_sales import NV_KINH_DOANH, QL_BAN_HANG  # noqa: E402
 
 DB_DEMO = "pl_demo"
@@ -50,15 +51,8 @@ DB_CAM = {DB_CHINH, "phanlam_seminar3", "phanlam_seminar3_clean"}
 SEED = ROOT / "seed" / "demo"
 THAM_SO = "pl_demo.kich_ban"
 MAY_QUET = "may_quet_kho"
-THU_KHO, DIEU_PHOI, KE_TOAN = "thu_kho", "dieu_phoi", "ke_toan"
-# Tài khoản mới chỉ có trên pl_demo: login -> (tên, nhóm).
-TAI_KHOAN_MOI = {
-    THU_KHO: ("Thủ kho", ["base.group_user", "stock.group_stock_user"]),
-    DIEU_PHOI: ("Điều phối giao hàng", ["base.group_user", "stock.group_stock_user"]),
-    # Kế toán: lập hóa đơn từ đơn bán (cần thấy mọi đơn bán), lập hóa đơn NCC từ đơn mua, thanh toán, xem bút toán.
-    KE_TOAN: ("Kế toán", ["base.group_user", "account.group_account_manager", "account.group_account_user",
-                          "sales_team.group_sale_salesman_all_leads", "purchase.group_purchase_user"]),
-}
+# Kế toán, thủ kho, điều phối: đúng tên và nhóm quyền của setup_roles.py, tạo trên pl_demo nếu pl_moc chưa có.
+TAI_KHOAN_MOI = {login: (ten, nhom) for login, (ten, _, nhom, _) in TAI_KHOAN_VAI_TRO.items()}
 DANG_NHAP_DEMO = [GIAM_DOC, NV_MUA, NV_KINH_DOANH, QL_BAN_HANG, THU_KHO, DIEU_PHOI, KE_TOAN, MAY_QUET]
 
 # ---------------------------------------------------------------- dữ liệu kịch bản (mã trong seed/demo)

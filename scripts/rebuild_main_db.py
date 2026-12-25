@@ -348,7 +348,17 @@ def cai_dat(od):
     company_id.*. many2one đổi sang tên, bỏ html/binary/x2many."""
     f = od("res.config.settings", "fields_get", attributes=["type", "related", "relation"])
     bo = {"html", "binary", "one2many", "many2many", "datetime"}
-    v = od("res.config.settings", "default_get", list(f))
+    try:
+        v = od("res.config.settings", "default_get", list(f))
+    except xmlrpc.client.Fault:
+        # Cài module lên database cũ có thể để trống một trường của công ty (vd age_partner_config_id của
+        # account_financial_report): giá trị None không qua được XML-RPC. Đọc từng trường, bỏ trường đó.
+        v = {}
+        for ten in f:
+            try:
+                v.update(od("res.config.settings", "default_get", [ten]))
+            except xmlrpc.client.Fault:
+                continue
     gia_tri = {}
     for ten, x in v.items():
         if f[ten]["type"] in bo:

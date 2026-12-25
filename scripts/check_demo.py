@@ -347,8 +347,10 @@ class Demo:
         od, nv = self.od, self.u[NV_KINH_DOANH]
         kh, sp, thung = self.kh("portal"), self.sp("portal"), self.kb["thung"]["portal"]
         khach = check_portal.Khach(f"http://127.0.0.1:{check_portal.CONG}")
-        ma, me, _ = khach.goi("POST", "/auth/login", {"login": demo["PORTAL_DEMO_KHACH_SAN_LOGIN"],
-                                                      "password": demo["PORTAL_DEMO_KHACH_SAN_PASSWORD"]})
+        # Mật khẩu thật của khách demo không nằm trong Git: đặt mật khẩu ngẫu nhiên trên bản sao.
+        login, mk = demo["PORTAL_DEMO_KHACH_SAN_LOGIN"], secrets.token_urlsafe(16)
+        od("res.users", "write", od("res.users", "search", [("login", "=", login)]), {"password": mk})
+        ma, me, _ = khach.goi("POST", "/auth/login", {"login": login, "password": mk})
         self.ok("5a", ma == 200 and me["customer"]["ref"] == kh["ref"], f"{kh['ten']} đăng nhập portal", f"{ma} {me}")
         truoc = dt.datetime.now(dt.timezone.utc)
         ma, don, _ = khach.goi("POST", "/orders", {"lines": [{"productId": sp["id"], "quantity": thung * sp["n"]}]})
