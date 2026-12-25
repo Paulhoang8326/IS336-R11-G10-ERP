@@ -7,9 +7,11 @@ XML-RPC bằng chính tài khoản đó:
 
 - dieu_phoi: lập kế hoạch giao hàng, lập tuyến, xác nhận (tạo Batch Transfer); tạo và xóa kế hoạch nháp.
   Bị chặn: tạo hóa đơn, tạo đơn mua.
-- thu_kho: đọc kế hoạch, chuyến, điểm giao; hoàn tất một phiếu xuất đã xếp chuyến và cả lô phiếu của một chuyến
-  (phiếu thiếu hàng thì chọn Create Backorder như người dùng).
-  Bị chặn: tạo, sửa, lập tuyến kế hoạch; xóa chuyến; tạo hóa đơn; xem nhật ký.
+  Hoàn tất một phiếu giao khách đã xếp chuyến và cả lô phiếu của một chuyến (phiếu thiếu hàng thì chọn Create
+  Backorder như người dùng).
+- thu_kho: đọc kế hoạch, chuyến, điểm giao.
+  Bị chặn: Validate phiếu giao khách và cả lô phiếu; tạo, sửa, lập tuyến kế hoạch; xóa chuyến; tạo hóa đơn; xem nhật
+  ký. Quyền soạn hàng, nhận hàng, kiểm kê do check_warehouse_flow.py kiểm.
 - may_quet_kho (nếu có): đọc kế hoạch. Bị chặn: tạo kế hoạch.
 - ke_toan: lập hóa đơn từ đơn đã giao, ghi nhận thanh toán, mở báo cáo tuổi nợ (Aged Partner Balance).
   Bị chặn: hoàn tất phiếu kho, tạo kế hoạch giao hàng, duyệt đơn mua (đơn đứng ở To Approve), duyệt công nợ.
@@ -177,22 +179,27 @@ class Roles:
         stop = tk("pl.delivery.stop", "read", self.trips[0]["stop_ids"][:1], fields=["picking_ids"])[0]
         self.phieu_giao = stop["picking_ids"][0]
 
+        dp = self.u[setup_roles.DIEU_PHOI]
+        kq.chan(vai, "Validate phiếu giao khách", lambda: hoan_tat(tk, "stock.picking", "button_validate", [self.phieu_giao]))
+        kq.chan(vai, "Validate cả lô phiếu (Batch)", lambda: hoan_tat(tk, "stock.picking.batch", "action_done",
+                                                                     [self.trips[1]["batch_id"][0]]))
+
         def xong_phieu():
-            hoan_tat(tk, "stock.picking", "button_validate", [self.phieu_giao])
-            p = tk("stock.picking", "read", [self.phieu_giao], fields=["name", "state", "pl_trip_id"])[0]
+            hoan_tat(dp, "stock.picking", "button_validate", [self.phieu_giao])
+            p = dp("stock.picking", "read", [self.phieu_giao], fields=["name", "state", "pl_trip_id"])[0]
             kiem(p["state"] == "done", f"{p['name']} đang {p['state']}")
             return f"{p['name']} done, chuyến {p['pl_trip_id'][1]}"
 
-        kq.duoc(vai, "Hoàn tất phiếu xuất đã xếp chuyến", xong_phieu)
+        kq.duoc("dieu_phoi", "Hoàn tất phiếu giao khách đã xếp chuyến", xong_phieu)
 
         def xong_lo():
             batch = self.trips[1]["batch_id"][0]
-            hoan_tat(tk, "stock.picking.batch", "action_done", [batch])
-            b = tk("stock.picking.batch", "read", [batch], fields=["name", "state", "picking_ids"])[0]
+            hoan_tat(dp, "stock.picking.batch", "action_done", [batch])
+            b = dp("stock.picking.batch", "read", [batch], fields=["name", "state", "picking_ids"])[0]
             kiem(b["state"] == "done", f"{b['name']} đang {b['state']}")
             return f"{b['name']} done, {len(b['picking_ids'])} phiếu"
 
-        kq.duoc(vai, "Hoàn tất cả lô phiếu (Batch) của một chuyến", xong_lo)
+        kq.duoc("dieu_phoi", "Hoàn tất cả lô phiếu (Batch) của một chuyến", xong_lo)
         kq.chan(vai, "Tạo hóa đơn bán", lambda: tk("account.move", "create", {"move_type": "out_invoice"}))
         kq.chan(vai, "Xem nhật ký thay đổi", lambda: tk("auditlog.log", "search_read", [], fields=["id"], limit=1))
 
