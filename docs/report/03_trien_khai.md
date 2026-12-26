@@ -4,7 +4,9 @@
 
 Dùng cho: 4.1.
 
-**Đã chạy thật**: trên máy của thành viên, bằng Docker Compose.
+**Đã chạy thật** ở hai nơi, cùng một bộ Docker Compose: máy của thành viên (dùng để phát triển, demo, chụp ảnh) và một máy ảo Azure mở ra Internet.
+
+### Máy của thành viên
 
 | Thành phần | Phiên bản | Vai trò | Cổng trên máy |
 | --- | --- | --- | --- |
@@ -20,7 +22,24 @@ Dùng cho: 4.1.
 
 TODO: cần bổ sung - cấu hình máy dùng để demo, nếu khác máy trên.
 
-**Phương án dự kiến, chưa làm** (nhóm đã chốt không deploy trước khi nộp): chạy trên VPS với tên miền và HTTPS công khai. Đã có `docker-compose.prod.yml`, `caddy/Caddyfile.prod`, `scripts/deploy.sh` và hướng dẫn [deploy.md](../deploy.md), nhưng chưa chạy lần nào.
+### Máy ảo Azure
+
+Chạy từ ngày 26/12/2026.
+
+| Mục | Giá trị |
+| --- | --- |
+| Máy | Azure VM `Standard_B2als_v2`: 2 vCPU, RAM 4 GB, ổ Standard SSD 64 GB, vùng Malaysia West |
+| Hệ điều hành | Ubuntu Server 24.04 LTS |
+| Odoo và trang quét | https://erp.phanlam.id.vn, trang quét ở `/scan` |
+| Portal khách hàng | https://portal.phanlam.id.vn |
+| HTTPS | Caddy tự lấy chứng chỉ Let's Encrypt cho cả hai tên |
+| Cổng mở ra Internet | 22 (SSH, chỉ nhận key), 80, 443. Odoo, portal, PostgreSQL không mở trực tiếp |
+| Chi phí máy ảo | 0,0428 USD/giờ theo trang tạo máy ngày 26/12/2026, khoảng 31 USD/tháng nếu chạy liên tục, chưa gồm ổ đĩa và IP |
+
+- Dữ liệu trên server là bản sao `pl_moc` ngày 26/12/2026. Số liệu, ảnh và kịch bản trong báo cáo vẫn lấy từ `pl_demo` trên máy của nhóm, nên không khớp với số trên server.
+- Cả bốn thành phần chạy trên một máy, không có máy dự phòng: máy hỏng thì hệ thống ngừng.
+- Chưa thử tải với nhiều người dùng cùng lúc.
+- Cách dựng: [deploy.md](../deploy.md).
 
 ## 2. So sánh mô hình triển khai
 
@@ -42,9 +61,9 @@ TODO: cần bổ sung - nguồn và bảng giá có ngày tra cứu (Odoo Online
 
 1. Dùng Odoo Community, có 8 module tự viết và các module OCA, nên cần toàn quyền cài đặt.
 2. Không mất phí bản quyền, phù hợp đồ án.
-3. Cùng một bộ Docker Compose chạy được trên máy cá nhân, và theo thiết kế chạy được trên VPS.
+3. Cùng một bộ Docker Compose chạy được trên máy cá nhân, và trên máy ảo Azure.
 
-Đây là tự quản lý phần mềm. Đặt ở máy trong công ty thì là on-premise. Đặt trên VPS thì máy chủ đi thuê nhưng nhóm vẫn tự quản lý Odoo, không nên gọi là dùng dịch vụ Odoo Cloud.
+Đây là tự quản lý phần mềm. Đặt ở máy trong công ty thì là on-premise. Bản trên Azure là máy chủ đi thuê nhưng nhóm vẫn tự quản lý Odoo, không nên gọi là dùng dịch vụ Odoo Cloud.
 
 Đánh đổi: nhóm phải tự lo backup, cập nhật, bảo mật ([04_bao_mat.md](04_bao_mat.md)).
 
@@ -128,8 +147,8 @@ Dùng cho: 4.1, 4.4.
 
 | Phần | Trạng thái | Nội dung |
 | --- | --- | --- |
-| CI trên GitHub Actions | **Đã chạy thật**, xanh trên `main`, lần gần nhất 26/12/2026 | Kiểm cú pháp, manifest, unit test; dựng Odoo và PostgreSQL thật, cài và cập nhật mọi module của nhóm |
-| Deploy tự động | **Chỉ có code** | Mọi lần chạy đều bị bỏ qua vì chưa có VPS |
+| CI trên GitHub Actions | **Đã chạy thật**, xanh trên `main`, lần gần nhất 26/12/2026 | Kiểm cú pháp, manifest, unit test; lint, test, build portal; dựng Odoo và PostgreSQL thật, cài và cập nhật mọi module của nhóm |
+| Deploy tự động | **Đã chạy thật** ngày 26/12/2026, chạy tay từ GitHub Actions ([log](https://github.com/Paulhoang8326/IS336-R11-G10-ERP/actions/runs/51937065070)) | Merge vào `main` và CI xanh thì tự SSH vào server, sao lưu, cập nhật module, kiểm tra Odoo và portal. Odoo ngừng khoảng nửa phút mỗi lần |
 | Script kiểm tra nghiệp vụ | **Đã chạy tay**, kết quả và ngày ghi trong từng tài liệu | `check_o2c.py`, `check_p2p.py`, `check_fefo.py`, `check_route.py`, `check_barcode.py`, `check_scan_mobile.py`, `check_reorder.py`, `check_po_approval.py`, `check_credit_hold.py`, `check_portal.py`, `check_roles.py`, `check_warehouse_flow.py`, `check_demo.py` |
 
 Các script `check_*` nhân bản `pl_moc`, chạy thử trên bản đó rồi xóa. CI chưa chạy các script này vì cần dữ liệu demo. Ngày 25/12/2026 chạy lại toàn bộ trên nhánh `fix/warehouse-flow`: đều PASS ([kết quả](00_doi_chieu.md#kết-quả-kiểm-tra-sau-khi-sửa)). Nhánh này đã vào `main` ngày 26/12/2026.

@@ -54,11 +54,11 @@ Nhờ vậy có phân tách trách nhiệm: người soạn không tự ghi đã
 | Lưu mật khẩu | Odoo lưu dạng băm. Mật khẩu cho script nằm trong `.env`, không đưa lên Git | |
 | Độ dài tối thiểu | 10 ký tự, cả Odoo (`auth_password_policy`) và portal | |
 | Xác thực hai lớp | Module `auth_totp` đã cài, chưa tài khoản nào bật | Bắt buộc cho `admin`, `giam_doc`, kế toán. Mật khẩu ngắn đặt từ trước không bị kiểm lại, phải tự đổi |
-| Đăng ký tự do | Trang Odoo đang cho tự đăng ký và đặt lại mật khẩu | Tắt đăng ký tự do trước khi mở ra Internet |
+| Đăng ký tự do | Đã tắt trên server Azure ngày 26/12/2026. `pl_moc` trên máy nhóm còn bật. Đặt lại mật khẩu qua email còn bật ở cả hai nơi | Tắt trên mọi database mở ra Internet |
 | Chống thử mật khẩu | Portal: 5 lần mỗi phút cho mỗi IP | Thêm giới hạn cho trang đăng nhập Odoo |
-| Phiên đăng nhập portal | Cookie httpOnly, 12 giờ. Thu hồi quyền có hiệu lực trong khoảng 1 phút | Bật `COOKIE_SECURE` khi có HTTPS |
+| Phiên đăng nhập portal | Cookie httpOnly, 12 giờ. Thu hồi quyền có hiệu lực trong khoảng 1 phút | Trên server, `COOKIE_SECURE` đã bật: cookie chỉ gửi qua HTTPS |
 
-**Cần xử lý**: mật khẩu của 3 khách demo từng nằm trong `portal/backend/.env.example` và vẫn còn trong lịch sử Git của repo công khai. File đã thay bằng placeholder, nhưng phải đổi mật khẩu các tài khoản đó trên `pl_moc`.
+**Cần xử lý**: mật khẩu của 3 khách demo từng nằm trong `portal/backend/.env.example` và vẫn còn trong lịch sử Git của repo công khai. File đã thay bằng placeholder, và trên server Azure đã đổi cả tên đăng nhập lẫn mật khẩu của 3 khách này. Trên `pl_moc` ở máy nhóm vẫn phải đổi.
 
 ## 4. Mạng
 
@@ -68,7 +68,17 @@ Nhờ vậy có phân tách trách nhiệm: người soạn không tự ghi đã
 - Khi quét bằng điện thoại, Caddy mở HTTPS trong mạng Wi-Fi, chặn trang quản lý database và API XML-RPC, JSON-RPC.
 - Portal lọc mọi dữ liệu theo khách đang đăng nhập. Xem đơn của khách khác thì báo không tìm thấy.
 
-**Dự kiến** (có file cấu hình, chưa chạy): HTTPS công khai với chứng chỉ Let's Encrypt, tắt danh sách database trên server. Xem [deploy.md](../deploy.md).
+**Đã có trên server Azure** (từ 26/12/2026)
+
+- HTTPS công khai với chứng chỉ Let's Encrypt, HTTP tự chuyển sang HTTPS.
+- Tường lửa chỉ mở cổng 22, 80, 443. SSH chỉ nhận key, không nhận mật khẩu.
+- Từ Internet, trang quản lý database và API XML-RPC, JSON-RPC trả lỗi 403. Danh sách database đã tắt.
+- Mật khẩu PostgreSQL, mật khẩu chủ của Odoo và khóa JWT sinh mới trên server, không dùng chung với máy nhóm.
+- GitHub Actions dùng một SSH key riêng, tách khỏi key của thành viên.
+
+Cách cấu hình: [deploy.md](../deploy.md).
+
+**Chưa có**: cổng 22 đang mở cho mọi địa chỉ IP, vì máy chạy GitHub Actions không có IP cố định.
 
 ## 5. Lịch sử thao tác (audit trail)
 
@@ -92,7 +102,7 @@ Nhờ vậy có phân tách trách nhiệm: người soạn không tự ghi đã
 - `scripts/backup.sh <db>` sao lưu database và file đính kèm vào `backups/`. `scripts/restore.sh` khôi phục, hỏi lại trước khi ghi đè. Có bản `.ps1` cho Windows.
 - Đã sao lưu thật nhiều lần từ 06/11/2026 đến 18/12/2026, chạy tay hoặc do `rebuild_main_db.py` gọi.
 - Đã thử khôi phục ngày 25/12/2026: sao lưu `pl_moc` (`pl_moc_20261225_152726`, 9 MB) mất khoảng 1 giây, khôi phục sang database tạm khoảng 3 giây. Database tạm mở được trang đăng nhập; số báo giá, lô, tồn, bút toán, giá trị tồn và số file đính kèm khớp bản gốc. Dữ liệu thật của công ty lớn hơn nhiều nên thời gian sẽ dài hơn.
-- `scripts/deploy.sh` tự sao lưu trước khi cập nhật, giữ 14 bản. Phần này chưa chạy thật vì chưa có VPS.
+- `scripts/deploy.sh` tự sao lưu trước khi cập nhật, giữ 14 bản. Đã chạy thật trên server Azure từ 26/12/2026.
 
 **Chưa có**
 

@@ -28,7 +28,7 @@ Khi `db` healthy và `odoo` running, truy cập http://localhost:8069/. Để xe
 
 ~~~text
 IS336-R11-G10-ERP/
-├── .github/workflows/           # CI cho mọi PR, deploy lên VPS khi main xanh, xem docs/deploy.md
+├── .github/workflows/           # CI cho mọi PR, tự deploy lên server Azure khi main xanh, xem docs/deploy.md
 ├── docker-compose.yml           # thêm service caddy (profile phone) để quét bằng điện thoại
 ├── docker-compose.prod.yml      # bổ sung cho server production: Caddy HTTPS công khai
 ├── caddy/Caddyfile              # HTTPS trong mạng Wi-Fi cho điện thoại, xem docs/barcode.md

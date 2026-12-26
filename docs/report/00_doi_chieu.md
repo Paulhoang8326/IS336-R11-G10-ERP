@@ -79,7 +79,7 @@ Kết quả: 11 đúng, 1 sai (số 11), 0 chưa kiểm được. Trong 11 ý đ
 | 9 | `pl_moc` chưa cài `account_financial_report` và `auditlog` | **Đúng**. Mã nguồn của cả hai đã có trong `oca/` | `ir_module_module` trên `pl_moc`: cả hai `uninstalled`. Không có menu tuổi nợ; menu *Invoicing > Reporting* chỉ có *Invoice Analysis*, *Audit Trail*, *Analytic Report* | 3.7.2.2 dòng 10; 3.7.3.1; 3.7.3.2 dòng 2 (đều nhắc Aged Receivable); 4.6 |
 | 10 | Ngưỡng hạn dùng khi giao là 30/50/60% theo nhóm | **Đúng** | `pl_moc`: tạp hóa 180 khách và quán ăn 30 khách 30%; minimart 60 khách 50%; khách sạn 15 khách và căn tin KCN 15 khách 60% | 1.8 (đang ghi "hiện là 30%"). Mục 3.5.2.1 và BPMN xuất kho đã đúng |
 | 11 | Có 9 module `pl_*` và một portal riêng | **Sai**: có **8** module, portal riêng là đúng | `custom_addons/` có 8 thư mục `pl_*`; mọi nhánh trong repo cũng chỉ có 8 tên này. Cả 8 đã cài trên `pl_moc`: `pl_barcode_camera`, `pl_base`, `pl_credit_hold`, `pl_delivery_route`, `pl_fefo_pick`, `pl_product_barcode`, `pl_purchase_replenish`, `pl_scan_mobile`. Portal nằm ở `portal/` (NestJS + React), không phải module Odoo | 1.1 (đang ghi "tự viết thêm một module"); 1.7; 2.2.3; 4.2; 4.4 |
-| 12 | Deploy lên VPS chưa chạy thật | **Đúng**. CI thì đã chạy thật | `gh run list` ngày 25/12: các lần `CI` đều xanh (gần nhất 08/12/2026); mọi lần `Deploy` là `skipped`; repo có 0 deployment. `.github/workflows/deploy.yml:23` chỉ chạy khi `DEPLOY_ENABLED` là `true` | 4.1 (chỉ được ghi VPS là dự kiến) |
+| 12 | Deploy lên VPS chưa chạy thật | **Đúng**. CI thì đã chạy thật | `gh run list` ngày 25/12: các lần `CI` đều xanh (gần nhất 08/12/2026); mọi lần `Deploy` là `skipped`; repo có 0 deployment. `.github/workflows/deploy.yml:23` chỉ chạy khi `DEPLOY_ENABLED` là `true` | 4.1. **Cập nhật 26/12/2026: đã deploy thật** lên Azure, xem [03](03_trien_khai.md#1-hạ-tầng) |
 
 ### Ảnh hưởng khi đổi luồng xuất (giả thuyết 2)
 
@@ -176,7 +176,7 @@ Các ý khác khớp: hóa đơn theo số đã giao, ghi thanh toán xong thì 
 
 | # | Báo cáo đang ghi | Hệ thống thật và bằng chứng | Mức | Sửa ở |
 | --- | --- | --- | --- | --- |
-| 46 | 4.1 gợi ý "triển khai lên VPS (nếu đã làm)" | Chưa làm (giả thuyết 12) | Làm rõ | 4.1 |
+| 46 | 4.1 gợi ý "triển khai lên VPS (nếu đã làm)" | Đã làm ngày 26/12/2026, xem [03](03_trien_khai.md#1-hạ-tầng) | Làm rõ | 4.1 |
 | 47 | 4.2 gợi ý "nhiều bước nhập/xuất" | `pl_moc`: nhập 1 bước, xuất 1 bước. Có bật *Multi-Step Routes* nhưng không dùng | Làm rõ | 3.1.2, 4.2 |
 | 48 | 2.2.3 gợi ý "Barcode (nếu có)" | Dùng module OCA `stock_barcodes`. App *Barcode* của Odoo chỉ có ở Enterprise | Làm rõ | 2.2.3 |
 | 49 | 4.6 gợi ý "tỷ lệ giao đủ, độ chính xác tồn kho" | Odoo không có sẵn báo cáo cho hai chỉ số này, phải tự tính từ phiếu xuất và dòng kiểm kê | Làm rõ | 4.6, xem [05](05_du_lieu_bao_cao.md#chỉ-số-kho-vận) |
@@ -200,7 +200,7 @@ Ngày 25/12/2026 nhóm đã chọn và làm xong trên nhánh `fix/warehouse-flo
 | --- | --- | --- |
 | 2. Người duyệt đơn mua | **Giám đốc duyệt mọi PO** (phương án A). Hệ thống đã đúng: duyệt hai bước, ngưỡng 0 đ | Đổi lane "Quản lý mua hàng" thành "Giám đốc", bỏ gateway "Vượt mức phải duyệt?". Sửa 1.4, 3.1.3, 3.3 |
 | 6. Dữ liệu demo, chụp ảnh | **Ảnh, demo và số liệu báo cáo dùng chung `pl_demo`, ngày mốc 28/12/2026** (phương án B) | Mọi số trong báo cáo lấy từ `pl_demo`, xem [06](06_demo_va_anh.md) |
-| 7. VPS | **Không deploy, ghi là phương án dự kiến** (phương án A) | 4.1 ghi "dự kiến", không ghi là đã triển khai |
+| 7. VPS | Ngày 25/12 chốt không deploy. **Đổi ngày 26/12/2026: đã deploy lên Azure** (phương án B) | 4.1 ghi là đã triển khai, kèm địa chỉ web và ảnh lần deploy. Số liệu vẫn lấy từ `pl_demo` |
 | 8. BPMN nhập kho | **Sửa BPMN theo hệ thống**, không sửa hệ thống theo BPMN | Sửa theo các dòng 3, 4, 29, 30, 32 |
 
 Phần mô tả dưới đây giữ nguyên để nêu lý do.
