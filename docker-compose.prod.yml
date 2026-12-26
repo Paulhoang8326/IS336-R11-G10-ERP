@@ -2,14 +2,22 @@
 # Trên server đặt trong .env:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
 #   DOMAIN=erp.ten-mien-cua-nhom.vn
-# Odoo vẫn chỉ nghe ở 127.0.0.1:8069; Caddy mở 80/443 ra Internet và tự lấy chứng chỉ Let's Encrypt.
+#   PORTAL_DOMAIN=dathang.ten-mien-cua-nhom.vn
+# Odoo và portal vẫn chỉ nghe ở 127.0.0.1; Caddy mở 80/443 ra Internet và tự lấy chứng chỉ Let's Encrypt.
 
 services:
+  # Sau HTTPS của Caddy: cookie chỉ gửi qua HTTPS, lấy IP khách từ đúng một lớp proxy.
+  portal:
+    environment:
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "1"
+
   caddy:
     profiles: !reset []
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN:?Set PORTAL_DOMAIN}
     command: !override [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
     ports: !override
       - "80:80"
