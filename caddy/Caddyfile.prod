@@ -1,5 +1,5 @@
 # HTTPS công khai cho server production (docker-compose.prod.yml, docs/deploy.md).
-# DOMAIN lấy từ .env; bản ghi DNS của DOMAIN phải trỏ về IP server và cổng 80/443 phải mở
+# DOMAIN (Odoo) và PORTAL_DOMAIN (portal khách hàng) lấy từ .env; bản ghi DNS của cả hai phải trỏ về IP server và cổng 80/443 phải mở
 # để Caddy lấy chứng chỉ Let's Encrypt.
 
 {$DOMAIN} {
@@ -11,4 +11,9 @@
 	respond @blocked "Not available" 403
 
 	reverse_proxy odoo:8069
+}
+
+{$PORTAL_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy portal:3000
 }
