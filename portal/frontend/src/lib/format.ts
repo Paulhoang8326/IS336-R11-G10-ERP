@@ -52,10 +52,10 @@ export function splitCode(text: string): { code: string | null; name: string } {
   return m ? { code: m[1], name: m[2] } : { code: null, name: text };
 }
 
-/** "Xe XE03 · điểm 2/3 · 07/12/2026" */
+/** "Xe XE03 · điểm 2/3 · 07/12/2026", chỉ khi hàng đã lên xe: đơn đang soạn cũng có thể đã được xếp chuyến. */
 export function deliveryText(s: OrderStatus): string | null {
   const d = s.delivery;
-  if (!d) return null;
+  if (!d || s.code !== 'delivering') return null;
   return [`Xe ${d.vehicle}`, `điểm ${d.stop}/${d.stops}`, d.date ? fmtDay(d.date) : null].filter(Boolean).join(' · ');
 }
 

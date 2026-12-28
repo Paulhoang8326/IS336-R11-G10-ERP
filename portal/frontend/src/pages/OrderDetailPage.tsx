@@ -17,7 +17,7 @@ function where(o: OrderDetail): string {
       return `Đã xác nhận, giao dự kiến ${fmtDate(o.commitmentDate)}.`;
     case 'preparing':
       if (s.redeliveryDate) return `${s.note}, giao lại dự kiến ${fmtDate(s.redeliveryDate)}.`;
-      return `Kho đang soạn hàng, giao dự kiến ${fmtDate(o.commitmentDate)}.`;
+      return `Kho đang soạn hàng, giao dự kiến ${s.delivery?.date ? fmtDay(s.delivery.date) : fmtDate(o.commitmentDate)}.`;
     case 'delivering': {
       const d = s.delivery;
       return d
@@ -26,10 +26,11 @@ function where(o: OrderDetail): string {
     }
     case 'delivered': {
       const done = o.deliveries.map((d) => d.dateDone).filter(Boolean).sort().at(-1) ?? null;
-      return done ? `Đã giao xong lúc ${fmtDateTime(done)}.` : 'Đã giao xong.';
+      const giao = done ? `Đã giao xong lúc ${fmtDateTime(done)}.` : 'Đã giao xong.';
+      return s.note ? `${giao} ${s.note}.` : giao;
     }
     case 'partially_delivered':
-      return s.note ?? 'Có mặt hàng giao chưa đủ.';
+      return `${s.note ?? 'Có mặt hàng giao chưa đủ'}.`;
     case 'cancelled':
       return 'Đơn đã hủy.';
   }
@@ -227,6 +228,7 @@ function Detail({ o, justPlaced, justEdited }: { o: OrderDetail; justPlaced: boo
                   </td>
                   <td className={`num ${thieu ? 'warn' : l.delivered ? '' : 'zero'}`} data-label="Đã giao">
                     {fmtNumber(l.delivered)}
+                    {l.returned > 0 && <span className="sub">trả lại {fmtNumber(l.returned)}</span>}
                   </td>
                   <td className="num hide-sm">
                     <Money value={l.priceUnit} />
