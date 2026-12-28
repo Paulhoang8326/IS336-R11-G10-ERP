@@ -10,9 +10,21 @@ Ví dụ: minimart nhận hàng còn ít nhất 50% hạn dùng. Kho có Aquafin
 - Ngày mốc là ngày giao dự kiến của dòng hàng (`stock.move.date`, chính là *Scheduled Date* của phiếu), không phải hôm nay. Đơn bán có *Delivery Date* thì ngày giao dự kiến là ngày đó; không có thì Odoo lấy lúc xác nhận đơn cộng thời gian giao của sản phẩm.
 - Chỉ áp cho dòng hàng của đơn bán. Khách lấy theo dòng bán (`sale_line_id.order_id`), không có thì theo procurement group của đơn bán, nên bước Pick, Pack của kho xuất nhiều bước cũng được lọc. Phiếu nhập, nội bộ, trả nhà cung cấp, kiểm kê, hủy hàng không bị ảnh hưởng.
 - Sản phẩm không bật *Expiration Date* hoặc *Expiration Time* = 0 thì bỏ qua quy tắc. Lô không có hạn dùng thì coi như đạt, giống Odoo chuẩn.
-- Không đủ lô đạt thì chỉ giữ phần đạt, phiếu thiếu hàng như bình thường. Không báo lỗi lúc xác nhận đơn hay lúc *Check Availability*. Giao thiếu thì tạo backorder hoặc bỏ phần thiếu theo luồng chuẩn của Odoo.
+- Không đủ lô đạt thì chỉ giữ phần đạt, phiếu thiếu hàng như bình thường. Người bán được báo trước khi xác nhận ([mục dưới](#cảnh-báo-khi-bán-nhiều-hơn-hàng-giao-được)), không bị chặn. Không báo lỗi lúc *Check Availability*. Giao thiếu thì tạo backorder hoặc bỏ phần thiếu theo luồng chuẩn của Odoo.
 - Khi *Validate* phiếu của đơn bán, dòng nào có lô không đạt (chọn tay hoặc quét barcode) thì Odoo báo lỗi, liệt kê sản phẩm, lô, % còn lại vào ngày giao và % khách yêu cầu. App Barcodes (OCA `stock_barcodes`) validate qua cùng nút này nên cũng bị chặn. Chỉ xét hàng rời vị trí nội bộ, không xét hàng khách trả về.
 - Hiển thị: lô có cột *Remaining Shelf Life (%)* (tính theo hôm nay, không lưu) ở danh sách lô và tab *Dates* của lô; đơn bán và phiếu kho hiện mức tối thiểu của khách (chỉ xem, ẩn khi bằng 0).
+
+## Cảnh báo khi bán nhiều hơn hàng giao được
+
+Giao trước phần có, phần thiếu chờ hàng về là luồng bình thường, nên module chỉ báo và hỏi lại, không chặn:
+
+- **Trên báo giá** (trạng thái *Quotation*, *Quotation Sent*): dải vàng *Not enough stock to deliver this order in full* liệt kê từng mặt hàng thiếu: *Ordered* (đặt), *Can Deliver* (giao được), *Short* (thiếu). Đổi số lượng, khách hay *Delivery Date* thì bảng tính lại ngay, chưa cần lưu.
+- **Bấm *Confirm*** khi có hàng thiếu: hiện hộp *Not Enough Stock* với cùng bảng đó. *Confirm Anyway* thì xác nhận tiếp, *Back to Quotation* thì quay lại sửa. Đủ hàng thì xác nhận luôn như trước. Quản lý bấm *Approve Credit* cũng được hỏi như vậy trước khi duyệt ([credit_hold.md](credit_hold.md)).
+- **Sau khi xác nhận**: lịch sử đơn có ghi chú *Order confirmed without enough stock* kèm bảng, lấy từ số Odoo giữ được thật trên phiếu xuất. Đơn bị giữ chờ duyệt công nợ thì chưa ghi, duyệt xong mới ghi.
+
+*Can Deliver* tính như lúc Odoo giữ hàng: tồn trong kho trừ phần đơn khác đã giữ, chỉ tính lô còn đủ hạn dùng tối thiểu của khách tới ngày giao. Kho còn 7, khách cần 60% hạn dùng mà chỉ 4 đạt thì giao được 4. Các dòng cùng sản phẩm được cộng gộp, dòng bán theo tá hay đơn vị khác được đổi về đơn vị của sản phẩm.
+
+Phần hỏi lại chỉ nằm ở nút trên form: hai nút *Confirm* gọi `action_pl_confirm`, thiếu hàng thì mở hộp `pl.sale.shortage.confirm`. Hộp do server quyết định lúc bấm, nên gõ số xong bấm *Confirm* ngay vẫn được hỏi. `action_confirm` không đổi: portal, script hay import gọi thẳng thì đơn được xác nhận ngay, chỉ thêm ghi chú trong lịch sử. Bảng thiếu hàng (`sale.order.pl_shortage_html`) không lưu và chỉ có trên form, danh sách đơn không đọc tới.
 
 ## Công thức
 
@@ -45,7 +57,7 @@ Module làm cùng cách, không override `_action_assign`:
 | `stock.quant._get_gather_domain` | Có `pl_min_expiration_date` trong context thì thêm `expiration_date >= ngày đó hoặc trống` vào domain | Đúng chỗ product_expiry lọc lô hết hạn. Chỉ bớt quant, thứ tự FEFO và mọi logic giữ hàng khác (gói, đơn vị, quy cách đóng gói) giữ nguyên |
 | `stock.picking.button_validate` | Kiểm các dòng có lô trước khi gọi super, có lô không đạt thì `UserError` | Bắt lô chọn tay, quét barcode; app Barcodes cũng gọi hàm này |
 
-Thêm trường: `res.partner.pl_min_shelf_life_pct` (thêm vào `_commercial_fields`), `sale.order.pl_min_shelf_life_pct` và `stock.picking.pl_min_shelf_life_pct` (related, chỉ xem), `stock.lot.pl_remaining_shelf_life_pct` (tính, không lưu). Không có model mới nên không cần `ir.model.access`.
+Thêm trường: `res.partner.pl_min_shelf_life_pct` (thêm vào `_commercial_fields`), `sale.order.pl_min_shelf_life_pct` và `stock.picking.pl_min_shelf_life_pct` (related, chỉ xem), `stock.lot.pl_remaining_shelf_life_pct` (tính, không lưu). Cảnh báo thiếu hàng nằm trong `models/sale_shortage.py` (trường `sale.order.pl_shortage_html`, override `_action_confirm` để ghi lịch sử) và `models/sale_shortage_confirm.py` (hộp hỏi lại, transient model `pl.sale.shortage.confirm`, quyền cho nhóm Sales / User).
 
 ## Cài
 
@@ -100,8 +112,12 @@ Không đơn nào giữ lô cận date hay lô hết hạn. Phiếu minimart gi�
 
 Cùng ngày: `check_route.py` và `scripts/seminar3/check_flow.py` vẫn pass; `check_route.py` pass cả trên database mới chưa cài và đã cài `pl_fefo_pick`. Trên bản nhân bản của `phanlam_seminar3` (xuất 3 bước) đã cài module, bước Pick của khách 50% giữ lô 11 tháng, khách 0% giữ lô gần hạn nhất; phần này thử tay, chưa có trong script.
 
+**Cảnh báo thiếu hàng**, chạy ngày 29/12/2026 trên bản khôi phục của `pl_moc`: case 9 của `scripts/check_credit_hold.py` (đủ hàng, thiếu do hạn dùng, hai dòng cùng mã một dòng theo tá, hết sạch, gọi API, vừa thiếu vừa bị giữ công nợ) đạt, số *Can Deliver* đúng bằng số Odoo giữ khi xác nhận ở mọi ca. Đã bấm thử trên trình duyệt bằng `nv_kinh_doanh` và `ql_ban_hang`.
+
 ## Giới hạn
 
+- Cảnh báo là số tại lúc xem hoặc lúc bấm. Đơn khác xác nhận trước thì hàng còn ít đi; số cuối cùng là ghi chú trong lịch sử đơn. Hàng đang về (PO chưa nhận) không tính vào số giao được.
+- Sửa tăng số lượng trên đơn đã xác nhận thì không hỏi lại và không ghi thêm.
 - Tổng hạn dùng lấy theo *Expiration Time* của sản phẩm, vì lô chưa có ngày sản xuất. Lô có tổng hạn dùng khác của mã (nhà cung cấp đổi hạn dùng) thì % còn lại lệch. Khi có module `pl_stock_lot` (dự kiến, chưa viết) ghi ngày sản xuất thì nên tính theo hạn dùng - ngày sản xuất của chính lô.
 - Quy tắc tính theo ngày giao dự kiến của từng dòng. Đổi *Scheduled Date* sau khi đã giữ hàng thì hàng đã giữ không đổi theo; cần *Unreserve* rồi *Check Availability*.
 - Phiếu xuất của kho nhiều bước nhận hàng từ bước trước (Pick → Out) giữ đúng lô đã lấy ở bước trước; lô đó đã được lọc ở bước Pick.
