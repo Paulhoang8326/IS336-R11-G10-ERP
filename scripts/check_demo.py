@@ -415,10 +415,16 @@ class Demo:
     def buoc_8(self):
         nv = self.u[NV_KINH_DOANH]
         sp, lo = self.sp("fefo"), self.kb["lo_fefo"]
-        kq = {}
+        kq, thieu = {}, {}
         for vai in ("tap_hoa", "khach_san"):
             so_id = self.so_theo_ten(self.kb["bao_gia"][vai])
-            goi(nv, "sale.order", "action_confirm", [so_id])
+            # Bấm như trên giao diện: đơn thiếu hàng thì hiện hộp hỏi, bấm Confirm Anyway.
+            hoi = goi(nv, "sale.order", "action_pl_confirm", [so_id])
+            hoi = hoi if isinstance(hoi, dict) and hoi.get("res_model") == "pl.sale.shortage.confirm" else None
+            if hoi:
+                bang = nv(hoi["res_model"], "read", [hoi["res_id"]], fields=["shortage_html"])[0]["shortage_html"]
+                thieu[vai] = [o.strip() for o in re.findall(r"<td[^>]*>([^<]*)</td>", bang)]
+                goi(nv, hoi["res_model"], "action_confirm_anyway", [hoi["res_id"]])
             so = self.doc("sale.order", so_id, ["name", "state", "pl_credit_state"])[0]
             p = self.phieu_cua(so_id)
             self.ok("8", so["state"] == "sale" and p, f"NVKD Confirm {so['name']} ({self.kh(vai)['ten']})", f"{so}")
@@ -432,7 +438,13 @@ class Demo:
         self.ok("8a", th == {lo[0]}, f"tạp hóa (30%) được lô gần nhất {lo[0]}", f"{th}")
         self.ok("8b", ks == {lo[1]}, f"khách sạn (60%) bỏ qua lô cận date {lo[0]}, lấy lô {lo[1]} (không lấy {lo[2]})",
                 f"{ks}")
-        return f"tạp hóa {lo[0]}; khách sạn {lo[1]} (bỏ {lo[0]})"
+        n = self.sp("thieu")["n"]
+        dat, co = self.kb["thung"]["thieu"] * n, self.kb["thieu_co_thung"] * n
+        so = [int(re.sub(r"\D", "", o)) for o in thieu.get("tap_hoa", [])[1:]]
+        self.ok("8c", list(thieu) == ["tap_hoa"] and so == [dat, co, dat - co],
+                f"chỉ đơn tạp hóa bị hỏi thiếu hàng: Tea+ đặt {dat:g}, giao được {co:g}, thiếu {dat - co:g}",
+                f"{thieu}")
+        return f"tạp hóa {lo[0]}; khách sạn {lo[1]} (bỏ {lo[0]}); hỏi lại vì thiếu Tea+"
 
     def buoc_9(self):
         od, dp = self.od, self.u[DIEU_PHOI]

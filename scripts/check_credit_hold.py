@@ -3,7 +3,7 @@
 
 Nhân bản pl_moc thành pl_credit_hold_check, cài pl_credit_hold (nếu chưa cài), đảm bảo có hai tài khoản
 nv_kinh_doanh (group_sale_salesman, không phải manager) và ql_ban_hang (group_sale_manager) với mật khẩu
-tạm trên bản nhân bản rồi chạy lần lượt 8 case qua XML-RPC đúng vai trò:
+tạm trên bản nhân bản rồi chạy lần lượt 9 case qua XML-RPC đúng vai trò:
 
 1. NVKD xác nhận đơn của khách trong hạn mức, không nợ quá hạn -> sale, pl_credit_state = none.
 2. NVKD xác nhận đơn làm vượt hạn mức -> vẫn draft/sent, pl_credit_state = pending, có activity cho quản lý,
@@ -17,6 +17,10 @@ tạm trên bản nhân bản rồi chạy lần lượt 8 case qua XML-RPC đú
 8. NVKD xác nhận lần lượt 3 đơn của cùng một khách chưa có nợ, mỗi đơn khoảng 40% hạn mức: 2 đơn đầu sale (chưa
    xuất hóa đơn), đơn thứ 3 làm tổng vượt hạn mức nên bị giữ; lý do nêu riêng phần đơn đã xác nhận chưa xuất hóa
    đơn đúng bằng tổng 2 đơn đầu (công nợ dự kiến = credit + credit_to_invoice + đơn hiện tại).
+9. Đơn đặt nhiều hơn hàng giao được (pl_fefo_pick): đủ hàng thì không hỏi; thiếu do hạn dùng, thiếu một phần (hai dòng
+   cùng mã, một dòng theo tá), hết sạch thì báo giá nêu đúng số đặt, giao được, thiếu, khớp số Odoo giữ khi xác nhận.
+   Nút Confirm hỏi lại, chọn tiếp thì sale; action_confirm qua API vẫn sale ngay; lịch sử đơn ghi phần thiếu. Đơn bị
+   giữ công nợ thì chưa ghi; Quản lý bấm Approve Credit cũng được hỏi trước khi duyệt.
 
 Xong thì xóa bản nhân bản trừ khi dùng --keep. Sai điều nào thì in FAIL, mã thoát khác 0.
 
@@ -28,6 +32,7 @@ import argparse
 import datetime as dt
 import getpass
 import os
+import re
 import secrets
 import sys
 import xmlrpc.client
@@ -59,6 +64,7 @@ class Bang(check_o2c.Bang):
         "6. Quản lý tự xác nhận đơn vượt hạn mức",
         "7. Confirm nhiều đơn một lần (1 dính, 1 không)",
         "8. Nhiều đơn liên tiếp, tổng vượt hạn mức",
+        "9. Đơn đặt nhiều hơn hàng giao được",
     ]
 
 
@@ -234,7 +240,7 @@ class CreditHoldCheck:
             order="id desc",
         )
 
-    # ------------------------------------------------------------------ 7 cases
+    # ------------------------------------------------------------------ các case
 
     def buoc_1(self):
         kh = self.kh["sach"]
@@ -445,8 +451,149 @@ class CreditHoldCheck:
         return (f"{don[0]['name']}, {don[1]['name']} sale (chưa xuất hóa đơn {tong2:,.0f} đ); "
                 f"{so3['name']} pending")
 
+    # ------------------------------------------------------------------ case 9: thiếu hàng
+
+    def _giao_duoc(self, sp, pct):
+        """Tự tính từ stock.quant: tồn chưa bị giữ của các lô còn đủ `pct`% hạn dùng vào ngày giao."""
+        han_min = self.giao + dt.timedelta(days=-(-pct * sp["expiration_time"] // 100))
+        return sum(
+            q["quantity"] - q["reserved_quantity"]
+            for q in self.od.search_read(
+                "stock.quant",
+                [("product_id", "=", sp["id"]), ("location_id.usage", "=", "internal")],
+                ["quantity", "reserved_quantity", "expiration_date"],
+            )
+            if not q["expiration_date"] or check_o2c.dt_odoo(q["expiration_date"]) >= han_min
+        )
+
+    def _khach_moi(self, pct):
+        """Khách yêu cầu `pct`% hạn dùng, chưa có nợ; đặt hạn mức rất cao trên bản nhân bản để chỉ còn xét thiếu hàng."""
+        da_dung = {k["ref"] for k in self.kh.values()}
+        for r in doc_csv(SEED / "khach_hang.csv"):
+            if int(r["han_dung_toi_thieu_pct"] or 0) != pct or r["ma_kh"] in da_dung:
+                continue
+            kh = self.od.search_read(
+                "res.partner",
+                [("ref", "=", r["ma_kh"]), ("parent_id", "=", False)],
+                ["ref", "pl_min_shelf_life_pct", "credit"],
+            )
+            if kh and kh[0]["pl_min_shelf_life_pct"] == pct and not kh[0]["credit"]:
+                self.od("res.partner", "write", [kh[0]["id"]], {"credit_limit": 1e12})
+                return kh[0]
+        raise AssertionError(f"không có khách {pct}% hạn dùng, chưa có nợ")
+
+    def _don_thieu(self, partner_id, sp, *dong):
+        """Báo giá của NVKD, mỗi dòng là (số lượng, đơn vị hoặc None)."""
+        return self.nv("sale.order", "create", {
+            "partner_id": partner_id,
+            "warehouse_id": self.kho_id,
+            "commitment_date": utc(self.ngay_moc, GIO_DAT_HANG),
+            "order_line": [
+                (0, 0, {"product_id": sp["id"], "product_uom_qty": sl, **({"product_uom": dv} if dv else {})})
+                for sl, dv in dong
+            ],
+        })
+
+    @staticmethod
+    def _doc_bang_thieu(html):
+        """Các dòng (đặt, giao được, thiếu) trong bảng thiếu hàng."""
+        return [
+            tuple(int(re.sub(r"\D", "", o)) for o in re.findall(r"<td[^>]*>([^<]*)</td>", dong)[1:])
+            for dong in re.findall(r"<tr>(.*?)</tr>", html or "", re.S) if "<td" in dong
+        ]
+
+    def _canh_bao(self, user_od, so_id):
+        return self._doc_bang_thieu(user_od("sale.order", "read", [so_id], fields=["pl_shortage_html"])[0]["pl_shortage_html"])
+
+    def _ghi_thieu(self, so_id):
+        """Các bảng thiếu hàng trong lịch sử đơn."""
+        return [b for b in (self._doc_bang_thieu(m["body"]) for m in self._chatter(so_id)) if b]
+
+    def _hop_hoi(self, res, so_id, trang_thai):
+        kiem(isinstance(res, dict) and res.get("res_model") == "pl.sale.shortage.confirm", f"không hỏi lại: {res}")
+        so = self._doc_don(so_id)
+        kiem((so["state"], so["pl_credit_state"]) == ("draft", trang_thai) and not so["picking_ids"],
+             f"{so['name']} đã đổi khi mới mở hộp hỏi: {so['state']}, {so['pl_credit_state']}")
+        return res["res_id"], res["context"]
+
+    def _kiem_don_thieu(self, so_id, mong, credit="none"):
+        """Đơn đã xác nhận: Odoo giữ đúng số đã báo, lịch sử đơn có đúng một bảng đúng số."""
+        so = self._doc_don(so_id)
+        kiem((so["state"], so["pl_credit_state"]) == ("sale", credit),
+             f"{so['name']} đang {so['state']}/{so['pl_credit_state']}, cần sale/{credit}")
+        moves = self.od.search_read("stock.move", [("picking_id", "in", so["picking_ids"])], ["product_uom_qty", "quantity"])
+        dat, giu = sum(m["product_uom_qty"] for m in moves), sum(m["quantity"] for m in moves)
+        kiem((dat, giu) == mong[:2], f"{so['name']}: Odoo giữ {giu:g}/{dat:g}, cảnh báo nói {mong[1]}/{mong[0]}")
+        kiem(self._ghi_thieu(so_id) == [[mong]], f"{so['name']}: lịch sử đơn ghi {self._ghi_thieu(so_id)}, cần một bảng {mong}")
+        return so["name"]
+
+    def buoc_9(self):
+        od, nv = self.od, self.nv
+        kh30, kh60 = self._khach_moi(30), self._khach_moi(60)
+        ta = res_id(od, "uom.product_uom_dozen")
+        for sp in od.search_read("product.product", [("default_code", "=like", "NCC%"), ("use_expiration_date", "=", True)],
+                                 ["default_code", "expiration_time"], order="default_code"):
+            a, b = int(self._giao_duoc(sp, 30)), int(self._giao_duoc(sp, 60))
+            if b >= 1 and a >= b + 5 and a > 24:
+                break
+        else:
+            raise AssertionError("không có mã nào vừa có lô đạt 60% vừa có lô chỉ đạt 30%")
+        print(f"  {sp['default_code']}: khách 30% giao được {a}, khách 60% giao được {b}")
+
+        def huy(so_id):
+            od("sale.order", "action_cancel", [so_id], context={"disable_cancel_warning": True})
+
+        # Đủ hàng: không cảnh báo, nút Confirm xác nhận luôn, lịch sử không ghi thiếu.
+        so_id = self._don_thieu(kh60["id"], sp, (b, None))
+        kiem(not self._canh_bao(nv, so_id), "đủ hàng mà vẫn cảnh báo")
+        goi(nv, "sale.order", "action_pl_confirm", [so_id])
+        kiem(self._doc_don(so_id)["state"] == "sale" and not self._ghi_thieu(so_id), "đơn đủ hàng không xác nhận thẳng")
+        huy(so_id)
+
+        # Thiếu do hạn dùng: tồn đủ cho khách 30% nhưng khách 60% chỉ giao được b. Bấm nút, bị hỏi, xác nhận tiếp.
+        mong = (b + 5, b, 5)
+        so_id = self._don_thieu(kh60["id"], sp, (b + 5, None))
+        kiem(self._canh_bao(nv, so_id) == [mong], f"thiếu do hạn dùng: cảnh báo {self._canh_bao(nv, so_id)}, cần {mong}")
+        w, ctx = self._hop_hoi(nv("sale.order", "action_pl_confirm", [so_id]), so_id, "none")
+        goi(nv, "pl.sale.shortage.confirm", "action_confirm_anyway", [w], context=ctx)
+        ten = [self._kiem_don_thieu(so_id, mong)]
+        print(f"  {ten[-1]} thiếu do hạn dùng (đặt, giao được, thiếu) = {mong}: hỏi lại rồi sale")
+        huy(so_id)
+
+        # Thiếu một phần: hai dòng cùng mã, từng dòng thì đủ, cộng lại thì thiếu. Gọi API thì sale ngay.
+        mong = (a + 5, a, 5)
+        so_id = self._don_thieu(kh30["id"], sp, (1, ta), (a + 5 - 12, None))
+        kiem(self._canh_bao(nv, so_id) == [mong], f"hai dòng cùng mã: cảnh báo {self._canh_bao(nv, so_id)}, cần {mong}")
+        goi(nv, "sale.order", "action_confirm", [so_id])
+        ten.append(self._kiem_don_thieu(so_id, mong))
+        print(f"  {ten[-1]} hai dòng cùng mã, một dòng theo tá = {mong}: action_confirm qua API sale ngay")
+
+        # Hết sạch: đơn trên đã giữ hết hàng.
+        mong = (5, 0, 5)
+        so_id = self._don_thieu(kh30["id"], sp, (5, None))
+        kiem(self._canh_bao(nv, so_id) == [mong], f"hết hàng: cảnh báo {self._canh_bao(nv, so_id)}, cần {mong}")
+        goi(nv, "sale.order", "action_confirm", [so_id])
+        ten.append(self._kiem_don_thieu(so_id, mong))
+        print(f"  {ten[-1]} hết sạch = {mong}: sale, phiếu chờ hàng")
+
+        # Vừa thiếu hàng vừa có nợ quá hạn: NVKD chọn tiếp thì bị giữ, chưa ghi thiếu hàng; Quản lý duyệt cũng bị hỏi.
+        kh = self.kh["qua_han"]  # có hóa đơn quá hạn từ case 4
+        so_id = self._don_thieu(kh["id"], sp, (5, None))
+        w, ctx = self._hop_hoi(nv("sale.order", "action_pl_confirm", [so_id]), so_id, "none")
+        res = goi(nv, "pl.sale.shortage.confirm", "action_confirm_anyway", [w], context=ctx)
+        so = self._doc_don(so_id)
+        kiem(so["state"] == "draft" and so["pl_credit_state"] == "pending" and res.get("tag") == "display_notification",
+             f"{so['name']} có nợ quá hạn nhưng {so['state']}/{so['pl_credit_state']}")
+        kiem(not self._ghi_thieu(so_id), f"{so['name']} đang bị giữ mà lịch sử đã ghi thiếu hàng")
+        kiem(self._canh_bao(self.ql, so_id) == [mong], f"{QL_BAN_HANG} không thấy cảnh báo thiếu hàng")
+        w, ctx = self._hop_hoi(self.ql("sale.order", "action_pl_credit_approve_ask", [so_id]), so_id, "pending")
+        goi(self.ql, "pl.sale.shortage.confirm", "action_confirm_anyway", [w], context=ctx)
+        ten.append(self._kiem_don_thieu(so_id, mong, "approved"))
+        print(f"  {ten[-1]} thiếu hàng và nợ quá hạn: pending chưa ghi thiếu, {QL_BAN_HANG} được hỏi rồi duyệt")
+        return f"{', '.join(ten)}: cảnh báo khớp số Odoo giữ, có hỏi lại, có ghi lịch sử"
+
     def chay(self, bang):
-        for so_buoc in range(9):
+        for so_buoc in range(10):
             bang.chay(so_buoc, getattr(self, f"buoc_{so_buoc}"))
 
 
@@ -479,7 +626,7 @@ def main():
         else:
             ql.xoa(args.db)
             print(f"\nĐã xóa {args.db}")
-    print("PASS: đủ 8 case giữ đơn công nợ và duyệt/từ chối")
+    print("PASS: đủ 9 case giữ đơn công nợ, duyệt/từ chối và cảnh báo thiếu hàng")
 
 
 if __name__ == "__main__":
