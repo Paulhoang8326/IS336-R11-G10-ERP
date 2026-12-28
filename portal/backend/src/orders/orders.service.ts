@@ -46,6 +46,7 @@ interface Picking {
   backorder_id: Many2one;
   pl_trip_id: Many2one;
   pl_stop_sequence: number;
+  pl_failed_date: string | false;
 }
 
 interface Trip {
@@ -375,7 +376,11 @@ export class OrdersService {
   }
 
   private summary(o: SaleOrder, facts: Facts): OrderSummary {
-    const pickings: PickingFacts[] = pickingsOf(facts, o.id).map((p) => ({ state: p.state, delivery: this.deliveryInfo(p, facts.trips) }));
+    const pickings: PickingFacts[] = pickingsOf(facts, o.id).map((p) => ({
+      state: p.state,
+      delivery: this.deliveryInfo(p, facts.trips),
+      failed: p.pl_failed_date ? { newDate: odooDatetime(p.scheduled_date) } : null,
+    }));
     const shortDelivered = linesOf(facts, o.id).some((l) => l.qty_delivered + 1e-6 < l.product_uom_qty);
     return {
       id: o.id,
@@ -412,7 +417,7 @@ export class OrdersService {
       this.odoo.searchRead<Picking>(
         'stock.picking',
         [['sale_id', 'in', orderIds], ['picking_type_code', '=', 'outgoing']],
-        ['name', 'state', 'sale_id', 'scheduled_date', 'date_done', 'backorder_id', 'pl_trip_id', 'pl_stop_sequence'],
+        ['name', 'state', 'sale_id', 'scheduled_date', 'date_done', 'backorder_id', 'pl_trip_id', 'pl_stop_sequence', 'pl_failed_date'],
         { order: 'id' },
       ),
     ]);

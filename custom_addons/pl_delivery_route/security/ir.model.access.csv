@@ -13,3 +13,5 @@ access_pl_delivery_plan_manager,pl.delivery.plan manager,model_pl_delivery_plan,
 access_pl_delivery_trip_manager,pl.delivery.trip manager,model_pl_delivery_trip,stock.group_stock_manager,1,1,1,1
 access_pl_delivery_stop_manager,pl.delivery.stop manager,model_pl_delivery_stop,stock.group_stock_manager,1,1,1,1
 access_pl_delivery_unassigned_manager,pl.delivery.unassigned manager,model_pl_delivery_unassigned,stock.group_stock_manager,1,1,1,1
+access_pl_delivery_failed_dispatcher,pl.delivery.failed dispatcher,model_pl_delivery_failed,group_delivery_dispatcher,1,1,1,1
+access_pl_delivery_failed_manager,pl.delivery.failed manager,model_pl_delivery_failed,stock.group_stock_manager,1,1,1,1

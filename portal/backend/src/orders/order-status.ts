@@ -32,11 +32,15 @@ export interface OrderStatus {
   label: string;
   delivery?: DeliveryInfo;
   note?: string;
+  /** Ngày giao lại (ISO) khi lần giao trước không thành công. */
+  redeliveryDate?: string | null;
 }
 
 export interface PickingFacts {
   state: string;
   delivery: DeliveryInfo | null;
+  /** Lần giao trước không thành công (điều phối bấm Delivery Failed), kèm ngày giao mới của phiếu. */
+  failed?: { newDate: string | null } | null;
 }
 
 export interface OrderFacts {
@@ -56,6 +60,7 @@ function status(code: OrderStatusCode, extra: Partial<OrderStatus> = {}): OrderS
  * - báo giá (draft/sent): Chờ duyệt; cancel: Đã hủy;
  * - còn phiếu xuất mở đã được xếp vào chuyến của kế hoạch đã xác nhận: Đang giao;
  * - không còn phiếu mở, đã giao ít nhất một phiếu: Đã giao, hoặc Giao thiếu nếu có dòng giao chưa đủ;
+ * - phiếu mở từng giao không thành công, chưa vào chuyến mới: nhãn Chờ giao lại, kèm ngày giao mới;
  * - đã giao một phần, phần còn lại (backorder) chưa vào chuyến: Giao thiếu, ghi chú phần còn lại chờ giao;
  * - phiếu mở đã giữ đủ hàng (Ready): Đang soạn hàng; còn lại: Đã xác nhận.
  */
@@ -75,7 +80,17 @@ export function orderStatus(o: OrderFacts): OrderStatus {
     });
   }
   if (done.length && !open.length) return status(o.shortDelivered ? 'partially_delivered' : 'delivered');
-  if (done.length) return status('partially_delivered', { note: 'Phần còn lại đang chờ giao' });
+  const failed = open.find((p) => p.failed)?.failed;
+  const redelivery = { redeliveryDate: failed?.newDate ?? null };
+  if (done.length) {
+    return status('partially_delivered', {
+      note: failed ? 'Phần còn lại giao chưa thành công, đang chờ giao lại' : 'Phần còn lại đang chờ giao',
+      ...(failed ? redelivery : {}),
+    });
+  }
+  if (failed) {
+    return status('preparing', { label: 'Chờ giao lại', note: 'Lần giao trước chưa thành công', ...redelivery });
+  }
   if (open.some((p) => p.state === 'assigned')) return status('preparing');
   return status('confirmed');
 }

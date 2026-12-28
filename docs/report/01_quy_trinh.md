@@ -196,6 +196,6 @@ Dùng cho: 3.2 (kênh nhận đơn thứ ba), 4.4. Báo cáo hiện chưa có m�
 Điều cần biết khi viết báo cáo:
 
 - Portal chỉ tạo báo giá. Người xác nhận vẫn là NVKD trên Odoo.
-- Khách trên `pl_moc` chưa có *Salesperson*, nên đơn portal gán cho `admin`. `nv_kinh_doanh` chỉ thấy đơn của mình nên không thấy các đơn này. Phải gán *Salesperson* cho khách trước khi demo.
-- Khách thấy "Đang giao" từ khi kế hoạch giao được xác nhận, và "Đã giao" khi điều phối *Validate*.
+- `nv_kinh_doanh` chỉ thấy đơn của mình. Khách chưa có *Salesperson* thì đơn portal gán cho `admin`. `scripts/setup_sales.py` gán `nv_kinh_doanh` cho các khách đó và chuyển đơn cũ của `admin` sang; chạy trước khi demo.
+- Khách thấy "Đang giao" từ khi kế hoạch giao được xác nhận, và "Đã giao" khi điều phối *Validate*. Giao không thành công thì điều phối bấm *Delivery Failed*, khách thấy "Chờ giao lại" và ngày mới.
 - `scripts/check_portal.py` chạy lại ngày 25/12/2026: pass. API và màn hình: [portal/README.md](../../portal/README.md).

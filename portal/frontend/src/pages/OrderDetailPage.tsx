@@ -16,6 +16,7 @@ function where(o: OrderDetail): string {
     case 'confirmed':
       return `Đã xác nhận, giao dự kiến ${fmtDate(o.commitmentDate)}.`;
     case 'preparing':
+      if (s.redeliveryDate) return `${s.note}, giao lại dự kiến ${fmtDate(s.redeliveryDate)}.`;
       return `Kho đang soạn hàng, giao dự kiến ${fmtDate(o.commitmentDate)}.`;
     case 'delivering': {
       const d = s.delivery;
@@ -39,6 +40,7 @@ function deliveredOn(o: OrderDetail): string {
   const done = o.deliveries.map((d) => d.dateDone).filter(Boolean).sort().at(-1) ?? null;
   if (done) return fmtDate(done);
   if (o.status.delivery?.date) return fmtDay(o.status.delivery.date);
+  if (o.status.redeliveryDate) return fmtDate(o.status.redeliveryDate);
   return fmtDate(o.commitmentDate);
 }
 

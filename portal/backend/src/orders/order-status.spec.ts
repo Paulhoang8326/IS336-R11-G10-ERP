@@ -36,6 +36,18 @@ describe('orderStatus', () => {
     expect(dang.code).toBe('delivering');
   });
 
+  it('giao không thành công là Chờ giao lại; vào chuyến mới thì Đang giao', () => {
+    const failed = { newDate: '2026-12-08T01:00:00.000Z' };
+    const cho = orderStatus({ state: 'sale', pickings: [{ ...pk('assigned'), failed }], shortDelivered: true });
+    expect(cho).toMatchObject({ code: 'preparing', label: 'Chờ giao lại', redeliveryDate: failed.newDate });
+    const lai = orderStatus({ state: 'sale', pickings: [{ ...pk('assigned', true), failed }], shortDelivered: true });
+    expect(lai.label).toBe('Đang giao');
+    const xong = orderStatus({ state: 'sale', pickings: [{ ...pk('done', true), failed }], shortDelivered: false });
+    expect(xong.label).toBe('Đã giao');
+    const motPhan = orderStatus({ state: 'sale', pickings: [pk('done'), { ...pk('assigned'), failed }], shortDelivered: true });
+    expect(motPhan).toMatchObject({ code: 'partially_delivered', redeliveryDate: failed.newDate });
+  });
+
   it('bỏ qua phiếu đã hủy', () => {
     expect(orderStatus({ state: 'sale', pickings: [pk('done'), pk('cancel')], shortDelivered: true }).label).toBe('Giao thiếu');
   });
