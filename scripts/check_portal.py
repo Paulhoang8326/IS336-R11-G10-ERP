@@ -8,14 +8,18 @@ Nhân bản pl_moc (hoặc --src) thành pl_portal_check, chạy API (portal/bac
    của khách, không có thì DEFAULT_SALESPERSON_LOGIN), giá khác 0 và bằng bảng giá của khách, commitment_date đúng
    giờ chốt, có activity "Duyệt đơn từ portal". Body có field lạ / sai kiểu / số lượng âm / giỏ rỗng / sản phẩm
    không bán → 400 và không sinh đơn.
-3. Giao hàng: xác nhận đơn trong Odoo (FEFO giữ lô) → API "Đang soạn hàng"; lập tuyến và xác nhận kế hoạch →
-   API "Đang giao" kèm xe, điểm X/Y, ngày giao; báo giao không thành công → API "Chờ giao lại" kèm ngày mới, lập kế
-   hoạch ngày mới thì lại "Đang giao"; validate phiếu → API "Đã giao", lô/HSD từng dòng đúng như
-   stock.move.line đã done.
+3. Giao hàng: xác nhận đơn trong Odoo (FEFO giữ lô) → API "Đang soạn hàng"; lập tuyến và xác nhận kế hoạch → vẫn
+   "Đang soạn hàng"; soạn xong → API "Đang giao" kèm xe, điểm X/Y, ngày giao; báo giao không thành công → API "Chờ
+   giao lại" kèm ngày mới, lập kế hoạch ngày mới thì lại "Đang giao"; validate phiếu → API "Đã giao", lô/HSD từng
+   dòng đúng như stock.move.line đã done.
 4. Công nợ: xuất và post hóa đơn (lùi ngày cho quá hạn) → tổng nợ từ /api/debt-summary = tổng amount_residual_signed
    của hóa đơn đã post của khách trong Odoo; có hóa đơn quá hạn; PDF hóa đơn tải được.
 5. Chéo khách: khách tạp hóa gọi đơn / PDF hóa đơn của khách sạn → 404; danh sách của tạp hóa không có đơn đó.
-6. Giới hạn đăng nhập: sai mật khẩu liên tục → 429.
+6. Giờ đặt: nhân viên xác nhận đơn thì Odoo ghi đè date_order, API vẫn trả giờ khách gửi đơn; đơn không phải từ
+   portal giữ date_order (đơn lùi ngày). Danh sách sắp theo giờ đặt, các trang nối nhau đủ đơn, không trùng.
+7. Trả hàng: giao đủ rồi trả một phần, trả hết → "Đã giao, có trả hàng" (phiếu trả chưa Done thì chưa tính); giao
+   thiếu → "Giao thiếu", trả thêm vẫn "Giao thiếu"; số đã giao, số trả lại từng dòng đúng.
+8. Giới hạn đăng nhập: sai mật khẩu liên tục → 429.
 
 Cần: Odoo đang chạy, đã chạy scripts/setup_portal.py (portal/backend/.env) và scripts/portal_spike.py (mã khách,
 login demo trong portal/backend/.env.example), đã `npm install` trong portal/backend. Mật khẩu 2 khách demo do
@@ -135,6 +139,7 @@ class Check:
         self.ad, self.base, self.demo, self.cfg = ad, base, demo, cfg
         self.ket_qua = []
         self.don_id = self.hd_id = None
+        self.hang = None  # (sản phẩm, số lượng) còn đủ tồn cho vài đơn
         self.ks = None
 
     def buoc(self, ten, ham):
@@ -154,6 +159,48 @@ class Check:
         p = self.ad.sr("res.partner", [("ref", "=", ref), ("parent_id", "=", False)], ["id", "user_id"])
         kiem(p, f"không có khách {ref}")
         return p[0]
+
+    def chi_tiet(self, don_id):
+        ma, d, _ = self.ks.goi("GET", f"/orders/{don_id}")
+        kiem(ma == 200, f"GET /orders/{don_id}: HTTP {ma} {d}")
+        return d
+
+    def dat(self, sl):
+        ma, d, _ = self.ks.goi("POST", "/orders", {"lines": [{"productId": self.hang[0], "quantity": sl}]})
+        kiem(ma == 201, f"POST /orders: HTTP {ma} {d}")
+        return d["id"]
+
+    def phieu_giu_hang(self, don_id):
+        """Xác nhận đơn, trả id phiếu xuất đã giữ hàng."""
+        self.ad("sale.order", "action_confirm", [don_id])
+        pk = self.ad.sr("stock.picking", [("sale_id", "=", don_id), ("picking_type_code", "=", "outgoing")], ["state"])
+        kiem(len(pk) == 1, f"đơn {don_id} có {len(pk)} phiếu xuất")
+        if pk[0]["state"] != "assigned":
+            self.ad("stock.picking", "action_assign", [pk[0]["id"]])
+        return pk[0]["id"]
+
+    def hoan_tat(self, pick_id, sl=None):
+        """Validate phiếu một dòng hàng; sl: số thực giao hoặc thực nhận, phần thiếu bỏ (No Backorder)."""
+        ad = self.ad
+        moves = ad("stock.move", "search", [("picking_id", "=", pick_id)])
+        # quantity trước picked: picked chốt số đã lấy (qty_picked của OCA) theo quantity đang có.
+        ad("stock.move", "write", moves, {**({} if sl is None else {"quantity": sl}), "picked": True})
+        kq = ad("stock.picking", "button_validate", [pick_id])
+        if isinstance(kq, dict) and kq.get("res_model") == "stock.backorder.confirmation":
+            ctx = kq.get("context", {})
+            w = ad("stock.backorder.confirmation", "create", {"pick_ids": [(4, pick_id)]}, context=ctx)
+            ad("stock.backorder.confirmation", "process_cancel_backorder", [w], context=ctx)
+        tt = ad("stock.picking", "read", [pick_id], ["state"])[0]["state"]
+        kiem(tt == "done", f"phiếu {pick_id} {tt}, cần done")
+
+    def tao_phieu_tra(self, pick_id, sl):
+        """Return trên phiếu đã giao, như bấm nút; trả id phiếu trả (chưa Validate)."""
+        ad, ctx = self.ad, {"active_id": pick_id, "active_ids": [pick_id], "active_model": "stock.picking"}
+        w = ad("stock.return.picking", "create", {"picking_id": pick_id}, context=ctx)
+        dong = ad("stock.return.picking", "read", [w], ["product_return_moves"])[0]["product_return_moves"]
+        kiem(len(dong) == 1, f"wizard Return có {len(dong)} dòng")
+        ad("stock.return.picking.line", "write", dong, {"quantity": sl})
+        return ad("stock.return.picking", "action_create_returns", [w], context=ctx)["res_id"]
 
     def dang_nhap(self, khoa):
         k = Khach(self.base)
@@ -203,6 +250,7 @@ class Check:
                 break
         kiem(chon, "không tìm được sản phẩm có giá sỉ khách sạn và đủ tồn")
         sp_id, sl, gia = chon
+        self.hang = (sp_id, sl)
         so_cu = ad("sale.order", "search_count", [("origin", "=", "Portal")])
 
         # body sai: phải 400, không tạo đơn
@@ -282,7 +330,17 @@ class Check:
         st = d["status"]
         mong = {"vehicle": trip["vehicle_id"][1], "stop": pk2["pl_stop_sequence"], "stops": trip["stop_count"],
                 "date": trip["date"]}
-        kiem(st["label"] == "Đang giao" and st.get("delivery") == mong, f"sau lập tuyến: {st}, cần {mong}")
+        kiem(st["label"] == "Đang soạn hàng", f"đã lập tuyến, chưa soạn: {st}, cần Đang soạn hàng")
+
+        # Soạn đủ như máy quét /scan ghi: qty_picked từng dòng, rồi kết thúc soạn.
+        for m in ad.sr("stock.move.line", [("picking_id", "=", pk["id"])], ["quantity"]):
+            ad("stock.move.line", "write", [m["id"]], {"qty_picked": m["quantity"]})
+        ad("stock.picking", "action_pl_finish_picking", [pk["id"]])
+        soan = ad("stock.picking", "read", [pk["id"]], ["pl_pick_state"])[0]["pl_pick_state"]
+        kiem(soan == "picked", f"kết thúc soạn: {soan}, cần picked")
+        ma, d, _ = self.ks.goi("GET", f"/orders/{self.don_id}")
+        st = d["status"]
+        kiem(st["label"] == "Đang giao" and st.get("delivery") == mong, f"soạn xong: {st}, cần {mong}")
         kiem("maps" not in json.dumps(d).lower(), "chi tiết đơn có link bản đồ")
 
         # Khách vắng: phiếu rời chuyến, dời một ngày, kế hoạch của ngày mới lấy lại.
@@ -314,7 +372,7 @@ class Check:
         api_lo = sorted((x["lot"], x["expirationDate"], x["quantity"]) for ln in d["lines"] for x in ln["lots"])
         kiem(mong_lo and api_lo == mong_lo, f"lô/HSD API {api_lo} ≠ stock.move.line {mong_lo}")
         kiem(all(x[0] and x[1] for x in api_lo), f"có dòng thiếu lô hoặc HSD: {api_lo}")
-        return (f"Đang soạn hàng → Đang giao (xe {mong['vehicle']}, điểm {mong['stop']}/{mong['stops']}, "
+        return (f"Đang soạn hàng (cả khi đã lập tuyến) → soạn xong → Đang giao (xe {mong['vehicle']}, điểm {mong['stop']}/{mong['stops']}, "
                 f"{mong['date']}) → Đã giao; lô/HSD khớp {len(ml)} move line: "
                 + ", ".join(f"{a} HSD {b[:10]}" for a, b, _ in api_lo))
 
@@ -365,7 +423,77 @@ class Check:
         return f"{me['customer']['ref']} gọi đơn {self.don_id} / PDF hóa đơn {self.hd_id} của khách sạn → 404"
 
     # 6 ------------------------------------------------------------------
-    def b6_gioi_han(self):
+    def b6_gio_dat(self):
+        kiem(self.hang, "chưa chọn được sản phẩm ở bước 2")
+        ad, (_, sl), kh = self.ad, self.hang, self.partner("KHACH_SAN")
+        truoc = self.dat(sl)
+        gio_dat = self.chi_tiet(truoc)["dateOrder"]
+        # Odoo ghi giờ tới giây: chờ để đơn sau và lúc xác nhận khác giờ đơn trước.
+        time.sleep(1.5)
+        sau = self.dat(sl)
+        time.sleep(1.5)
+        ad("sale.order", "action_confirm", [truoc])
+        so = ad("sale.order", "read", [truoc], ["name", "date_order", "create_date"])[0]
+        kiem(so["date_order"] > so["create_date"], f"xác nhận mà Odoo không đổi date_order: {so}")
+        d = self.chi_tiet(truoc)
+        kiem(d["dateOrder"] == gio_dat == iso(so["create_date"]),
+             f"giờ đặt trước xác nhận {gio_dat}, sau {d['dateOrder']}, create_date {so['create_date']}")
+
+        lui = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).strftime("%Y-%m-%d 01:00:00")
+        cu = ad("sale.order", "create", {"partner_id": kh["id"], "date_order": lui})
+        kiem(self.chi_tiet(cu)["dateOrder"] == iso(lui), f"đơn lùi ngày {lui}: API {self.chi_tiet(cu)['dateOrder']}")
+
+        ma, ds, _ = self.ks.goi("GET", "/orders?limit=50")
+        kiem(ma == 200 and ds["total"] == len(ds["items"]), f"/orders?limit=50: {ma}, tổng {ds.get('total')}")
+        ids = [o["id"] for o in ds["items"]]
+        gio = [o["dateOrder"] for o in ds["items"]]
+        kiem(gio == sorted(gio, reverse=True), f"danh sách không theo giờ đặt: {gio}")
+        kiem(ids.index(sau) < ids.index(truoc) < ids.index(cu), f"thứ tự {ids}, cần {sau}, {truoc}, ..., {cu}")
+        trang = []
+        for i in range(1, len(ids) // 2 + 2):
+            trang += [o["id"] for o in self.ks.goi("GET", f"/orders?limit=2&page={i}")[1]["items"]]
+        kiem(trang == ids, f"nối các trang ra {trang}, cần {ids}")
+        return (f"{so['name']} đặt {so['create_date']}, xác nhận làm date_order thành {so['date_order']}, API vẫn giờ đặt; "
+                f"đơn lùi ngày giữ {lui[:10]}; {len(ids)} đơn đúng thứ tự, phân trang khớp")
+
+    # 7 ------------------------------------------------------------------
+    def b7_tra_hang(self):
+        kiem(self.hang, "chưa chọn được sản phẩm ở bước 2")
+        sl = max(4.0, self.hang[1])
+
+        def xem(don_id, nhan, giao, tra, luc):
+            d = self.chi_tiet(don_id)
+            ln = d["lines"][0]
+            kiem(d["status"]["label"] == nhan and (ln["delivered"], ln["returned"]) == (giao, tra),
+                 f"{luc}: {d['status']}, giao {ln['delivered']}, trả {ln['returned']}; cần {nhan}, {giao}, {tra}")
+            kiem(sum(x["quantity"] for x in ln["lots"]) == giao, f"{luc}: lô đã giao {ln['lots']}, cần tổng {giao}")
+            ds = self.ks.goi("GET", "/orders?limit=50")[1]["items"]
+            kiem(next(o for o in ds if o["id"] == don_id)["status"] == d["status"], f"{luc}: danh sách khác chi tiết")
+            return d["status"]
+
+        du = self.dat(sl)
+        pk = self.phieu_giu_hang(du)
+        self.hoan_tat(pk)
+        xem(du, "Đã giao", sl, 0, "giao đủ")
+        tra = self.tao_phieu_tra(pk, 1)
+        xem(du, "Đã giao", sl, 0, "phiếu trả chưa Done")
+        self.hoan_tat(tra)
+        xem(du, "Đã giao, có trả hàng", sl, 1, "giao đủ, trả 1")
+        self.hoan_tat(self.tao_phieu_tra(pk, sl - 1))
+        xem(du, "Đã giao, có trả hàng", sl, sl, "giao đủ, trả hết")
+
+        thieu = self.dat(sl)
+        pk = self.phieu_giu_hang(thieu)
+        self.hoan_tat(pk, sl - 1)
+        xem(thieu, "Giao thiếu", sl - 1, 0, "giao thiếu 1")
+        self.hoan_tat(self.tao_phieu_tra(pk, 1))
+        st = xem(thieu, "Giao thiếu", sl - 1, 1, "giao thiếu 1, trả 1")
+        kiem("trả lại" in (st.get("note") or ""), f"giao thiếu và trả: thiếu ghi chú trả hàng: {st}")
+        return (f"giao đủ {sl:g}, trả 1 rồi trả hết → Đã giao, có trả hàng; giao {sl - 1:g}/{sl:g} → Giao thiếu, "
+                f"trả thêm 1 vẫn Giao thiếu")
+
+    # 8 ------------------------------------------------------------------
+    def b8_gioi_han(self):
         k = Khach(self.base)
         for lan in range(1, GIOI_HAN_LOGIN + 3):
             ma, _, _ = k.goi("POST", "/auth/login", {"login": "khong-co@portal-demo.test", "password": "x"})
@@ -433,7 +561,9 @@ def main():
         c.buoc("3. Xác nhận, tuyến, giao: trạng thái + lô/HSD", c.b3_giao_hang)
         c.buoc("4. Công nợ = Odoo, PDF", c.b4_cong_no)
         c.buoc("5. Chéo khách → 404", c.b5_cheo_khach)
-        c.buoc("6. Giới hạn đăng nhập → 429", c.b6_gioi_han)
+        c.buoc("6. Giờ đặt, thứ tự danh sách", c.b6_gio_dat)
+        c.buoc("7. Trả hàng, giao thiếu", c.b7_tra_hang)
+        c.buoc("8. Giới hạn đăng nhập → 429", c.b8_gioi_han)
         ket_qua = c.ket_qua
     finally:
         if api:
@@ -451,7 +581,7 @@ def main():
     for ten, kq, ct in ket_qua:
         print(f"| {ten} | {kq} | {ct} |")
     sai = [r for r in ket_qua if r[1] != "PASS"]
-    if sai or len(ket_qua) < 6:
+    if sai or len(ket_qua) < 8:
         sys.exit(1)
 
 
