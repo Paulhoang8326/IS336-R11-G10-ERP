@@ -5,7 +5,14 @@
         <field name="model">stock.picking</field>
         <field name="inherit_id" ref="stock.view_picking_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="%(pl_delivery_failed_action)d" type="action" string="Delivery Failed"
+                        invisible="not pl_trip_id or state in ('done', 'cancel')"
+                        groups="pl_delivery_route.group_delivery_dispatcher,stock.group_stock_manager"/>
+            </xpath>
             <xpath expr="//group[@name='other_infos']" position="inside">
+                <field name="pl_failed_date" invisible="not pl_failed_date"/>
+                <field name="pl_failed_reason" invisible="not pl_failed_date"/>
                 <field name="pl_trip_id" invisible="not pl_trip_id"/>
                 <field name="pl_stop_sequence" invisible="not pl_trip_id"/>
             </xpath>
@@ -20,6 +27,8 @@
             <xpath expr="//field[@name='origin']" position="after">
                 <field name="pl_trip_id" optional="hide"/>
                 <field name="pl_stop_sequence" optional="hide"/>
+                <field name="pl_failed_date" optional="hide"/>
+                <field name="pl_failed_reason" optional="hide"/>
             </xpath>
         </field>
     </record>

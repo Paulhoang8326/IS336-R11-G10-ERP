@@ -223,3 +223,15 @@ msgstr "Đơn bán hàng"
 #: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
 msgid "This order is on credit hold pending Sales Manager approval."
 msgstr "Đơn hàng đang được giữ chờ Quản lý bán hàng duyệt công nợ."
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_quantity.py:0
+msgid "%(order)s cannot be confirmed, the quantity must be greater than 0: %(products)s"
+msgstr "%(order)s chưa xác nhận được, số lượng phải lớn hơn 0: %(products)s"
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_quantity.py:0
+msgid "The quantity of %s cannot be negative. To take goods back, use Return on the delivery."
+msgstr "Số lượng của %s không được âm. Nhận lại hàng thì dùng nút Trả hàng trên phiếu giao."

@@ -8,7 +8,7 @@ Mỗi phần tách rõ **Đã có** và **Đề xuất** (chưa có). "Đã có"
 
 | Tài khoản | Vai trò | Nhóm quyền Odoo |
 | --- | --- | --- |
-| `giam_doc` | Giám đốc, duyệt mua | Purchase / Administrator |
+| `giam_doc` | Giám đốc: duyệt mua, xem bán hàng, kho, hóa đơn và dashboard | Purchase, Sales, Inventory / Administrator, đọc Invoicing |
 | `nv_mua_hang` | NV mua hàng | Purchase / User, Inventory / User |
 | `ql_ban_hang` | Quản lý bán hàng, duyệt công nợ | Sales / Administrator |
 | `nv_kinh_doanh` | NV kinh doanh | Sales / User: Own Documents Only |
@@ -32,17 +32,18 @@ Quyền theo thao tác, đã thử bằng tài khoản của từng vai trò ng�
 | Thao tác | Ai làm được | Người khác thì |
 | --- | --- | --- |
 | Duyệt đơn mua | `giam_doc`, `admin` | Đơn vẫn *To Approve* |
-| Duyệt, từ chối công nợ | `ql_ban_hang`, `admin` | Báo lỗi quyền |
-| Lập, xác nhận kế hoạch giao | `dieu_phoi`, `quan_ly_kho`, `admin` | Báo lỗi quyền |
-| *Validate* phiếu giao khách | `dieu_phoi`, `quan_ly_kho`, `admin` | Báo lỗi quyền, kể cả gọi API |
+| Sửa tăng đơn mua đã duyệt | `giam_doc`, `admin` | Báo lỗi, đơn giữ nguyên |
+| Duyệt, từ chối công nợ | `ql_ban_hang`, `giam_doc`, `admin` | Báo lỗi quyền |
+| Lập, xác nhận kế hoạch giao | `dieu_phoi`, `quan_ly_kho`, `giam_doc`, `admin` | Báo lỗi quyền |
+| *Validate* phiếu giao khách | `dieu_phoi`, `quan_ly_kho`, `giam_doc`, `admin` | Báo lỗi quyền, kể cả gọi API |
 | *Validate* phiếu nhập | Mọi vai có Inventory / User | Báo lỗi quyền |
-| *Apply* kiểm kê | `quan_ly_kho`, `admin` | Báo lỗi quyền, số đếm vẫn giữ |
+| *Apply* kiểm kê | `quan_ly_kho`, `giam_doc`, `admin` | Báo lỗi quyền, số đếm vẫn giữ |
 
 Nhờ vậy có phân tách trách nhiệm: người soạn không tự ghi đã giao, người đếm không tự duyệt chênh lệch, người mua không tự duyệt đơn.
 
 **Điểm yếu còn lại**
 
-1. `giam_doc`, `nv_mua_hang` có quyền trên hóa đơn và bút toán, do nhóm Purchase chuẩn của Odoo.
+1. `giam_doc`, `nv_mua_hang` có quyền trên hóa đơn và bút toán, do nhóm Purchase chuẩn của Odoo. `giam_doc` còn sửa được đơn bán và phiếu kho, vì Odoo chỉ mở dashboard cho nhóm Administrator.
 2. `portal_api` có quyền rộng. Nếu lộ mật khẩu của tài khoản này thì dữ liệu của mọi khách bị lộ.
 3. Nhiều người dùng chung `may_quet_kho`, nên lịch sử không cho biết ai đã quét.
 4. Thủ kho sửa được *Expiration Date* của lô trên Odoo. Việc sửa có ghi nhật ký.

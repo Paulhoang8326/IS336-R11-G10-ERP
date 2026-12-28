@@ -73,7 +73,7 @@ IS336-R11-G10-ERP/
 │   ├── setup_warehouse.py       # cấu hình kho, chạy sau seed_import.py
 │   ├── setup_barcode.py         # cấu hình quét mã vạch: ô → sản phẩm → lô, chặn quét nhầm lô; tài khoản máy quét
 │   ├── setup_purchase.py        # duyệt mọi đơn mua (Giám đốc), tài khoản giam_doc, nv_mua_hang
-│   ├── setup_sales.py           # cấu hình tài khoản bán hàng (ql_ban_hang, nv_kinh_doanh) cho luồng duyệt công nợ
+│   ├── setup_sales.py           # cấu hình tài khoản bán hàng (ql_ban_hang, nv_kinh_doanh) cho luồng duyệt công nợ, gán Salesperson cho khách và đơn
 │   ├── setup_roles.py           # tài khoản ke_toan, thu_kho, dieu_phoi, quan_ly_kho (mật khẩu từ biến môi trường)
 │   ├── setup_security.py        # mật khẩu tối thiểu 10 ký tự, nhật ký auditlog cho 6 model
 │   ├── setup_portal.py          # user kỹ thuật portal_api và portal/backend/.env

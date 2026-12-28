@@ -23,6 +23,7 @@ from odoo.addons.web.controllers.home import Home
 
 from ..services import han_dung as hd
 from ..services import o_goi_y as og
+from ..models.stock_picking import PICKED_STATES
 
 W_PHIEU = "wiz.stock.barcodes.read.picking"
 W_KIEM_KE = "wiz.stock.barcodes.read.inventory"
@@ -56,6 +57,7 @@ DICH = [
     ("Wrong lot", "Sai lô"),
     ("Product not demanded", "Phiếu không cần sản phẩm này"),
     ("More than one product found", "Mã trùng nhiều sản phẩm"),
+    ("Quantities scanned are higher than necessary", "Đã đủ số lượng cần, có thể máy khác đã lấy"),
     ("The quantity is huge", "Số lượng quá lớn"),
     ("S/N already created", "Số lô đã có"),
     ("Review and confirm", "Nhập số lượng rồi xác nhận"),
@@ -225,10 +227,17 @@ class ScanMobile(http.Controller):
             raise LoiQuet(f"{p.name} chưa sẵn sàng: chưa giữ đủ hàng")
         if p.pl_pick_state == "picked":
             raise LoiQuet(f"{p.name} đã soạn xong, chờ giao. Cần soạn lại thì bấm Pick Again trên Odoo")
+        dang_do = p.pl_pick_state == "picking"
         if p.pl_pick_state == "short":
             p._pl_reopen_picking()
         action = p.action_barcode_scan()
-        return self._man_hinh_phieu(request.env[W_PHIEU].browse(action["res_id"]))
+        kq = self._man_hinh_phieu(request.env[W_PHIEU].browse(action["res_id"]))
+        if dang_do:
+            kq["thong_bao"] = {
+                "loai": "luu_y",
+                "noi_dung": f"{p.name} đang soạn dở. Nếu máy khác đang soạn phiếu này thì quay lại, chọn phiếu khác",
+            }
+        return kq
 
     def _mo_kiem_ke(self):
         action = request.env.ref("stock_barcodes.stock_barcodes_action_inventory").open_action()
@@ -244,12 +253,30 @@ class ScanMobile(http.Controller):
                 w = request.env[W_KIEM_KE].browse(action["res_id"])
             return w
         w = request.env[W_PHIEU].browse(wid).exists()
+        p = w.picking_id or request.env["stock.picking"].browse(int(man_hinh.get("picking_id") or 0)).exists()
+        self._con_lam_duoc(p)
         if not w:
-            p = request.env["stock.picking"].browse(int(man_hinh.get("picking_id") or 0)).exists()
             if not p or p.state != "assigned":
                 raise LoiQuet("Phiếu không còn mở được, chọn lại phiếu")
             w = request.env[W_PHIEU].browse(p.action_barcode_scan()["res_id"])
         return w
+
+    def _con_lam_duoc(self, p):
+        """Hai máy mở cùng phiếu: máy kia xong trước thì màn hình cũ này không được quét tiếp, cũng không được báo xong.
+
+        Ghi khống một lần vào phiếu để các thao tác trên cùng phiếu chạy lần lượt: hai máy bấm cùng lúc thì Odoo tự chạy
+        lại thao tác đến sau, lúc đó đọc được việc máy trước đã làm.
+        """
+        if not p:
+            return
+        request.env.cr.execute("UPDATE stock_picking SET id = id WHERE id = %s", [p.id])
+        if p.state == "done":
+            raise LoiQuet(f"{p.name} đã được hoàn tất trên máy khác. Quay lại danh sách, chọn phiếu khác")
+        if p.state == "cancel":
+            raise LoiQuet(f"{p.name} đã hủy. Quay lại danh sách, chọn phiếu khác")
+        if p.pl_pick_state in PICKED_STATES:
+            luc = f" lúc {self._gio(p.pl_pick_date):%H:%M}" if p.pl_pick_date else ""
+            raise LoiQuet(f"{p.name} đã được soạn xong trên máy khác{luc}. Quay lại danh sách, chọn phiếu khác")
 
     def _tra_ve(self, w):
         return self._man_hinh_kiem_ke(w) if w._name == W_KIEM_KE else self._man_hinh_phieu(w)

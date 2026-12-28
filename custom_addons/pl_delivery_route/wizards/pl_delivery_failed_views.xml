@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pl_delivery_failed_view_form" model="ir.ui.view">
+        <field name="name">pl.delivery.failed.form</field>
+        <field name="model">pl.delivery.failed</field>
+        <field name="arch" type="xml">
+            <form string="Delivery Failed">
+                <p class="text-muted">Use this when the customer received nothing. The goods stay reserved, and the transfer leaves its trip so that a new delivery plan can take it.</p>
+                <group>
+                    <field name="picking_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                    <field name="reason"/>
+                    <field name="new_date"/>
+                    <field name="note"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Reschedule" class="btn-primary" data-hotkey="q"/>
+                    <button string="Discard" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Nút trên phiếu, và menu Action của danh sách phiếu (chọn nhiều phiếu cùng chuyến). -->
+    <record id="pl_delivery_failed_action" model="ir.actions.act_window">
+        <field name="name">Delivery Failed</field>
+        <field name="res_model">pl.delivery.failed</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="stock.model_stock_picking"/>
+        <field name="binding_view_types">list</field>
+        <field name="groups_id" eval="[(4, ref('pl_delivery_route.group_delivery_dispatcher')), (4, ref('stock.group_stock_manager'))]"/>
+    </record>
+</odoo>

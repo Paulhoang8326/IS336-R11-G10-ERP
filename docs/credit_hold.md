@@ -27,14 +27,16 @@ Khi xác nhận một báo giá (`sale.order.action_confirm`, trạng thái `dra
 
 ## Vai trò và luồng xử lý
 
-Hai tài khoản bán hàng chuẩn được cấu hình bằng `scripts/setup_sales.py` (idempotent, theo mẫu `scripts/setup_purchase.py`):
+Hai tài khoản bán hàng chuẩn và *Salesperson* của khách được cấu hình bằng `scripts/setup_sales.py` (idempotent, theo mẫu `scripts/setup_purchase.py`):
 
 | Tài khoản | Nhóm quyền | Quyền trong luồng công nợ |
 | --- | --- | --- |
 | `nv_kinh_doanh` (NV kinh doanh) | `sales_team.group_sale_salesman` (không thuộc manager) | Xác nhận đơn sạch → `sale`. Xác nhận đơn dính điều kiện → giữ đơn chờ duyệt (`pending`), không thể tự bấm *Duyệt* hay *Từ chối*. |
-| `ql_ban_hang` (Quản lý bán hàng) | `sales_team.group_sale_manager` | Nhận To-Do activity khi có đơn bị giữ; thấy nút *Duyệt* / *Từ chối* trên đơn `pending`; tự bấm *Confirm* trên đơn vi phạm thì xác nhận thẳng và ghi chú chatter. |
+| `ql_ban_hang` (Quản lý bán hàng); `giam_doc` cũng có nhóm này | `sales_team.group_sale_manager` | Nhận To-Do activity khi có đơn bị giữ; thấy nút *Duyệt* / *Từ chối* trên đơn `pending`; tự bấm *Confirm* trên đơn vi phạm thì xác nhận thẳng và ghi chú chatter. |
 
 ### Luồng chi tiết
+
+Đơn có dòng số lượng âm không lưu được, có dòng bằng 0 thì không xác nhận được, kể cả với Quản lý bán hàng.
 
 1. **NV kinh doanh bấm Xác nhận (`action_confirm`)**:
    - **Đơn không vi phạm**: chạy thẳng `super().action_confirm()` → `state = 'sale'`, `pl_credit_state = 'none'`, tạo phiếu xuất và giữ lô FEFO (`pl_fefo_pick`) bình thường.

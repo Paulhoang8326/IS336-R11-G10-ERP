@@ -6,7 +6,7 @@ Tài khoản nghiệp vụ do các script `setup_*` tạo, chạy lại không �
 
 | Vai trò | Tài khoản | Script, biến mật khẩu | Nhóm Odoo | Việc chính |
 | --- | --- | --- | --- | --- |
-| Giám đốc | `giam_doc` | `setup_purchase.py`, `GIAM_DOC_PASSWORD` | Purchase / Administrator | Duyệt đơn mua |
+| Giám đốc | `giam_doc` | `setup_purchase.py`, `GIAM_DOC_PASSWORD` | Purchase / Administrator, Sales / Administrator, Inventory / Administrator, đọc Invoicing (`account.group_account_readonly`) | Duyệt đơn mua; xem bán hàng, kho, hóa đơn và các dashboard |
 | NV mua hàng | `nv_mua_hang` | `setup_purchase.py`, `NV_MUA_HANG_PASSWORD` | Purchase / User, Inventory / User | Lập đơn mua từ Replenishment, nhận hàng |
 | Quản lý bán hàng | `ql_ban_hang` | `setup_sales.py`, `QL_BAN_HANG_PASSWORD` | Sales / Administrator | Duyệt hoặc từ chối đơn giữ vì công nợ |
 | NV kinh doanh | `nv_kinh_doanh` | `setup_sales.py`, `NV_KINH_DOANH_PASSWORD` | Sales / User: Own Documents Only | Báo giá, xác nhận đơn của mình |
@@ -20,6 +20,10 @@ Tài khoản nghiệp vụ do các script `setup_*` tạo, chạy lại không �
 
 Kế toán có Accounting (`account.group_account_user`) vì menu báo cáo OCA (*Invoicing > Reporting > OCA accounting reports*) yêu cầu nhóm này; Invoicing / Administrator một mình không thấy menu. Kế toán xem được mọi đơn bán và đơn mua để lập hóa đơn từ đơn, nhưng đơn mua do kế toán xác nhận vẫn dừng ở *To Approve* chờ Giám đốc, đơn bán vẫn qua kiểm tra công nợ.
 
+Giám đốc có Sales / Administrator và Inventory / Administrator vì Odoo chỉ mở dashboard *Sales*, *Product* cho nhóm thứ nhất và *Warehouse Metrics* cho nhóm thứ hai. Hai nhóm này kèm quyền làm, không chỉ xem: Giám đốc cũng duyệt được công nợ (và nhận việc To-Do khi có đơn bị giữ), lập kế hoạch giao, *Validate* phiếu giao khách, *Apply* kiểm kê. Thanh toán thì chỉ đọc.
+
+NV kinh doanh chỉ thấy đơn của mình, nên khách phải có *Salesperson*. `setup_sales.py` gán `nv_kinh_doanh` cho khách chưa có ai phụ trách và chuyển đơn của `admin` hoặc chưa có ai sang *Salesperson* của khách; khách, đơn đã có người khác thì giữ nguyên. Khách thêm sau thì đặt *Salesperson* ở tab *Sales & Purchase*, hoặc chạy lại script.
+
 ## Kế hoạch giao hàng
 
 Module `pl_delivery_route` (từ bản 18.0.1.1.0) có nhóm **Điều phối giao hàng** (`pl_delivery_route.group_delivery_dispatcher`). Chỉ nhóm này và Inventory / Administrator được tạo, sửa, xóa kế hoạch giao hàng, chuyến, điểm giao và danh sách chưa xếp, và bấm *Compute Routes*, *Confirm*, *Reset to Draft* (các nút ẩn với người khác; gọi qua XML-RPC thì báo lỗi quyền trước khi ghi gì). Inventory / User (thủ kho, NV mua hàng) và máy quét chỉ đọc. Xe giao hàng: Inventory / Administrator sửa, các nhóm kho khác chỉ đọc.
@@ -30,22 +34,22 @@ Hoàn tất phiếu kho không cần quyền ghi kế hoạch: xác nhận kế 
 
 Sinh bằng `python3 scripts/quyen_vai_tro.py --db <database>` (chỉ đọc): với mỗi tài khoản, gộp quyền model (`ir.model.access`) của mọi nhóm tài khoản đang có, kể cả nhóm kéo theo. X tạo, S sửa, Đ đọc, Xóa xóa; `-` không vào được.
 
-Bảng dưới sinh ngày 18/12/2026, thêm cột `quan_ly_kho` ngày 25/12/2026, trên bản nhân bản của `pl_moc` đã cập nhật module và chạy các script `setup_*`; chạy lại trên `pl_moc_new` vừa dựng ra đúng các cột như vậy, trừ `portal_api` (chỉ có sau `setup_portal.py`).
+Bảng dưới sinh ngày 18/12/2026, thêm cột `quan_ly_kho` ngày 25/12/2026, trên bản nhân bản của `pl_moc` đã cập nhật module và chạy các script `setup_*`; chạy lại trên `pl_moc_new` vừa dựng ra đúng các cột như vậy, trừ `portal_api` (chỉ có sau `setup_portal.py`). Cột `giam_doc` sinh lại ngày 28/12/2026, sau khi thêm quyền xem bán hàng, kho, hóa đơn.
 
 | Chức năng | Model | `giam_doc` | `nv_mua_hang` | `ql_ban_hang` | `nv_kinh_doanh` | `ke_toan` | `thu_kho` | `dieu_phoi` | `may_quet_kho` | `portal_api` | `quan_ly_kho` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Đơn mua | `purchase.order` | X S Đ Xóa | X S Đ Xóa | - | - | X S Đ Xóa | Đ | Đ | Đ | S Đ | Đ |
-| Quy tắc tồn Min/Max | `stock.warehouse.orderpoint` | X S Đ | X S Đ | Đ | Đ | X S Đ | Đ | Đ | Đ | Đ | X S Đ Xóa |
-| Đơn bán | `sale.order` | - | S Đ | X S Đ Xóa | X S Đ | X S Đ | S Đ | S Đ | S Đ | X S Đ | S Đ |
+| Quy tắc tồn Min/Max | `stock.warehouse.orderpoint` | X S Đ Xóa | X S Đ | Đ | Đ | X S Đ | Đ | Đ | Đ | Đ | X S Đ Xóa |
+| Đơn bán | `sale.order` | X S Đ Xóa | S Đ | X S Đ Xóa | X S Đ | X S Đ | S Đ | S Đ | S Đ | X S Đ | S Đ |
 | Hóa đơn, bút toán | `account.move` | X S Đ Xóa | X S Đ Xóa | Đ | Đ | X S Đ Xóa | - | - | - | X S Đ Xóa | - |
-| Thanh toán | `account.payment` | - | - | - | - | X S Đ Xóa | - | - | - | X S Đ Xóa | - |
+| Thanh toán | `account.payment` | Đ | - | - | - | X S Đ Xóa | - | - | - | X S Đ Xóa | - |
 | Phiếu kho | `stock.picking` | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa |
-| Lô phiếu (Batch Transfer) | `stock.picking.batch` | - | X S Đ Xóa | - | - | - | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa |
-| Lô hàng, hạn dùng | `stock.lot` | - | X S Đ Xóa | - | - | - | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa |
-| Tồn kho (quant) | `stock.quant` | Đ | X S Đ | Đ | Đ | Đ | X S Đ | X S Đ | X S Đ | X S Đ | X S Đ |
-| Kế hoạch giao hàng | `pl.delivery.plan` | - | Đ | - | - | - | Đ | X S Đ Xóa | Đ | Đ | X S Đ Xóa |
-| Chuyến, điểm giao | `pl.delivery.trip` | - | Đ | - | - | - | Đ | X S Đ Xóa | Đ | Đ | X S Đ Xóa |
-| Xe giao hàng | `pl.vehicle` | - | Đ | - | - | - | Đ | Đ | Đ | Đ | X S Đ Xóa |
+| Lô phiếu (Batch Transfer) | `stock.picking.batch` | X S Đ Xóa | X S Đ Xóa | - | - | - | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa |
+| Lô hàng, hạn dùng | `stock.lot` | X S Đ Xóa | X S Đ Xóa | - | - | - | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa | X S Đ Xóa |
+| Tồn kho (quant) | `stock.quant` | X S Đ | X S Đ | Đ | Đ | Đ | X S Đ | X S Đ | X S Đ | X S Đ | X S Đ |
+| Kế hoạch giao hàng | `pl.delivery.plan` | X S Đ Xóa | Đ | - | - | - | Đ | X S Đ Xóa | Đ | Đ | X S Đ Xóa |
+| Chuyến, điểm giao | `pl.delivery.trip` | X S Đ Xóa | Đ | - | - | - | Đ | X S Đ Xóa | Đ | Đ | X S Đ Xóa |
+| Xe giao hàng | `pl.vehicle` | X S Đ Xóa | Đ | - | - | - | Đ | Đ | Đ | Đ | X S Đ Xóa |
 | Sản phẩm | `product.template` | X S Đ Xóa | Đ | X S Đ Xóa | Đ | X S Đ Xóa | Đ | Đ | Đ | Đ | X S Đ Xóa |
 | Khách hàng, NCC | `res.partner` | X S Đ | Đ | X S Đ | Đ | Đ | Đ | Đ | Đ | Đ | X S Đ |
 | Nhật ký thay đổi | `auditlog.log` | - | - | - | - | - | - | - | - | - | - |
@@ -60,10 +64,12 @@ Bảng chỉ là quyền model. Hai lớp nữa quyết định việc thật s�
 | Thao tác | Ai làm được | Người khác bấm thì |
 | --- | --- | --- |
 | Duyệt đơn mua (*Approve Order*) | Purchase / Administrator (`giam_doc`, admin) | Đơn đứng ở *To Approve* |
-| Duyệt, từ chối đơn giữ vì công nợ | Sales / Administrator (`ql_ban_hang`, admin) | Lỗi quyền |
+| Sửa tăng đơn mua đã duyệt (số lượng, giá, thêm dòng) | Purchase / Administrator (`giam_doc`, admin) | Báo lỗi, đơn giữ nguyên |
+| Duyệt, từ chối đơn giữ vì công nợ | Sales / Administrator (`ql_ban_hang`, `giam_doc`, admin) | Lỗi quyền |
 | Xác nhận đơn bán vượt hạn mức, có nợ quá hạn | Sales / Administrator xác nhận thẳng, có ghi chú | Đơn bị giữ chờ duyệt |
 | Lập tuyến, xác nhận kế hoạch giao hàng | Điều phối giao hàng, Inventory / Administrator | Lỗi quyền |
 | *Validate* phiếu giao khách, từng phiếu hay cả Batch Transfer | Điều phối giao hàng, Inventory / Administrator | Lỗi quyền, kể cả gọi qua API |
+| Báo giao không thành công (*Delivery Failed*) | Điều phối giao hàng, Inventory / Administrator | Nút ẩn, gọi qua API thì lỗi quyền |
 | *Apply* chênh lệch kiểm kê | Inventory / Administrator | Nút ẩn, gọi qua API thì lỗi quyền. Số đếm vẫn giữ |
 | Hoàn tất phiếu nhập, chuyển nội bộ, trả nhà cung cấp | Nhóm kho (Inventory / User trở lên) | Kế toán bị lỗi quyền dù bảng trên cho sửa `stock.picking` (qua Purchase / User): validate còn ghi lô, tồn, dòng chi tiết |
 | Xem nhật ký thay đổi | Auditlog User (admin) | Lỗi quyền |

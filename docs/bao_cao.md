@@ -2,7 +2,7 @@
 
 Mỗi nghiệp vụ mua, kho, bán, công nợ xem ở đâu và ai xem được. Báo cáo kế toán dùng module OCA `account_financial_report` (cài bởi `rebuild_main_db.py`), còn lại là báo cáo sẵn của Odoo 18 Community. Dữ liệu để báo cáo có số liệu: [Dữ liệu lịch sử](#dữ-liệu-lịch-sử).
 
-Cột **Ai xem** tính từ quyền thật trên `pl_moc_new` (18/12/2026): tài khoản thấy menu khi thuộc nhóm của menu đó và của mọi menu cha. `admin` thấy tất cả nên không ghi lại. `quan_ly_kho` (thêm ngày 25/12/2026) là Inventory / Administrator nên thấy mọi menu kho. Vai trò và nhóm: [phan_quyen.md](phan_quyen.md).
+Cột **Ai xem** tính từ quyền thật trên `pl_moc_new` (18/12/2026): tài khoản thấy menu khi thuộc nhóm của menu đó và của mọi menu cha. `admin` thấy tất cả nên không ghi lại. `quan_ly_kho` (thêm ngày 25/12/2026) là Inventory / Administrator nên thấy mọi menu kho. `giam_doc` từ 28/12/2026 thấy mọi báo cáo trong các bảng dưới và cả 4 dashboard (*Sales*, *Product*, *Warehouse Metrics*, *Invoicing*), nên không ghi lại ở từng dòng. Vai trò và nhóm: [phan_quyen.md](phan_quyen.md).
 
 ## Mua hàng
 

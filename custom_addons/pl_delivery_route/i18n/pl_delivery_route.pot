@@ -718,3 +718,98 @@ msgstr ""
 #: model:res.groups,name:pl_delivery_route.group_delivery_dispatcher
 msgid "Điều phối giao hàng"
 msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__stock_picking__pl_failed_reason__absent
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__pl_delivery_failed__reason__absent
+msgid "Customer absent"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__stock_picking__pl_failed_reason__refused
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__pl_delivery_failed__reason__refused
+msgid "Customer refused the goods"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__stock_picking__pl_failed_reason__address
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__pl_delivery_failed__reason__address
+msgid "Wrong address or phone number"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__stock_picking__pl_failed_reason__vehicle
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__pl_delivery_failed__reason__vehicle
+msgid "Vehicle or road problem"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__stock_picking__pl_failed_reason__other
+#: model:ir.model.fields.selection,name:pl_delivery_route.selection__pl_delivery_failed__reason__other
+msgid "Other"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.actions.act_window,name:pl_delivery_route.pl_delivery_failed_action
+#: model_terms:ir.ui.view,arch_db:pl_delivery_route.pl_delivery_failed_view_form
+#: model_terms:ir.ui.view,arch_db:pl_delivery_route.view_picking_form_pl_delivery_route
+msgid "Delivery Failed"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model,name:pl_delivery_route.model_pl_delivery_failed
+msgid "Failed Delivery"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields,field_description:pl_delivery_route.field_stock_picking__pl_failed_date
+msgid "Last Failed Delivery"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields,field_description:pl_delivery_route.field_stock_picking__pl_failed_reason
+msgid "Failure Reason"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields,field_description:pl_delivery_route.field_pl_delivery_failed__new_date
+msgid "New Delivery Date"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model:ir.model.fields,field_description:pl_delivery_route.field_pl_delivery_failed__note
+msgid "Note"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model_terms:ir.ui.view,arch_db:pl_delivery_route.pl_delivery_failed_view_form
+msgid "Reschedule"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model_terms:ir.ui.view,arch_db:pl_delivery_route.pl_delivery_failed_view_form
+msgid "Discard"
+msgstr ""
+
+#. module: pl_delivery_route
+#: model_terms:ir.ui.view,arch_db:pl_delivery_route.pl_delivery_failed_view_form
+msgid "Use this when the customer received nothing. The goods stay reserved, and the transfer leaves its trip so that a new delivery plan can take it."
+msgstr ""
+
+#. module: pl_delivery_route
+#. odoo-python
+#: code:addons/pl_delivery_route/models/stock_picking.py:0
+msgid "%s is not out for delivery: it is closed or not on a confirmed trip."
+msgstr ""
+
+#. module: pl_delivery_route
+#. odoo-python
+#: code:addons/pl_delivery_route/models/stock_picking.py:0
+msgid "Delivery failed on trip %(trip)s: %(reason)s. New delivery date: %(date)s."
+msgstr ""
+
+#. module: pl_delivery_route
+#. odoo-python
+#: code:addons/pl_delivery_route/wizards/pl_delivery_failed.py:0
+msgid "The new delivery date cannot be in the past."
+msgstr ""

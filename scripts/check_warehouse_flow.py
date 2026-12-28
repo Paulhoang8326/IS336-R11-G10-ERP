@@ -19,6 +19,9 @@ do script tạo nên số lượng và lô không phụ thuộc seed.
 5. Quyền Validate phiếu giao khách: máy quét, thủ kho, NV mua hàng bị từ chối ở mọi đường gọi (nút, hộp thoại
    backorder, cả Batch Transfer, ghi thẳng trạng thái); quản lý kho và điều phối được.
 6. Quyền Apply kiểm kê: máy quét, thủ kho ghi được số đếm, bị từ chối khi Apply ở mọi đường gọi; quản lý kho được.
+7. Hai máy quét mở cùng một phiếu: máy sau không báo xong khống, bấm cùng lúc không ghi trùng, chỉ một lần "đã soạn".
+8. Giao không thành công: phiếu rời chuyến, vẫn giữ hàng đã soạn, kế hoạch mới lấy lại được; thủ kho không bấm được.
+9. Số lượng: đơn mua, đơn bán số âm hoặc bằng 0 bị chặn; nhận quá số đặt bị chặn, kể cả nhận nhiều lần.
 
     python scripts/check_warehouse_flow.py
     python scripts/check_warehouse_flow.py --keep   # giữ pl_warehouse_check để xem trên giao diện
@@ -33,6 +36,7 @@ import os
 import secrets
 import sys
 import xmlrpc.client
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,7 +57,8 @@ THU_KHO, DIEU_PHOI, QUAN_LY = setup_roles.THU_KHO, setup_roles.DIEU_PHOI, setup_
 
 class Bang(check_o2c.Bang):
     BUOC = ["Tài khoản, sản phẩm thử", "Nhận hàng có HSD", "Đặt 10, soạn 10, nhận 8", "Soạn thiếu, giao có backorder",
-            "Trường hợp dễ sai", "Quyền Validate phiếu giao", "Quyền Apply kiểm kê"]
+            "Trường hợp dễ sai", "Quyền Validate phiếu giao", "Quyền Apply kiểm kê", "Hai máy quét một phiếu", "Giao không thành công",
+            "Số âm, nhận quá số đặt"]
 
 
 class Kho:
@@ -104,6 +109,8 @@ class Kho:
             self.mh = kq.get("man_hinh", self.mh)
             sai = kq.get("loi") or (kq.get("thong_bao") or {}).get("loai") == "loi"
             kiem(bool(sai) == bool(loi), f"quét {ma}: {kq.get('loi') or kq.get('thong_bao')}")
+            if kq.get("xong"):  # ô chỉ có một lô thì quét sản phẩm là đủ, không hỏi số lô
+                break
         return kq
 
     def mo(self, pick):
@@ -174,6 +181,7 @@ class Kho:
             od("res.users", "write", u, {"password": mk})
             self.u[login] = Odoo(self.url, self.db, login, mk)
             if login == MAY_QUET:
+                self.mk_may = mk
                 kiem(self.may.dang_nhap(mk) == "/scan", f"{MAY_QUET} không vào được /scan")
         nhom = od.search_read("product.category", [("removal_strategy_id.method", "=", "fefo")], ["id"])[0]["id"]
         for ten, ma in (("a", "2999999999017"), ("b", "2999999999024")):
@@ -424,8 +432,150 @@ class Kho:
         kiem(self.doc("stock.quant", qid, "quantity")["quantity"] == ton - 2, "quản lý kho Apply không đổi tồn")
         return f"2 vai ghi số đếm được, 4 đường Apply bị từ chối; quản lý kho Apply: {ton:g} → {ton - 2:g}"
 
+    def so_lan_soan(self, pick):
+        return self.od("mail.message", "search_count", [("model", "=", "stock.picking"), ("res_id", "=", pick),
+                                                        ("body", "ilike", "waiting for delivery")])
+
+    def buoc_7(self):
+        a, b = self.a, self.b
+        self.nhap(a, "LMAY", 40, self.ngay(97))
+        self.nhap(b, "LMAYB", 40, self.ngay(97))
+        may2 = MayQuet(self.url, self.db)
+        may2.dang_nhap(self.mk_may)
+
+        def ma_cua(pick, sp):
+            return [(O_KE, sp["barcode"], k[0]) for k in self.dong_phieu(pick) if k[1] == sp["id"]]
+
+        def quet2(mh, *ma):
+            for m in ma:
+                kq = may2.api("quet", man_hinh=mh, ma=m)
+                mh = kq.get("man_hinh", mh)
+                if kq.get("xong"):
+                    break
+            return kq
+
+        # Máy 1 soạn xong, máy 2 còn giữ màn hình cũ: quét đúng mã, mã bậy, nhập số, kết thúc đều phải bị báo.
+        pick = self.don((a, 2))[1]
+        mh2 = may2.api("mo_phieu", picking_id=pick)["man_hinh"]
+        kiem(self.soan(pick).get("da_soan"), "máy 1 soạn")
+        for viec, kq in (("quét ô kệ", may2.api("quet", man_hinh=mh2, ma=O_KE)),
+                         ("quét mã bậy", may2.api("quet", man_hinh=mh2, ma="MA-BAY-123")),
+                         ("nhập số", may2.api("so_luong", man_hinh=mh2, so_luong=2)),
+                         ("kết thúc", may2.api("hoan_tat", man_hinh=mh2, soan_thieu=True))):
+            kiem("máy khác" in kq.get("loi", "") and not kq.get("xong"), f"máy 2 {viec}: {kq}")
+        kiem(self.so_lan_soan(pick) == 1, f"ghi đã soạn {self.so_lan_soan(pick)} lần")
+        print(f"  máy 2: {kq['loi']}")
+        # Phiếu hai mặt hàng: mỗi máy lấy một mặt hàng.
+        pick = self.don((a, 2), (b, 2))[1]
+        self.mo(pick)
+        mh2 = may2.api("mo_phieu", picking_id=pick)["man_hinh"]
+        for ma in ma_cua(pick, a):
+            self.quet(*ma)
+        kiem("soạn dở" in may2.api("mo_phieu", picking_id=pick)["thong_bao"]["noi_dung"], "mở phiếu máy khác đang soạn phải nhắc")
+        lai = quet2(mh2, *ma_cua(pick, a)[0])
+        kiem(not lai.get("xong"), f"máy 2 quét lại hàng máy 1 đã lấy: {lai}")
+        print(f"  máy 2 quét lại hàng đã lấy: {lai.get('loi') or lai['thong_bao']['noi_dung']}")
+        mh2 = may2.api("mo_phieu", picking_id=pick)["man_hinh"]
+        for ma in ma_cua(pick, b):
+            kq = quet2(mh2, *ma)
+        kiem(kq.get("da_soan") and not kq["thieu"], f"máy 2 lấy phần còn lại: {kq}")
+        kiem(all(v[0] == v[1] for v in self.dong_phieu(pick).values()), f"{self.dong_phieu(pick)}")
+        # Hai máy quét mã cuối cùng một lúc, lặp lại vài phiếu.
+        for _ in range(4):
+            pick = self.don((b, 2))[1]
+            self.mo(pick)
+            mh2 = may2.api("mo_phieu", picking_id=pick)["man_hinh"]
+            ma = ma_cua(pick, b)[0]
+            self.quet(*ma[:-1])
+            quet2(mh2, *ma[:-1])
+            with ThreadPoolExecutor(2) as ex:
+                kq = list(ex.map(lambda x: x[0].api("quet", man_hinh=x[1], ma=ma[-1]), ((self.may, self.mh), (may2, mh2))))
+            kiem(sum(bool(k.get("xong")) for k in kq) == 1 and sum("máy khác" in k.get("loi", "") for k in kq) == 1,
+                 f"quét cùng lúc: {kq}")
+            kiem(self.so_lan_soan(pick) == 1 and sum(v[1] for v in self.dong_phieu(pick).values()) == 2,
+                 f"{self.so_lan_soan(pick)} lần, {self.dong_phieu(pick)}")
+        return "màn hình cũ bị báo ở 4 thao tác; mỗi máy một mặt hàng được; 4 lần quét cùng lúc, mỗi phiếu ghi một lần"
+
+    def that_bai(self, u, *pick, ngay=1):
+        w = u("pl.delivery.failed", "create", {"reason": "absent", "new_date": self.ngay(ngay), "note": "Gọi không nghe"},
+              context={"active_ids": list(pick), "active_model": "stock.picking"})
+        return u("pl.delivery.failed", "action_apply", [w])
+
+    def buoc_8(self):
+        a, dp = self.a, self.u[DIEU_PHOI]
+        so, pick = self.don((a, 3))
+        self.chan("báo giao thất bại khi chưa có chuyến", lambda: self.that_bai(dp, pick), "not out for delivery")
+        truoc = self.ke_hoach(pick)
+        kiem(all(truoc), f"phải có chuyến, batch: {truoc}")
+        self.soan(pick)
+        giu, ton = self.dong_phieu(pick), self.ton(a)
+        for login in (THU_KHO, MAY_QUET):
+            self.chan(f"{login} báo giao thất bại", lambda: self.that_bai(self.u[login], pick))
+        self.chan("ngày giao lại đã qua", lambda: self.that_bai(dp, pick, ngay=-1), "past")
+        kiem(self.chuyen(pick) == truoc, "bị từ chối mà phiếu đã rời chuyến")
+        gio = self.doc("stock.picking", pick, "scheduled_date")["scheduled_date"][11:]
+        self.that_bai(dp, pick)
+        p = self.doc("stock.picking", pick, "state", "pl_trip_id", "batch_id", "pl_pick_state", "scheduled_date", "pl_failed_reason")
+        kiem(p["state"] == "assigned" and not p["pl_trip_id"] and not p["batch_id"] and p["pl_pick_state"] == "picked", f"{p}")
+        ngay = dt.datetime.fromisoformat(p["scheduled_date"]) + dt.timedelta(hours=7)
+        kiem(ngay.date().isoformat() == self.ngay(1) and p["scheduled_date"][11:] == gio, f"ngày giao mới {p['scheduled_date']}")
+        kiem(self.dong_phieu(pick) == giu and self.ton(a) == ton, "giao thất bại mà số giữ hoặc tồn đổi")
+        self.chan("báo thất bại lần hai", lambda: self.that_bai(dp, pick), "not out for delivery")
+        lai = self.ke_hoach(pick)
+        kiem(all(lai) and lai != truoc, f"kế hoạch mới phải lấy lại phiếu: {lai}, trước {truoc}")
+        self.validate(dp, pick)
+        d = self.od.search_read("sale.order.line", [("order_id", "=", so)], ["qty_delivered"])[0]["qty_delivered"]
+        kiem(d == 3 and self.ton(a) == ton - 3, f"giao lại: đã giao {d:g}, tồn {self.ton(a):g}")
+        return f"{truoc[0]} → {lai[0]}, giữ nguyên hàng đã soạn; giao lại đủ 3"
+
+    def buoc_9(self):
+        od, a, nv, tk = self.od, self.a, self.u[NV_MUA], self.u[THU_KHO]
+        mua = lambda sl: nv("purchase.order", "create", {"partner_id": self.ncc, "order_line": [  # noqa: E731
+            (0, 0, {"product_id": a["id"], "product_qty": sl, "price_unit": 500})]})
+        ban = lambda sl: od("sale.order", "create", {"partner_id": self.khach, "order_line": [  # noqa: E731
+            (0, 0, {"product_id": a["id"], "product_uom_qty": sl, "price_unit": 1000})]})
+        self.chan("đơn mua -5", lambda: mua(-5), "negative")
+        self.chan("đơn bán -5", lambda: ban(-5), "negative")
+        po, so = mua(0), ban(0)
+        self.chan("xác nhận đơn mua 0", lambda: goi(nv, "purchase.order", "button_confirm", [po]), "greater than 0")
+        self.chan("xác nhận đơn bán 0", lambda: goi(od, "sale.order", "action_confirm", [so]), "greater than 0")
+        self.chan("sửa đơn mua thành -1", lambda: nv("purchase.order.line", "write", self.doc("purchase.order", po, "order_line")["order_line"],
+                                                    {"product_qty": -1}), "negative")
+
+        def ghi(pick, lo, sl):
+            ml = od.search_read("stock.move.line", [("picking_id", "=", pick)], ["id"])[0]["id"]
+            # Không ghi picked: trên form, Odoo chỉ đánh dấu lúc Validate, bị chặn thì hoàn lại nên sửa số lại được.
+            tk("stock.move.line", "write", [ml], {"lot_name": lo, "quantity": sl, "expiration_date": self.ngay(95) + " 05:00:00"})
+            return ml
+
+        ton = self.ton(a)
+        pick = self.phieu_nhap(a, 10)
+        ghi(pick, "LDU", 15)
+        self.chan("nhận 15/10", lambda: goi(tk, "stock.picking", "button_validate", [pick]), "More goods received than ordered")
+        kiem(self.ton(a) == ton and self.doc("stock.picking", pick, "state")["state"] == "assigned", "bị chặn mà tồn đổi")
+        ghi(pick, "LDU", 6)
+        self.validate(tk, pick, backorder=True)
+        bo = od.search_read("stock.picking", [("backorder_id", "=", pick)], ["id"])[0]["id"]
+        ghi(bo, "LDU2", 5)
+        self.chan("nhận tiếp 5 khi chỉ còn 4", lambda: goi(tk, "stock.picking", "button_validate", [bo]), "ordered 10, received 11")
+        ml = ghi(bo, "LDU2", 4)
+        self.validate(tk, bo)
+        kiem(self.ton(a) == ton + 10, f"tồn {self.ton(a):g}, cần {ton + 10:g}")
+        self.chan("sửa phiếu nhập đã xong lên 9", lambda: self.u[QUAN_LY]("stock.move.line", "write", [ml], {"quantity": 9}), "More goods received")
+        # Trả nhà cung cấp 4 rồi nhận bù 4: tổng vẫn bằng số đặt, phải cho qua.
+        for goc in (bo, None):
+            goc = goc or tra
+            w = tk("stock.return.picking", "create", {"picking_id": goc}, context={"active_id": goc, "active_model": "stock.picking"})
+            d = tk.search_read("stock.return.picking.line", [("wizard_id", "=", w)], ["id"])[0]["id"]
+            tk("stock.return.picking.line", "write", [d], {"quantity": 4})
+            goi(tk, "stock.return.picking", "action_create_returns", [w])
+            tra = od.search_read("stock.picking", [("return_id", "=", goc)], ["id"])[0]["id"]
+            self.validate(tk, tra)
+        kiem(self.ton(a) == ton + 10, f"trả 4, nhận bù 4: tồn {self.ton(a):g}")
+        return "âm và 0 bị chặn ở mua, bán; 15/10 và 6+5/10 bị chặn; 6+4, trả rồi nhận bù 4 qua được"
+
     def chay(self, bang):
-        for i in range(7):
+        for i in range(len(Bang.BUOC)):
             bang.chay(i, getattr(self, f"buoc_{i}"))
 
 

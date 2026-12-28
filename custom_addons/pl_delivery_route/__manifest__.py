@@ -1,7 +1,7 @@
 {
     "name": "Phan Lam Delivery Route",
     "summary": "Lập kế hoạch giao hàng trong ngày: xếp phiếu xuất lên xe, sắp thứ tự điểm giao, link Google Maps",
-    "version": "18.0.1.2.0",
+    "version": "18.0.1.3.0",
     "category": "Inventory/Delivery",
     "depends": ["stock", "stock_picking_batch"],
     "license": "LGPL-3",
@@ -12,6 +12,7 @@
         "report/loading_sheet.xml",
         "views/pl_vehicle_views.xml",
         "views/pl_delivery_plan_views.xml",
+        "wizards/pl_delivery_failed_views.xml",
         "views/stock_picking_views.xml",
         "views/menus.xml",
     ],

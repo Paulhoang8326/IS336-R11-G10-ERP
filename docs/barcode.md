@@ -134,6 +134,7 @@ Phía server gọi đúng các màn hình quét của `stock_barcodes` như app 
 - Khi xe về, điều phối mở phiếu trên Odoo, sửa *Quantity* bằng số khách thực nhận, *Validate*, chọn *Create Backorder* hoặc *No Backorder*. Lúc này mới trừ tồn và ghi đã giao. Dòng có nhiều lô thì sửa ở chi tiết dòng để chọn đúng lô khách trả lại; sửa thẳng *Quantity* thì Odoo bớt lô được giữ sau cùng.
 - Phiếu đã soạn không tự giữ thêm hàng mới về. Đơn bán tăng số lượng sau khi soạn thì phiếu chuyển lại thành *Picked Short*.
 - Nút *Pick Again* bỏ số đã lấy, đưa phiếu về danh sách chờ soạn.
+- Hai máy mở cùng một phiếu: mở phiếu đang soạn dở thì trang nhắc có thể máy khác đang soạn. Máy kia soạn xong trước thì máy này báo "đã được soạn xong trên máy khác", không báo xong khống. Bấm cùng lúc thì thao tác chạy lần lượt, không ghi trùng.
 - Chỉ điều phối và quản lý kho *Validate* được phiếu giao khách ([phan_quyen.md](phan_quyen.md#nút-cần-nhóm-riêng)).
 
 **Ô gợi ý.** Trước bước quét ô, trang hiện *Ô gợi ý* theo quy tắc cất hàng (putaway), đúng ô Odoo ghi trên phiếu. Phiếu nhiều mặt hàng thì mỗi dòng hàng cũng ghi ô gợi ý của nó. Quét ô khác vẫn làm tiếp được, nhưng trang báo "Ô ... khác ô gợi ý ..." cho tới khi ghi xong lô đó.

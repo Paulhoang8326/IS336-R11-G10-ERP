@@ -9,7 +9,8 @@ Nhân bản pl_moc (hoặc --src) thành pl_portal_check, chạy API (portal/bac
    giờ chốt, có activity "Duyệt đơn từ portal". Body có field lạ / sai kiểu / số lượng âm / giỏ rỗng / sản phẩm
    không bán → 400 và không sinh đơn.
 3. Giao hàng: xác nhận đơn trong Odoo (FEFO giữ lô) → API "Đang soạn hàng"; lập tuyến và xác nhận kế hoạch →
-   API "Đang giao" kèm xe, điểm X/Y, ngày giao; validate phiếu → API "Đã giao", lô/HSD từng dòng đúng như
+   API "Đang giao" kèm xe, điểm X/Y, ngày giao; báo giao không thành công → API "Chờ giao lại" kèm ngày mới, lập kế
+   hoạch ngày mới thì lại "Đang giao"; validate phiếu → API "Đã giao", lô/HSD từng dòng đúng như
    stock.move.line đã done.
 4. Công nợ: xuất và post hóa đơn (lùi ngày cho quá hạn) → tổng nợ từ /api/debt-summary = tổng amount_residual_signed
    của hóa đơn đã post của khách trong Odoo; có hóa đơn quá hạn; PDF hóa đơn tải được.
@@ -283,6 +284,21 @@ class Check:
                 "date": trip["date"]}
         kiem(st["label"] == "Đang giao" and st.get("delivery") == mong, f"sau lập tuyến: {st}, cần {mong}")
         kiem("maps" not in json.dumps(d).lower(), "chi tiết đơn có link bản đồ")
+
+        # Khách vắng: phiếu rời chuyến, dời một ngày, kế hoạch của ngày mới lấy lại.
+        ngay_moi = str(self.ngay_giao + dt.timedelta(days=1))
+        w = ad("pl.delivery.failed", "create", {"picking_ids": [(6, 0, [pk["id"]])], "reason": "absent", "new_date": ngay_moi})
+        ad("pl.delivery.failed", "action_apply", [w])
+        ma, d, _ = self.ks.goi("GET", f"/orders/{self.don_id}")
+        st = d["status"]
+        hen = ad("stock.picking", "read", [pk["id"]], ["scheduled_date"])[0]["scheduled_date"]
+        kiem(st["label"] == "Chờ giao lại" and dt.datetime.fromisoformat(st["redeliveryDate"].replace("Z", "+00:00"))
+             == dt.datetime.fromisoformat(hen + "+00:00"), f"giao không thành công: {st}, phiếu dời tới {hen}")
+        plan = ad("pl.delivery.plan", "create", {"date": ngay_moi, "warehouse_id": kho})
+        ad("pl.delivery.plan", "action_compute_routes", [plan])
+        ad("pl.delivery.plan", "action_confirm", [plan])
+        ma, d, _ = self.ks.goi("GET", f"/orders/{self.don_id}")
+        kiem(d["status"]["label"] == "Đang giao" and d["status"]["delivery"]["date"] == ngay_moi, f"giao lại: {d['status']}")
 
         moves = ad("stock.move", "search", [("picking_id", "=", pk["id"])])
         ad("stock.move", "write", moves, {"picked": True})

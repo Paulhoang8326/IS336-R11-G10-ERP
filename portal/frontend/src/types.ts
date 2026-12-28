@@ -26,6 +26,7 @@ export interface OrderStatus {
   label: string;
   delivery?: { vehicle: string; stop: number; stops: number; date: string | null };
   note?: string;
+  redeliveryDate?: string | null;
 }
 
 export interface OrderSummary {

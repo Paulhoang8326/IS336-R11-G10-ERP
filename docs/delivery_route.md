@@ -56,6 +56,16 @@ Thẻ *Trips* có mỗi xe một dòng: số điểm, tải (kg), % tải trọn
 
 Với bộ demo: các đơn được xác nhận ngày 29/10/2026 (ngày mốc), nên phiếu xuất có *Scheduled Date* là 29/10/2026. Tạo kế hoạch với ngày giao **29/10/2026** (hoặc sau đó) thì lấy được cả 81 phiếu. Số kế hoạch dạng `DP/2026/0001`. Database mới mà xác nhận đơn vào hôm nay thì phiếu mang ngày hôm nay, khi đó chọn ngày giao là hôm nay.
 
+### Giao không thành công
+
+Xe đã đi nhưng khách không nhận gì (vắng, từ chối, sai địa chỉ...): điều phối mở phiếu giao, bấm **Delivery Failed**, chọn lý do và ngày giao lại. Nhiều phiếu một lúc thì chọn trong danh sách phiếu, *Action > Delivery Failed*. Nút chỉ hiện khi phiếu đang thuộc chuyến đã xác nhận, cho Điều phối giao hàng và Inventory / Administrator.
+
+- Phiếu rời chuyến và Batch Transfer, *Scheduled Date* sang ngày mới, vẫn Ready và vẫn giữ đúng lô đã soạn. Tồn không đổi vì phiếu chưa *Validate*.
+- Kế hoạch của ngày mới lấy lại phiếu này. Chuyến cũ vẫn liệt kê phiếu để biết hôm đó xe chở gì.
+- Lịch sử phiếu ghi chuyến, lý do, ngày giao lại. Portal hiện "Chờ giao lại" và ngày mới.
+
+Khách nhận một phần thì không dùng nút này: sửa *Quantity* rồi *Validate*, phần còn lại thành backorder.
+
 ### Phiếu xếp hàng lên xe
 
 Nút **Print** trên form chuyến, hoặc chọn các chuyến ở danh sách rồi *Print > Loading Sheet*, in phiếu xếp hàng (PDF). Đầu phiếu: xe, tải trọng, ngày giao, tổng tải, tổng km, số điểm. Thân phiếu liệt kê điểm dừng **ngược thứ tự giao**: điểm giao cuối xếp lên xe trước, nằm trong cùng thùng xe; điểm giao đầu tiên xếp sau cùng, sát cửa xe. Mỗi điểm ghi thứ tự xếp, thứ tự giao, khách, địa chỉ, số phiếu xuất, tải kg và từng dòng hàng đã giữ (mã, tên, số lượng, đơn vị, lô) lấy từ move line của phiếu. Phiếu có dòng chú thích "Xếp theo thứ tự từ trên xuống; điểm giao đầu tiên nằm sát cửa xe." (bản tiếng Anh khi người dùng để giao diện tiếng Anh).

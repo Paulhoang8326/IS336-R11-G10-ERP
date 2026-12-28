@@ -13,6 +13,9 @@ Nhân bản pl_moc thành pl_po_approval_check rồi làm lần lượt (đơn m
 3. NV mua hàng tạo và xác nhận đơn B; Giám đốc bấm Cancel: "cancel", không có phiếu nhập.
 4. NV mua hàng tạo đơn C rất nhỏ (1 đơn vị, đơn giá 1 đ) và xác nhận: vẫn phải "to approve". Ra thẳng
    "purchase" nghĩa là ngưỡng tiền đang khác 0 hoặc NV mua hàng có quyền duyệt: FAIL.
+5. Sửa đơn sau khi duyệt: NV mua hàng tăng số lượng, tăng giá, giảm chiết khấu, đổi đơn vị lớn hơn, đổi sản phẩm, thêm
+   dòng đều bị từ chối, ghi thẳng trên dòng hay qua đơn; giảm số lượng, đổi ngày, ghi chú thì được. Giám đốc sửa tăng
+   được, phiếu nhập tăng theo. Đơn chưa duyệt thì NV mua hàng vẫn sửa tự do.
 
 Cuối cùng in bảng từng bước PASS/FAIL kèm số đơn. Sai điều nào thì in FAIL, mã thoát khác 0.
 
@@ -48,7 +51,7 @@ THUNG = 10
 
 class Bang(check_o2c.Bang):
     BUOC = ["Cấu hình duyệt, hai tài khoản", "NV mua hàng xác nhận: chờ duyệt", "Giám đốc duyệt",
-            "Giám đốc hủy", "Đơn rất nhỏ vẫn chờ duyệt"]
+            "Giám đốc hủy", "Đơn rất nhỏ vẫn chờ duyệt", "Sửa đơn sau khi duyệt"]
 
 
 class Duyet:
@@ -141,8 +144,47 @@ class Duyet:
              f"có quyền duyệt")
         return f"{r['name']} {r['amount_total']:,.0f} đ: to approve"
 
+    def buoc_5(self):
+        od, nv, gd = self.od, self.nv, self.gd
+        r = self.tao_va_xac_nhan("D", 10, don_gia=500)
+        dong = od("purchase.order.line", "search", [("order_id", "=", r["id"])])
+        nv("purchase.order.line", "write", dong, {"product_qty": 12})  # chưa duyệt: sửa tự do
+        nv("purchase.order.line", "write", dong, {"product_qty": 10, "price_unit": 500, "discount": 10})
+        goi(gd, "purchase.order", "button_approve", [r["id"]])
+        truong = ["product_id", "product_qty", "product_uom", "price_unit", "discount", "price_total"]
+        goc = od("purchase.order.line", "read", dong, fields=truong)[0]
+        khac = od.search_read("product.product", [("purchase_ok", "=", True), ("id", "!=", self.sp["id"])], ["id"], order="id")[0]["id"]
+        uom = od("uom.uom", "read", [goc["product_uom"][0]], fields=["category_id"])[0]["category_id"][0]
+        lon = od.search_read("uom.uom", [("category_id", "=", uom), ("uom_type", "=", "bigger")], ["name"], order="factor")
+        sua = {"tăng số lượng": {"product_qty": 100}, "tăng giá": {"price_unit": 501}, "giảm số lượng nhưng tăng giá":
+               {"product_qty": 1, "price_unit": 4000}, "bỏ chiết khấu": {"discount": 0}, "đổi sản phẩm": {"product_id": khac}}
+        if lon:
+            sua["đổi đơn vị lớn hơn"] = {"product_uom": lon[0]["id"]}
+        viec = {ten: (lambda v=v: nv("purchase.order.line", "write", dong, v)) for ten, v in sua.items()}
+        viec["tăng qua đơn"] = lambda: nv("purchase.order", "write", [r["id"]], {"order_line": [(1, dong[0], {"product_qty": 11})]})
+        viec["thêm dòng"] = lambda: nv("purchase.order", "write", [r["id"]], {"order_line": [
+            (0, 0, {"product_id": khac, "product_qty": 1, "price_unit": 1})]})
+        for ten, ham in viec.items():
+            try:
+                ham()
+            except xmlrpc.client.Fault as e:
+                kiem("already approved" in e.faultString, f"{ten}: lỗi khác: {e.faultString[-300:]}")
+                print(f"  chặn đúng: {ten}")
+            else:
+                kiem(False, f"{NV_MUA} {ten} trên đơn đã duyệt mà không bị chặn")
+        kiem(od("purchase.order.line", "read", dong, fields=truong)[0] == goc, "bị chặn mà dòng đơn đã đổi")
+        cho_nhap = lambda: sum(m["product_uom_qty"] for m in od.search_read(  # noqa: E731
+            "stock.move", [("purchase_line_id", "in", dong), ("state", "!=", "cancel")], ["product_uom_qty"]))
+        nv("purchase.order.line", "write", dong, {"product_qty": 8, "date_planned": "2027-01-05 01:00:00"})
+        nv("purchase.order", "write", [r["id"]], {"notes": "Giao buổi sáng"})
+        sau = od("purchase.order.line", "read", dong, fields=truong)[0]
+        kiem((sau["product_qty"], sau["price_unit"], cho_nhap()) == (8, 500, 8), f"giảm 10 còn 8: {sau}, phiếu nhập {cho_nhap():g}")
+        gd("purchase.order.line", "write", dong, {"product_qty": 20})
+        kiem(cho_nhap() == 20, f"Giám đốc tăng lên 20, phiếu nhập {cho_nhap():g}")
+        return f"{r['name']}: {len(viec)} cách sửa tăng bị chặn; NV giảm 10 còn 8 được, Giám đốc tăng lên 20 được"
+
     def chay(self, bang):
-        for so_buoc in range(5):
+        for so_buoc in range(len(Bang.BUOC)):
             bang.chay(so_buoc, getattr(self, f"buoc_{so_buoc}"))
 
 
@@ -175,7 +217,7 @@ def main():
         else:
             ql.xoa(args.db)
             print(f"\nĐã xóa {args.db}")
-    print("PASS: mọi đơn mua của NV mua hàng chờ Giám đốc duyệt, Giám đốc duyệt và hủy được")
+    print("PASS: mọi đơn mua của NV mua hàng chờ Giám đốc duyệt, Giám đốc duyệt và hủy được, duyệt rồi không sửa tăng được")
 
 
 if __name__ == "__main__":
