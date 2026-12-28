@@ -171,11 +171,12 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
 
 - **Vai**: NVKD, `nv_kinh_doanh` (cửa sổ A); xem lô bằng `thu_kho` (cửa sổ C).
 - **Menu**: Sales > Orders > Quotations > `S00085`, `S00086`; Inventory > Products > Lots / Serial Numbers, tìm `NCC01-0064`.
-- **Thao tác**: Confirm `S00085` (tạp hóa) và `S00086` (khách sạn). Mở Delivery của từng đơn, tab Operations, bấm biểu tượng chi tiết ở dòng bột nếp. Mở danh sách lô của bột nếp để thấy cột Remaining Shelf Life (%).
+- **Thao tác**: Confirm `S00085` (tạp hóa): hiện hộp **Not Enough Stock** vì Tea+ không đủ, bấm **Confirm Anyway**. Confirm `S00086` (khách sạn): đủ hàng, không hỏi. Mở Delivery của từng đơn, tab Operations, bấm biểu tượng chi tiết ở dòng bột nếp. Mở danh sách lô của bột nếp để thấy cột Remaining Shelf Life (%).
 - **Kết quả phải thấy**:
   - Phiếu tạp hóa (mức 30%) giữ lô gần nhất `L260616` `[8a]`.
   - Phiếu khách sạn (mức 60%) bỏ qua `L260616` (chỉ còn khoảng 45%), giữ `L260907`, không lấy lô xa nhất `L261208` `[8b]`.
-- **Thuyết minh**: "Vẫn là FEFO, hết hạn trước xuất trước, nhưng chỉ xét lô còn đủ hạn dùng tối thiểu của nhóm khách tính đến ngày giao. Lô cận date vẫn đi cho tạp hóa, không bị hủy."
+  - Hộp hỏi của `S00085`: Tea+ đặt 288, giao được 216, thiếu 72 chai (12, 9, 3 thùng); lịch sử đơn ghi lại đúng bảng này `[8c]`.
+- **Thuyết minh**: "Vẫn là FEFO, hết hạn trước xuất trước, nhưng chỉ xét lô còn đủ hạn dùng tối thiểu của nhóm khách tính đến ngày giao. Lô cận date vẫn đi cho tạp hóa, không bị hủy. Tea+ thiếu 3 thùng thì hệ thống báo trước cho NVKD, không chặn: giao phần có, phần thiếu xem ở bước 11."
 
 #### Bước 9. Lập tuyến 4 xe, mở Google Maps (1 phút 15 giây)
 
@@ -294,6 +295,7 @@ Chạy `python3 scripts/check_demo.py`, cuối output có mục *Điều kiểm 
 | 7 | 7b | Approve Credit → Sales Order, phiếu Ready | `action_pl_credit_approve` bằng `ql_ban_hang`: `state = sale`, `pl_credit_state = approved`, phiếu `assigned` |
 | 8 | 8a | Tạp hóa giữ `L260616` | Lô trên dòng giữ bột nếp của phiếu tạp hóa đúng bằng lô gần nhất |
 | 8 | 8b | Khách sạn giữ `L260907`, bỏ `L260616`, không lấy `L261208` | Lô trên dòng giữ bột nếp của phiếu khách sạn đúng bằng lô thứ hai |
+| 8 | 8c | Chỉ đơn tạp hóa bị hỏi: Tea+ đặt 288, giao được 216, thiếu 72 | `action_pl_confirm` bằng `nv_kinh_doanh` trả hộp `pl.sale.shortage.confirm` với đúng ba số cho đơn tạp hóa, rồi `action_confirm_anyway`; đơn khách sạn xác nhận ngay |
 | 9 | 9a | 4 chuyến, 4 xe, không quá tải | `action_compute_routes` bằng `dieu_phoi`: 4 `pl.delivery.trip`, 4 xe khác nhau, `weight ≤ capacity_kg` |
 | 9 | 9b | 5 phiếu kịch bản có trong chuyến | Mọi phiếu kịch bản nằm trong `picking_ids` của một `pl.delivery.stop` |
 | 9 | 9c | Link Maps mỗi xe, xuất phát từ kho | `maps_url` bắt đầu `https://www.google.com/maps/dir/?api=1&` và chứa tọa độ kho |

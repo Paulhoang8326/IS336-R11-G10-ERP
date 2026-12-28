@@ -24,8 +24,78 @@ msgid ""
 msgstr ""
 
 #. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_order_form_pl_shortage
+msgid ""
+"<small>Goods reserved for other orders and lots below the customer's minimum"
+" shelf life are not counted.</small>"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_order_form_pl_shortage
+msgid "<strong>Not enough stock to deliver this order in full.</strong>"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid "Back to Quotation"
+msgstr ""
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Can Deliver"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid "Confirm Anyway"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model,name:pl_fefo_pick.model_pl_sale_shortage_confirm
+msgid "Confirm Order Without Enough Stock"
+msgstr ""
+
+#. module: pl_fefo_pick
 #: model:ir.model,name:pl_fefo_pick.model_res_partner
 msgid "Contact"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__id
+msgid "ID"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid ""
+"If you confirm, the available goods can be delivered first and the rest "
+"waits for new stock."
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__write_date
+msgid "Last Updated on"
 msgstr ""
 
 #. module: pl_fefo_pick
@@ -59,6 +129,39 @@ msgid "Min. Shelf Life at Delivery must be between 0 and 100%."
 msgstr ""
 
 #. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__shortage_html
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_sale_order__pl_shortage_html
+msgid "Not Enough Stock"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__order_id
+msgid "Order"
+msgstr ""
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid ""
+"Order confirmed without enough stock. The short quantity waits for new "
+"stock:"
+msgstr ""
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Ordered"
+msgstr ""
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Product"
+msgstr ""
+
+#. module: pl_fefo_pick
 #: model:ir.model,name:pl_fefo_pick.model_stock_quant
 msgid "Quants"
 msgstr ""
@@ -81,8 +184,19 @@ msgid ""
 msgstr ""
 
 #. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Short"
+msgstr ""
+
+#. module: pl_fefo_pick
 #: model:ir.model,name:pl_fefo_pick.model_stock_move
 msgid "Stock Move"
+msgstr ""
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid "There is not enough stock to deliver this order in full:"
 msgstr ""
 
 #. module: pl_fefo_pick

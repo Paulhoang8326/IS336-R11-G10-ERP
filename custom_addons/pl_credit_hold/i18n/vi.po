@@ -46,6 +46,11 @@ msgid "Approve Credit"
 msgstr "Duyệt"
 
 #. module: pl_credit_hold
+#: model:ir.model,name:pl_credit_hold.model_pl_sale_shortage_confirm
+msgid "Confirm Order Without Enough Stock"
+msgstr "Xác nhận đơn khi thiếu hàng"
+
+#. module: pl_credit_hold
 #. odoo-python
 #: code:addons/pl_credit_hold/models/sale_order.py:0
 msgid "Confirmed directly by Sales Manager."

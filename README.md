@@ -44,7 +44,7 @@ IS336-R11-G10-ERP/
 │   ├── pl_barcode_camera/       # quét mã vạch bằng camera trong app Barcodes
 │   ├── pl_credit_hold/          # giữ đơn bán chờ Quản lý bán hàng duyệt khi vượt hạn mức hoặc có nợ quá hạn
 │   ├── pl_delivery_route/       # kế hoạch giao hàng: xếp phiếu xuất lên xe, sắp tuyến, Maps, lô phiếu, phiếu xếp hàng
-│   ├── pl_fefo_pick/            # giữ hàng cho đơn bán chỉ từ lô còn đủ hạn dùng tối thiểu của khách
+│   ├── pl_fefo_pick/            # giữ hàng cho đơn bán chỉ từ lô còn đủ hạn dùng tối thiểu của khách, hỏi lại khi bán thiếu hàng
 │   ├── pl_product_barcode/      # nút Generate Barcode sinh EAN-13 nội bộ
 │   ├── pl_purchase_replenish/   # NV mua hàng (Purchase / User) dùng màn hình Replenishment, tạo RFQ từ quy tắc Min/Max
 │   └── pl_scan_mobile/          # trang quét /scan cho điện thoại: nhận hàng, soạn hàng, kiểm kê
@@ -82,7 +82,7 @@ IS336-R11-G10-ERP/
 │   ├── quyen_vai_tro.py         # in ma trận vai trò x chức năng từ quyền thật (docs/phan_quyen.md)
 │   ├── bao_cao.py               # mở báo cáo OCA (tuổi nợ) qua phiên web, dùng trong check_roles, seed_history
 │   ├── rebuild_main_db.py       # dựng lại pl_moc từ seed hiện tại, giữ bản cũ và backup
-│   ├── check_credit_hold.py     # chạy thử pl_credit_hold (8 case duyệt công nợ) trên bản nhân bản của pl_moc
+│   ├── check_credit_hold.py     # chạy thử pl_credit_hold (9 case duyệt công nợ, cảnh báo thiếu hàng) trên bản nhân bản của pl_moc
 │   ├── check_warehouse_flow.py  # luồng kho theo vai trò: nhận có HSD, soạn, giao thiếu, quyền Validate và Apply
 │   ├── check_roles.py           # đăng nhập từng vai trò: việc của mình làm được, việc ngoài quyền bị chặn
 │   ├── check_po_approval.py     # Giám đốc duyệt đơn mua, NV mua hàng không tự duyệt được

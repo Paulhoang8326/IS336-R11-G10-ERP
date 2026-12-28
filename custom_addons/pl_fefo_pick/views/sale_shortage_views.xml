@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_pl_shortage" model="ir.ui.view">
+        <field name="name">sale.order.form.pl_shortage</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <!-- Hai nút Confirm chuẩn (báo giá đã gửi, báo giá nháp) chuyển sang nút có hỏi lại khi thiếu hàng. -->
+            <xpath expr="//header/button[@id='action_confirm']" position="attributes">
+                <attribute name="name">action_pl_confirm</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_confirm']" position="attributes">
+                <attribute name="name">action_pl_confirm</attribute>
+            </xpath>
+            <xpath expr="//div[hasclass('alert-warning')][field[@name='partner_credit_warning']]" position="after">
+                <div class="alert alert-warning" role="alert" invisible="not pl_shortage_html">
+                    <strong>Not enough stock to deliver this order in full.</strong>
+                    <field name="pl_shortage_html" readonly="1"/>
+                    <small>Goods reserved for other orders and lots below the customer's minimum shelf life are not counted.</small>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_pl_sale_shortage_confirm_form" model="ir.ui.view">
+        <field name="name">pl.sale.shortage.confirm.form</field>
+        <field name="model">pl.sale.shortage.confirm</field>
+        <field name="arch" type="xml">
+            <form>
+                <p>There is not enough stock to deliver this order in full:</p>
+                <field name="shortage_html" readonly="1" nolabel="1"/>
+                <p class="mt-3 mb-0">If you confirm, the available goods can be delivered first and the rest waits for new stock.</p>
+                <footer>
+                    <button name="action_confirm_anyway" type="object" string="Confirm Anyway" class="btn-primary" data-hotkey="q"/>
+                    <button special="cancel" string="Back to Quotation" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

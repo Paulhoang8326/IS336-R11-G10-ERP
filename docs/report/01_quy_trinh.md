@@ -47,8 +47,8 @@ Dùng cho: 3.2.
 
 | # | Ai | Màn hình, nút | Odoo xử lý | Chứng từ, trạng thái |
 | --- | --- | --- | --- | --- |
-| 1 | NV kinh doanh | *Sales > Orders > Quotations*, *New*. Chọn khách, sản phẩm, số lượng, *Delivery Date* | Lấy bảng giá, hạn thanh toán theo khách. Có cảnh báo khi nợ vượt hạn mức | Báo giá `S...`, *Quotation* |
-| 2 | NV kinh doanh | *Confirm* | `pl_credit_hold` xét hạn mức nợ và hóa đơn quá hạn | Không vi phạm: sang bước 4. Vi phạm: vẫn *Quotation*, *Pending Credit Approval*, Odoo giao việc To-Do cho quản lý |
+| 1 | NV kinh doanh | *Sales > Orders > Quotations*, *New*. Chọn khách, sản phẩm, số lượng, *Delivery Date* | Lấy bảng giá, hạn thanh toán theo khách. Có cảnh báo khi nợ vượt hạn mức và khi đặt nhiều hơn hàng giao được | Báo giá `S...`, *Quotation* |
+| 2 | NV kinh doanh | *Confirm*. Thiếu hàng thì hiện hộp hỏi lại, chọn *Confirm Anyway* hoặc *Back to Quotation* | `pl_credit_hold` xét hạn mức nợ và hóa đơn quá hạn | Không vi phạm: sang bước 4. Vi phạm: vẫn *Quotation*, *Pending Credit Approval*, Odoo giao việc To-Do cho quản lý |
 | 3 | Quản lý bán hàng | *Approve Credit* hoặc *Reject Credit* trên đơn | Duyệt: tự xác nhận đơn. Từ chối: hủy đơn. Ghi người quyết định vào lịch sử của đơn | *Sales Order* hoặc *Cancelled* |
 | 4 | Odoo | | Tạo phiếu xuất, giữ lô còn đủ hạn dùng theo nhóm khách, lô hết hạn sớm lấy trước | `PL/OUT/...`, *Ready* |
 | 5 | Kho, điều phối, tài xế | Soạn và giao, xem [mục 5](#5-xuất-kho-và-giao-hàng) | Trừ tồn, ghi số đã giao | Phiếu xuất *Done* |
@@ -60,7 +60,8 @@ Nhánh giữ đơn, lần chạy 26/12: đơn 11.628.360 đ của khách đang n
 | --- | --- | --- |
 | Vượt hạn mức hoặc có hóa đơn quá hạn | Bước 2, 3 | Đã chạy 25/12 |
 | Quản lý tự bấm *Confirm* đơn vi phạm | Đơn qua thẳng, có ghi chú lý do | Đã chạy 25/12 |
-| Không đủ lô còn đủ hạn dùng | Đơn vẫn xác nhận, chỉ giữ phần đạt. Phần thiếu giao sau hoặc bỏ | [fefo_pick.md](../fefo_pick.md#kiểm-tra), 17/11/2026 |
+| Đặt nhiều hơn hàng giao được | Báo giá nêu mặt hàng thiếu: đặt, giao được, thiếu. *Confirm* thì hỏi lại, không chặn. Lịch sử đơn ghi phần thiếu, phần đó chờ hàng về | [fefo_pick.md](../fefo_pick.md#cảnh-báo-khi-bán-nhiều-hơn-hàng-giao-được), 29/12/2026 |
+| Không đủ lô còn đủ hạn dùng | Như trên, lô không đủ hạn không tính là giao được. Đơn vẫn xác nhận, chỉ giữ phần đạt. Phần thiếu giao sau hoặc bỏ | [fefo_pick.md](../fefo_pick.md#kiểm-tra), 17/11/2026 |
 | Giao thiếu, hẹn giao bù | *Validate* phiếu với số thực giao, *Create Backorder* | [o2c_check.md](../o2c_check.md#kết-quả), 17/11/2026 |
 | Giao thiếu, bỏ phần thiếu | *Validate*, *No Backorder* | Như trên |
 | Khách nhận thiếu lúc giao | Điều phối sửa *Quantity* trước khi *Validate* | Lần chạy 26/12: đặt 12, nhận 10, hóa đơn 10 |
