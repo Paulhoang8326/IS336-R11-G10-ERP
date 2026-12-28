@@ -26,9 +26,79 @@ msgstr ""
 "%(product)s, lô %(lot)s: còn %(remaining)s%% hạn dùng vào ngày %(date)s, khách yêu cầu %(required)s%%"
 
 #. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_order_form_pl_shortage
+msgid ""
+"<small>Goods reserved for other orders and lots below the customer's minimum"
+" shelf life are not counted.</small>"
+msgstr "<small>Không tính hàng đã giữ cho đơn khác và lô không đủ hạn dùng tối thiểu của khách.</small>"
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_order_form_pl_shortage
+msgid "<strong>Not enough stock to deliver this order in full.</strong>"
+msgstr "<strong>Không đủ hàng để giao hết đơn này.</strong>"
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid "Back to Quotation"
+msgstr "Quay lại báo giá"
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Can Deliver"
+msgstr "Giao được"
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid "Confirm Anyway"
+msgstr "Vẫn xác nhận"
+
+#. module: pl_fefo_pick
+#: model:ir.model,name:pl_fefo_pick.model_pl_sale_shortage_confirm
+msgid "Confirm Order Without Enough Stock"
+msgstr "Xác nhận đơn khi thiếu hàng"
+
+#. module: pl_fefo_pick
 #: model:ir.model,name:pl_fefo_pick.model_res_partner
 msgid "Contact"
 msgstr "Liên hệ"
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__create_uid
+msgid "Created by"
+msgstr "Người tạo"
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__create_date
+msgid "Created on"
+msgstr "Ngày tạo"
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__display_name
+msgid "Display Name"
+msgstr "Tên hiển thị"
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__id
+msgid "ID"
+msgstr "ID"
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid ""
+"If you confirm, the available goods can be delivered first and the rest "
+"waits for new stock."
+msgstr "Nếu xác nhận, phần có sẵn được giao trước, phần thiếu chờ hàng về."
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__write_uid
+msgid "Last Updated by"
+msgstr "Người cập nhật cuối"
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__write_date
+msgid "Last Updated on"
+msgstr "Ngày cập nhật cuối"
 
 #. module: pl_fefo_pick
 #: model:ir.model,name:pl_fefo_pick.model_stock_lot
@@ -62,6 +132,39 @@ msgid "Min. Shelf Life at Delivery must be between 0 and 100%."
 msgstr "Hạn dùng còn lại tối thiểu khi giao phải từ 0 đến 100%."
 
 #. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__shortage_html
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_sale_order__pl_shortage_html
+msgid "Not Enough Stock"
+msgstr "Thiếu hàng"
+
+#. module: pl_fefo_pick
+#: model:ir.model.fields,field_description:pl_fefo_pick.field_pl_sale_shortage_confirm__order_id
+msgid "Order"
+msgstr "Đơn hàng"
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid ""
+"Order confirmed without enough stock. The short quantity waits for new "
+"stock:"
+msgstr "Đơn được xác nhận khi thiếu hàng. Phần thiếu chờ hàng về:"
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Ordered"
+msgstr "Đặt"
+
+#. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Product"
+msgstr "Sản phẩm"
+
+#. module: pl_fefo_pick
 #: model:ir.model,name:pl_fefo_pick.model_stock_quant
 msgid "Quants"
 msgstr "Quant"
@@ -85,9 +188,20 @@ msgstr ""
 "Phần hạn dùng của sản phẩm còn lại tính đến hôm nay, âm khi đã hết hạn. Chỉ hiện khi lô có ngày hết hạn."
 
 #. module: pl_fefo_pick
+#. odoo-python
+#: code:addons/pl_fefo_pick/models/sale_shortage.py:0
+msgid "Short"
+msgstr "Thiếu"
+
+#. module: pl_fefo_pick
 #: model:ir.model,name:pl_fefo_pick.model_stock_move
 msgid "Stock Move"
 msgstr "Dịch chuyển kho"
+
+#. module: pl_fefo_pick
+#: model_terms:ir.ui.view,arch_db:pl_fefo_pick.view_pl_sale_shortage_confirm_form
+msgid "There is not enough stock to deliver this order in full:"
+msgstr "Không đủ hàng để giao hết đơn này:"
 
 #. module: pl_fefo_pick
 #. odoo-python

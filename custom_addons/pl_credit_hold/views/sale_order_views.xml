@@ -7,7 +7,7 @@
         <field name="arch" type="xml">
             <xpath expr="//header/button[@id='action_confirm']" position="before">
                 <button
-                    name="action_pl_credit_approve"
+                    name="action_pl_credit_approve_ask"
                     string="Approve Credit"
                     type="object"
                     class="btn-primary"
