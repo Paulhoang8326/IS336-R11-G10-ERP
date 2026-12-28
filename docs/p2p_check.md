@@ -110,10 +110,16 @@ Mọi đơn mua phải qua Giám đốc duyệt, kể cả đơn nhỏ. Cấu h�
 
 | Tài khoản | Login | Quyền |
 | --- | --- | --- |
-| Giám đốc | `giam_doc` | Purchase / Administrator |
+| Giám đốc | `giam_doc` | Purchase / Administrator (quyền xem bán hàng, kho, hóa đơn: [phan_quyen.md](phan_quyen.md#vai-trò)) |
 | NV mua hàng | `nv_mua_hang` | Purchase / User, Inventory / User (xem tồn và dự báo khi lập đơn). Không có Purchase / Administrator |
 
 Luồng: NV mua hàng lập RFQ, bấm *Confirm Order*: đơn sang *To Approve*, chưa có phiếu nhập. NV mua hàng bấm *Approve Order* thì Odoo bỏ qua, đơn vẫn chờ. Giám đốc mở *Purchase > Orders > Requests for Quotation*, lọc *To Approve* (menu *Purchase Orders* chỉ hiện đơn đã duyệt), bấm *Approve Order* (đơn sang *Purchase Order*, sinh phiếu nhập) hoặc *Cancel*.
+
+Module `pl_purchase_replenish` chặn thêm ba việc:
+
+- **Số lượng âm hoặc bằng 0**: đơn mua số âm có tổng âm, nhỏ hơn mọi ngưỡng nên từng qua thẳng bước duyệt. Giờ số âm không lưu được, đơn có dòng bằng 0 không xác nhận được. Trả hàng thì dùng *Return* trên phiếu nhập. Đơn bán cũng chặn như vậy (`pl_credit_hold`).
+- **Nhận quá số đặt**: *Validate* phiếu nhập báo lỗi khi tổng đã nhận của dòng đơn mua lớn hơn số đặt, tính cả các lần nhận trước. Hàng dư cần đơn mua riêng, để Giám đốc duyệt phần tăng thêm. Trả nhà cung cấp rồi nhận bù vẫn được.
+- **Sửa tăng đơn đã duyệt**: NV mua hàng không tăng được số lượng, đơn giá, không bỏ chiết khấu, đổi sản phẩm hay thêm dòng. Cần mua thêm thì lập đơn mới để Giám đốc duyệt, hoặc nhờ Giám đốc sửa đơn cũ. Giảm số lượng, đổi ngày, ghi chú vẫn sửa được; đã giảm thì tăng lại cũng cần Giám đốc.
 
 `scripts/setup_purchase.py --db <db>` ghi cấu hình và hai tài khoản; `rebuild_main_db.py` chạy nó ở bước 4 và kiểm lại ở bước 5. Mật khẩu hai tài khoản lấy từ `GIAM_DOC_PASSWORD`, `NV_MUA_HANG_PASSWORD` (xem `.env.example`). Chạy lại không đổi gì; tài khoản thừa nhóm thì bị ghi đè về đúng nhóm trên.
 
