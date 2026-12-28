@@ -1,1 +1,1 @@
-from . import mail_activity, sale_order
+from . import mail_activity, sale_order, sale_quantity

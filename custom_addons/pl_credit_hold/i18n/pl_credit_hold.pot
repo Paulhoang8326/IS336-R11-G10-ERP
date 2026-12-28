@@ -212,3 +212,15 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:pl_credit_hold.view_order_form_pl_credit_hold
 msgid "This order is on credit hold pending Sales Manager approval."
 msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_quantity.py:0
+msgid "%(order)s cannot be confirmed, the quantity must be greater than 0: %(products)s"
+msgstr ""
+
+#. module: pl_credit_hold
+#. odoo-python
+#: code:addons/pl_credit_hold/models/sale_quantity.py:0
+msgid "The quantity of %s cannot be negative. To take goods back, use Return on the delivery."
+msgstr ""
