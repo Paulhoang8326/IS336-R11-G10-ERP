@@ -113,10 +113,21 @@ Revoke portal hay lưu trữ user trong Odoo có hiệu lực trong khoảng đ�
 | GET | `/api/invoices/:id/pdf` | PDF hóa đơn |
 | GET | `/api/health` | Kiểm tra sống |
 
-Trạng thái đơn: **Chờ duyệt** (báo giá) → **Đã xác nhận** → **Đang soạn hàng** (phiếu xuất đã giữ hàng) → **Đang giao**
-(phiếu nằm trong chuyến của kế hoạch giao hàng đã xác nhận: xe, "điểm X/Y", ngày giao) → **Đã giao** / **Giao thiếu**
-(có dòng giao chưa đủ, hoặc còn backorder chờ giao). Portal không trả link Google Maps của tuyến hay thông tin nào
-của các điểm giao khác.
+Trạng thái đơn: **Chờ duyệt** (báo giá) → **Đã xác nhận** → **Đang soạn hàng** (phiếu xuất đã giữ hàng, kể cả khi đã
+được xếp chuyến mà kho chưa soạn xong) → **Đang giao** (phiếu nằm trong chuyến của kế hoạch giao hàng đã xác nhận và đã
+soạn xong: xe, "điểm X/Y", ngày giao) → **Đã giao** / **Giao thiếu** (có dòng giao chưa đủ, hoặc còn backorder chờ giao).
+Portal không trả link Google Maps của tuyến hay thông tin nào của các điểm giao khác.
+
+- **Soạn xong** là *Picking Status* = *Picked* hoặc *Picked Short* (`pl_pick_state`, module `pl_scan_mobile`), do trang
+  `/scan` hoặc nút *Finish Picking* ghi. Phiếu soạn ngoài `/scan` không có trạng thái này nên khách thấy "Đang soạn hàng"
+  cho tới khi điều phối *Validate*, rồi chuyển thẳng sang "Đã giao".
+- **Chờ giao lại**: lần giao trước không thành công, kèm ngày giao mới, cho tới khi phiếu đi chuyến mới.
+- **Đã giao, có trả hàng**: đã giao đủ rồi khách trả lại (phiếu trả đã Done). Giao chưa đủ mà khách còn trả thì vẫn là
+  "Giao thiếu", kèm ghi chú có hàng trả. Từng dòng ghi riêng số đã giao và số trả lại. Hàng đổi (nút *Exchange*) được Odoo
+  tính như một lần giao thêm, nên đơn giao thiếu mà có đổi hàng thì số đã giao gồm cả hàng đổi.
+
+Giờ đặt (`dateOrder`) và thứ tự danh sách: đơn đặt từ portal lấy lúc khách gửi đơn (`create_date`), vì Odoo ghi đè
+`date_order` khi nhân viên xác nhận. Đơn nhân viên nhập hoặc nhập từ dữ liệu cũ lấy `date_order`.
 
 ## Bảo mật
 
@@ -131,4 +142,5 @@ của các điểm giao khác.
 
 `scripts/check_portal.py` nhân bản `pl_moc`, chạy API thật trỏ vào bản nhân bản và kiểm: đăng nhập, 401, chặn chéo
 khách (404), đặt hàng (nháp, origin, NVKD, giá, ngày giao theo giờ chốt, body sai → 400), xác nhận và giao trong Odoo
-rồi đối chiếu lô/hạn dùng và trạng thái "Đã giao", tổng công nợ. Xem docstring của script.
+rồi đối chiếu lô/hạn dùng và trạng thái từng bước (lập tuyến, soạn, giao không thành công, giao lại), giờ đặt và thứ tự
+danh sách sau khi nhân viên xác nhận, trả hàng và giao thiếu, tổng công nợ. Xem docstring của script.
