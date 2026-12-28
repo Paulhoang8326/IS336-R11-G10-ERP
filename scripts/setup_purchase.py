@@ -4,7 +4,9 @@
 1. Công ty: Purchase Settings > Order Approval bật, ngưỡng 0 (po_double_validation = two_step,
    po_double_validation_amount = 0). Mọi đơn mua do người không có quyền Purchase / Administrator xác nhận
    đều dừng ở "To Approve", kể cả đơn vài nghìn đồng.
-2. Tài khoản "Giám đốc" (giam_doc): Purchase / Administrator, người duyệt.
+2. Tài khoản "Giám đốc" (giam_doc): Purchase / Administrator, người duyệt. Thêm Sales / Administrator,
+   Inventory / Administrator và quyền đọc Invoicing (account.group_account_readonly) để xem Sales, Inventory,
+   Invoicing và đủ các dashboard: Odoo chỉ mở dashboard bán hàng và kho cho hai nhóm Administrator đó.
 3. Tài khoản "NV mua hàng" (nv_mua_hang): chỉ Purchase / User và Inventory / User (mức thấp nhất của
    Inventory, để xem tồn và dự báo khi lập đơn).
 
@@ -34,7 +36,8 @@ DUYET = {"po_double_validation": "two_step", "po_double_validation_amount": 0.0}
 # xác nhận đơn được Odoo ghi tin nhắn vào đơn, cần có email.
 TAI_KHOAN = {
     "giam_doc": ("Giám đốc", "giam_doc@example.com",
-                 ["base.group_user", "purchase.group_purchase_manager"], "GIAM_DOC_PASSWORD"),
+                 ["base.group_user", "purchase.group_purchase_manager", "sales_team.group_sale_manager",
+                  "stock.group_stock_manager", "account.group_account_readonly"], "GIAM_DOC_PASSWORD"),
     "nv_mua_hang": ("NV mua hàng", "nv_mua_hang@example.com",
                     ["base.group_user", "purchase.group_purchase_user", "stock.group_stock_user"],
                     "NV_MUA_HANG_PASSWORD"),

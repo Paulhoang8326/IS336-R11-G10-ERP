@@ -33,7 +33,7 @@ Menu: *Sales > Orders > Customers*. Model `res.partner`.
 | Partner Limit, Credit Limit (`use_partner_credit_limit`, `credit_limit`) | 196 khách có hạn mức. Khách trả ngay không đặt |
 | Min. Shelf Life at Delivery (%) (`pl_min_shelf_life_pct`) | Trường nhóm thêm: 30, 50 hoặc 60 |
 | Geo Latitude, Geo Longitude (`partner_latitude`, `partner_longitude`) | Dùng để lập tuyến, là tọa độ sinh ra |
-| Salesperson (`user_id`) | Chưa khách nào có |
+| Salesperson (`user_id`) | `scripts/setup_sales.py` gán `nv_kinh_doanh` cho mọi khách chưa có |
 
 ### Nhà cung cấp (6)
 
@@ -79,7 +79,7 @@ Dùng cho: bảng đặc tả dữ liệu ở 3.2 đến 3.7.
 
 ## 3. Báo cáo xem được
 
-Dùng cho: 4.6. Menu đọc từ `pl_moc`. Cột "Ai thấy" tính theo quyền của từng tài khoản, xét cả menu cha, không kể `portal_api`; đọc từ `pl_moc` ngày 26/12/2026. Mô tả từng báo cáo: [bao_cao.md](../bao_cao.md).
+Dùng cho: 4.6. Menu đọc từ `pl_moc`. Cột "Ai thấy" tính theo quyền của từng tài khoản, xét cả menu cha, không kể `portal_api`; đọc từ `pl_moc` ngày 26/12/2026. Chạy `setup_purchase.py` bản 28/12/2026 thì `giam_doc` thấy thêm mọi báo cáo trong bảng, kể cả các dashboard. Mô tả từng báo cáo: [bao_cao.md](../bao_cao.md).
 
 | Báo cáo | Menu | Trả lời câu hỏi | Ai thấy | Dữ liệu trên `pl_moc` |
 | --- | --- | --- | --- | --- |
