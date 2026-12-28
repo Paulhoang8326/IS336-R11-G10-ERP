@@ -191,11 +191,13 @@ Dùng cho: 3.2 (kênh nhận đơn thứ ba), 4.4. Báo cáo hiện chưa có m�
 | 3 | Khách | Gửi đơn | Tạo báo giá nháp, *Source Document* là `Portal`. Đặt trước 17:00 giao hôm sau, từ 17:00 giao ngày kia. Giao việc "Duyệt đơn từ portal" cho NVKD | Chờ duyệt |
 | 4 | Khách | Sửa hoặc hủy đơn | Chỉ được khi đơn còn là báo giá nháp | Chờ duyệt / hủy |
 | 5 | NV kinh doanh | Mở báo giá trên Odoo, *Confirm* | Như bước 2 ở [mục 2](#2-bán-hàng), kể cả giữ công nợ | Đã xác nhận, Đang soạn hàng |
-| 6 | Khách | Xem đơn, lô đã giao, hóa đơn, công nợ, tải PDF | Chỉ đọc dữ liệu của chính khách đó | Đang giao, Đã giao, Giao thiếu |
+| 6 | Khách | Xem đơn, lô đã giao, hóa đơn, công nợ, tải PDF | Chỉ đọc dữ liệu của chính khách đó | Đang giao, Đã giao, Giao thiếu; "Đã giao, có trả hàng" khi khách trả lại |
 
 Điều cần biết khi viết báo cáo:
 
 - Portal chỉ tạo báo giá. Người xác nhận vẫn là NVKD trên Odoo.
 - `nv_kinh_doanh` chỉ thấy đơn của mình. Khách chưa có *Salesperson* thì đơn portal gán cho `admin`. `scripts/setup_sales.py` gán `nv_kinh_doanh` cho các khách đó và chuyển đơn cũ của `admin` sang; chạy trước khi demo.
-- Khách thấy "Đang giao" từ khi kế hoạch giao được xác nhận, và "Đã giao" khi điều phối *Validate*. Giao không thành công thì điều phối bấm *Delivery Failed*, khách thấy "Chờ giao lại" và ngày mới.
-- `scripts/check_portal.py` chạy lại ngày 25/12/2026: pass. API và màn hình: [portal/README.md](../../portal/README.md).
+- Khách thấy "Đang giao" khi kế hoạch giao đã xác nhận và kho đã soạn xong phiếu trên `/scan`; mới lập tuyến mà chưa soạn thì vẫn là "Đang soạn hàng". "Đã giao" khi điều phối *Validate*. Phiếu không soạn qua `/scan` thì chuyển thẳng từ "Đang soạn hàng" sang "Đã giao". Giao không thành công thì điều phối bấm *Delivery Failed*, khách thấy "Chờ giao lại" và ngày mới.
+- Giờ đặt trên portal là lúc khách gửi đơn, không đổi khi NVKD xác nhận (*Order Date* trên Odoo thì đổi thành giờ xác nhận).
+- Giao đủ rồi khách trả hàng thì portal ghi "Đã giao, có trả hàng". Giao chưa đủ thì vẫn là "Giao thiếu", dù có trả thêm.
+- `scripts/check_portal.py` chạy lại ngày 28/12/2026: pass cả 8 bước. API và màn hình: [portal/README.md](../../portal/README.md).

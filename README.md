@@ -87,7 +87,7 @@ IS336-R11-G10-ERP/
 │   ├── check_roles.py           # đăng nhập từng vai trò: việc của mình làm được, việc ngoài quyền bị chặn
 │   ├── check_po_approval.py     # Giám đốc duyệt đơn mua, NV mua hàng không tự duyệt được
 │   ├── check_reorder.py         # quy tắc tồn Min/Max, Replenishment tạo RFQ
-│   ├── check_portal.py          # chạy API portal trên bản nhân bản: đăng nhập, đặt hàng, giao, công nợ, chéo khách
+│   ├── check_portal.py          # chạy API portal trên bản nhân bản: đăng nhập, đặt hàng, giao, trả hàng, công nợ, chéo khách
 │   ├── check_route.py           # chạy thử pl_delivery_route trên bản nhân bản của pl_moc
 │   ├── check_fefo.py            # chạy thử pl_fefo_pick trên bản nhân bản của pl_moc
 │   ├── check_o2c.py             # chạy thử Order-to-Cash từ mua hàng đến thu tiền trên bản nhân bản của pl_moc

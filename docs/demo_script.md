@@ -198,6 +198,7 @@ Năm khách trên có Salesperson là NV kinh doanh, nên đơn của họ (kể
   - Loading Sheet in ra PDF theo thứ tự xếp lên xe (điểm giao cuối xếp trước) `[10a]`.
   - Mọi dòng soạn hàng của các phiếu kịch bản lấy từ một ô kệ cụ thể, không phải `PL/Stock` chung `[10b]`.
   - `/scan` nhắc ô `A-06-2`, rồi nhắc lô `L260907`; quét `L260616` báo **Sai lô**, không ghi gì; quét `L260907` thì phiếu báo **đã soạn, chờ giao**. Trên Odoo phiếu vẫn Ready, Picking Status = Picked, tồn chưa trừ `[10c]`.
+- **Portal**: lập tuyến ở bước 9 chưa đổi trạng thái khách thấy. Đơn portal ở bước 5 vẫn báo **Đang soạn hàng** vì phiếu của đơn đó không được soạn trong kịch bản; muốn cho xem **Đang giao** kèm xe và điểm giao thì soạn thêm phiếu này trên `/scan` rồi tải lại trang đơn.
 - **Thuyết minh**: "Loading Sheet cho thứ tự xếp xe và lô; ô nguồn nằm ở Batch Transfer và trên máy quét. Máy quét không cho lấy nhầm lô cận date cho khách sạn."
 
 #### Bước 11. Giao hàng, ngoại lệ thiếu hàng (1 phút)

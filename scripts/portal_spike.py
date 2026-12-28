@@ -88,7 +88,7 @@ class JsonRpc:
             resp = json.load(r)
         if "error" in resp:
             raise OdooLoi(resp["error"])
-        return resp["result"]
+        return resp.get("result")  # method Odoo trả None thì phản hồi không có khóa result
 
     def authenticate(self, login, password):
         return self.call("common", "authenticate", self.db, login, password, {})

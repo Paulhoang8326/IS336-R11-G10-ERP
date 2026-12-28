@@ -7,13 +7,16 @@ import type { Env } from '../config/env';
 import { Many2one, OdooClient, m2oId, m2oName, odooDatetime } from '../odoo/odoo.client';
 import { commitmentDate, deliveryWindow } from './delivery-date';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { OrderDates, pageByPlaced, placedAt, PORTAL_ORIGIN } from './order-date';
 import { DeliveryInfo, OrderStatus, orderStatus, PickingFacts } from './order-status';
+import { ReturnMove, splitDelivered } from './returns';
 
 interface SaleOrder {
   id: number;
   name: string;
   state: string;
   date_order: string;
+  create_date: string;
   commitment_date: string | false;
   amount_untaxed: number;
   amount_tax: number;
@@ -47,6 +50,7 @@ interface Picking {
   pl_trip_id: Many2one;
   pl_stop_sequence: number;
   pl_failed_date: string | false;
+  pl_pick_state: 'picking' | 'short' | 'picked' | false;
 }
 
 interface Trip {
@@ -54,6 +58,15 @@ interface Trip {
   vehicle_id: Many2one;
   date: string | false;
   stop_count: number;
+}
+
+interface OdooReturnMove {
+  sale_line_id: Many2one;
+  quantity: number;
+  product_uom: Many2one;
+  to_refund: boolean;
+  location_usage: string | false;
+  location_dest_usage: string | false;
 }
 
 interface MoveLine {
@@ -68,6 +81,7 @@ interface MoveLine {
 export interface OrderSummary {
   id: number;
   name: string;
+  /** Lúc khách đặt, không đổi khi nhân viên xác nhận đơn (order-date.ts). */
   dateOrder: string | null;
   commitmentDate: string | null;
   amountTotal: number;
@@ -95,7 +109,10 @@ export interface OrderDetail extends OrderSummary {
     product: string;
     description: string;
     quantity: number;
+    /** Số đã giao tới khách, chưa trừ hàng trả. */
     delivered: number;
+    /** Số khách đã trả lại (phiếu trả đã Done). */
+    returned: number;
     uom: string | null;
     priceUnit: number;
     subtotal: number;
@@ -109,6 +126,7 @@ const SO_FIELDS = [
   'name',
   'state',
   'date_order',
+  'create_date',
   'commitment_date',
   'amount_untaxed',
   'amount_tax',
@@ -143,18 +161,18 @@ export class OrdersService {
 
   async list(partnerId: number, q: PaginationDto): Promise<Page<OrderSummary>> {
     const domain = this.ownDomain(partnerId);
-    const [orders, total] = await Promise.all([
-      this.odoo.searchRead<SaleOrder>('sale.order', domain, SO_FIELDS, {
-        limit: q.limit,
-        offset: q.offset,
-        order: 'date_order desc, id desc',
-      }),
-      this.odoo.searchCount('sale.order', domain),
+    // Giờ đặt lấy từ hai trường khác nhau tùy đơn nên Odoo không sắp và phân trang giúp được: đọc ngày của mọi đơn
+    // của khách, chọn trang ở đây rồi mới đọc đủ trường của các đơn trong trang.
+    const dates = await this.odoo.searchRead<OrderDates>('sale.order', domain, ['origin', 'date_order', 'create_date']);
+    const ids = pageByPlaced(dates, q.offset, q.limit);
+    const [read, facts] = await Promise.all([
+      ids.length ? this.odoo.searchRead<SaleOrder>('sale.order', [['id', 'in', ids], ...domain], SO_FIELDS) : [],
+      this.facts(ids),
     ]);
-    const facts = await this.facts(orders.map((o) => o.id));
+    const byId = new Map(read.map((o) => [o.id, o]));
     return {
-      items: orders.map((o) => this.summary(o, facts)),
-      total,
+      items: ids.flatMap((id) => byId.get(id) ?? []).map((o) => this.summary(o, facts)),
+      total: dates.length,
       page: q.page,
       limit: q.limit,
     };
@@ -177,7 +195,7 @@ export class OrdersService {
         product: m2oName(l.product_id) ?? l.name,
         description: l.name,
         quantity: l.product_uom_qty,
-        delivered: l.qty_delivered,
+        ...splitDelivered(l.qty_delivered, facts.returns.get(l.id) ?? []),
         uom: m2oName(l.product_uom),
         priceUnit: l.price_unit,
         subtotal: l.price_subtotal,
@@ -222,7 +240,7 @@ export class OrdersService {
     const giao = this.nextCommitment();
     const orderId = await this.odoo.create('sale.order', {
       partner_id: partnerId,
-      origin: 'Portal',
+      origin: PORTAL_ORIGIN,
       user_id: salesperson ?? false,
       commitment_date: toOdooDatetime(giao.utc),
       order_line: ids.map((pid) => [0, 0, { product_id: pid, product_uom_qty: qty.get(pid) }]),
@@ -379,17 +397,26 @@ export class OrdersService {
     const pickings: PickingFacts[] = pickingsOf(facts, o.id).map((p) => ({
       state: p.state,
       delivery: this.deliveryInfo(p, facts.trips),
+      picked: p.pl_pick_state === 'picked' || p.pl_pick_state === 'short',
       failed: p.pl_failed_date ? { newDate: odooDatetime(p.scheduled_date) } : null,
     }));
-    const shortDelivered = linesOf(facts, o.id).some((l) => l.qty_delivered + 1e-6 < l.product_uom_qty);
+    const lines = linesOf(facts, o.id).map((l) => ({
+      ordered: l.product_uom_qty,
+      ...splitDelivered(l.qty_delivered, facts.returns.get(l.id) ?? []),
+    }));
     return {
       id: o.id,
       name: o.name,
-      dateOrder: odooDatetime(o.date_order),
+      dateOrder: odooDatetime(placedAt(o)),
       commitmentDate: odooDatetime(o.commitment_date),
       amountTotal: o.amount_total,
       origin: o.origin || null,
-      status: orderStatus({ state: o.state, pickings, shortDelivered }),
+      status: orderStatus({
+        state: o.state,
+        pickings,
+        shortDelivered: lines.some((l) => l.delivered + 1e-6 < l.ordered),
+        returned: lines.some((l) => l.returned > 0),
+      }),
     };
   }
 
@@ -404,10 +431,10 @@ export class OrdersService {
     };
   }
 
-  /** Dòng hàng, phiếu xuất và chuyến của các đơn (đã thuộc khách, do caller lọc). */
+  /** Dòng hàng, hàng trả, phiếu xuất và chuyến của các đơn (đã thuộc khách, do caller lọc). */
   private async facts(orderIds: number[]): Promise<Facts> {
-    if (!orderIds.length) return { lines: [], pickings: [], trips: new Map() };
-    const [lines, pickings] = await Promise.all([
+    if (!orderIds.length) return { lines: [], returns: new Map(), pickings: [], trips: new Map() };
+    const [lines, pickings, moves] = await Promise.all([
       this.odoo.searchRead<SaleLine>(
         'sale.order.line',
         [['order_id', 'in', orderIds], ['display_type', '=', false]],
@@ -417,22 +444,52 @@ export class OrdersService {
       this.odoo.searchRead<Picking>(
         'stock.picking',
         [['sale_id', 'in', orderIds], ['picking_type_code', '=', 'outgoing']],
-        ['name', 'state', 'sale_id', 'scheduled_date', 'date_done', 'backorder_id', 'pl_trip_id', 'pl_stop_sequence', 'pl_failed_date'],
+        ['name', 'state', 'sale_id', 'scheduled_date', 'date_done', 'backorder_id', 'pl_trip_id', 'pl_stop_sequence', 'pl_failed_date', 'pl_pick_state'],
         { order: 'id' },
+      ),
+      this.odoo.searchRead<OdooReturnMove>(
+        'stock.move',
+        [['sale_line_id.order_id', 'in', orderIds], ['origin_returned_move_id', '!=', false], ['state', '=', 'done']],
+        ['sale_line_id', 'quantity', 'product_uom', 'to_refund', 'location_usage', 'location_dest_usage'],
       ),
     ]);
     const tripIds = [...new Set(pickings.map((p) => m2oId(p.pl_trip_id)).filter((x): x is number => !!x))];
     const trips = await this.odoo.read<Trip>('pl.delivery.trip', tripIds, ['vehicle_id', 'date', 'stop_count']);
-    return { lines, pickings, trips: new Map(trips.map((t) => [t.id, t])) };
+    return { lines, returns: await this.returns(lines, moves), pickings, trips: new Map(trips.map((t) => [t.id, t])) };
   }
 
-  /** Lô và hạn dùng đã giao cho từng dòng đơn: stock.move.line đã done của các move thuộc dòng đó. */
+  /** Move trả hàng theo từng dòng đơn, số lượng đổi về đơn vị của dòng (dòng bán theo thùng, move tính theo chai). */
+  private async returns(lines: SaleLine[], moves: OdooReturnMove[]): Promise<Map<number, ReturnMove[]>> {
+    const kq = new Map<number, ReturnMove[]>();
+    if (!moves.length) return kq;
+    const uomOfLine = new Map(lines.map((l) => [l.id, m2oId(l.product_uom)]));
+    const uomIds = [...new Set([...moves.map((m) => m2oId(m.product_uom)), ...uomOfLine.values()])].filter((x) => x !== null);
+    const uoms = await this.odoo.read<{ id: number; factor: number }>('uom.uom', uomIds, ['factor']);
+    const factor = new Map(uoms.map((u) => [u.id, u.factor]));
+    for (const m of moves) {
+      const lineId = m2oId(m.sale_line_id);
+      if (!lineId) continue;
+      const lineFactor = factor.get(uomOfLine.get(lineId) ?? -1) ?? 1;
+      const moveFactor = factor.get(m2oId(m.product_uom) ?? -1) ?? 1;
+      const list = kq.get(lineId) ?? [];
+      list.push({
+        quantity: (m.quantity / moveFactor) * lineFactor,
+        from: m.location_usage,
+        to: m.location_dest_usage,
+        toRefund: m.to_refund,
+      });
+      kq.set(lineId, list);
+    }
+    return kq;
+  }
+
+  /** Lô và hạn dùng đã giao cho từng dòng đơn: stock.move.line đã done của các move giao tới khách (không kể phiếu trả). */
   private async lots(lineIds: number[]): Promise<Map<number, LotInfo[]>> {
     const kq = new Map<number, LotInfo[]>();
     if (!lineIds.length) return kq;
     const moves = await this.odoo.searchRead<{ id: number; sale_line_id: Many2one }>(
       'stock.move',
-      [['sale_line_id', 'in', lineIds], ['state', '!=', 'cancel']],
+      [['sale_line_id', 'in', lineIds], ['state', '!=', 'cancel'], ['location_dest_id.usage', '=', 'customer']],
       ['sale_line_id'],
     );
     const lineOfMove = new Map(moves.map((m) => [m.id, m2oId(m.sale_line_id)]));
@@ -462,11 +519,13 @@ export class OrdersService {
 
 /** Đơn khách tự đặt trên portal và còn là báo giá nháp: NVKD chưa gửi, chưa xác nhận. */
 export function isEditable(o: Pick<SaleOrder, 'state' | 'origin'>): boolean {
-  return o.state === 'draft' && o.origin === 'Portal';
+  return o.state === 'draft' && o.origin === PORTAL_ORIGIN;
 }
 
 interface Facts {
   lines: SaleLine[];
+  /** Move trả hàng đã Done theo id dòng đơn. */
+  returns: Map<number, ReturnMove[]>;
   pickings: Picking[];
   trips: Map<number, Trip>;
 }

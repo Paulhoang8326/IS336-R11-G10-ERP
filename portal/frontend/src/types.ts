@@ -24,6 +24,7 @@ export type OrderStatusCode =
 export interface OrderStatus {
   code: OrderStatusCode;
   label: string;
+  /** Chuyến đang giao, hoặc chuyến đã xếp khi đơn còn đang soạn. */
   delivery?: { vehicle: string; stop: number; stops: number; date: string | null };
   note?: string;
   redeliveryDate?: string | null;
@@ -32,6 +33,7 @@ export interface OrderStatus {
 export interface OrderSummary {
   id: number;
   name: string;
+  /** Lúc đặt đơn, không đổi khi nhân viên xác nhận. */
   dateOrder: string | null;
   commitmentDate: string | null;
   amountTotal: number;
@@ -59,7 +61,10 @@ export interface OrderDetail extends OrderSummary {
     product: string;
     description: string;
     quantity: number;
+    /** Số đã giao tới khách, chưa trừ hàng trả. */
     delivered: number;
+    /** Số khách đã trả lại. */
+    returned: number;
     uom: string | null;
     priceUnit: number;
     subtotal: number;
