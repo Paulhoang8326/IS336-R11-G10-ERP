@@ -1,0 +1,58 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pl_product_barcode
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 18.0-20260926\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-29 05:43+0000\n"
+"PO-Revision-Date: 2026-12-29 05:43+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pl_product_barcode
+#. odoo-python
+#: code:addons/pl_product_barcode/models/product.py:0
+msgid "%s already has a barcode."
+msgstr "%s đã có mã vạch."
+
+#. module: pl_product_barcode
+#. odoo-python
+#: code:addons/pl_product_barcode/models/product.py:0
+msgid "%s has several variants: generate the barcode on each variant instead."
+msgstr "%s có nhiều biến thể: hãy tạo mã vạch trên từng biến thể."
+
+#. module: pl_product_barcode
+#: model_terms:ir.ui.view,arch_db:pl_product_barcode.product_normal_form_view
+#: model_terms:ir.ui.view,arch_db:pl_product_barcode.product_template_only_form_view
+#: model_terms:ir.ui.view,arch_db:pl_product_barcode.product_variant_easy_edit_view
+msgid "Generate Barcode"
+msgstr "Tạo mã vạch"
+
+#. module: pl_product_barcode
+#: model:ir.model,name:pl_product_barcode.model_product_template
+msgid "Product"
+msgstr "Sản phẩm"
+
+#. module: pl_product_barcode
+#: model:ir.model,name:pl_product_barcode.model_product_product
+msgid "Product Variant"
+msgstr "Biến thể sản phẩm"
+
+#. module: pl_product_barcode
+#. odoo-python
+#: code:addons/pl_product_barcode/models/product.py:0
+msgid "Sequence %s is missing."
+msgstr "Thiếu dãy số %s."
+
+#. module: pl_product_barcode
+#. odoo-python
+#: code:addons/pl_product_barcode/models/product.py:0
+msgid "The EAN-13 sequence has run out of numbers."
+msgstr "Dãy số EAN-13 đã hết số."
